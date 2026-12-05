@@ -10,7 +10,7 @@ These are rules for AI agents and humans. The game is a true-scale, physics-driv
 - **No new dependencies** without asking. Runtime dependencies: none. Dev dependencies: Biome, TypeScript and `@webgpu/types`.
 - **Ask** when a requirement is ambiguous.
 - **Done means:** `check` passes (Biome lint and format check, `tsc -p .`, all tests). For anything visible, the Safari verification in `docs/architecture.md` also passes, with no console errors or WebGPU validation messages.
-- **Git:** read-only commands are fine. Commit, push, branch, reset and stash need explicit permission each time. When done, summarise what changed and why, suggest a commit message, and stop.
+- **Git:** work on `main`. When a task is done and `check` passes, commit it. The message is one brief line saying what changed, with no attribution or Co-Authored-By lines. Push, rewriting history, reset and branch deletion need explicit permission.
 
 ## Language and types
 
