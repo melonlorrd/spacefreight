@@ -1,0 +1,57 @@
+# Roadmap
+
+This is the only place where plans live. The other docs describe what has been decided or what exists. Every milestone ends playable, with `check` green and the Safari verification in [architecture.md](architecture.md) passing.
+
+## M0: Design docs (current)
+
+- `AGENTS.md` and `docs/`: design, physics, rendering, world, ships, career, architecture, roadmap.
+- **Done when:** the user has reviewed and agreed the docs. No code is written before then.
+
+## M1: Core and sky
+
+- **Tooling:** flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test.
+- **Core:** units, time, Kepler, ephemeris, gravity (n-body + J₂), RK45 integrator, on-rails propagation, attitude.
+- **WebGPU bootstrap:** "needs WebGPU" detection, HDR target, sky cube map, Sun, planets and moons as ray-traced impostors with procedural surfaces and atmospheres, Saturn's rings, auto-exposure, bloom, tonemap.
+- **Play:** an untextured placeholder ship on a parking orbit around Earth or Mars, with attitude control and throttle. Free and chase cameras, time warp, HUD with date, position, velocity and orbit elements.
+- **Done when:**
+  - The Earth and Mars positions match the reference values.
+  - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
+  - Safari screenshots show Earth, Mars and Saturn at true scale.
+
+## M2: Ships and navigation
+
+- **Ships:** the three classes ([ships.md](ships.md)), rocket equation, mass budget, thermal model, crew g-load.
+- **Meshes:** procedural ship meshes with PBR, plumes and RCS effects.
+- **Views:** cockpit view with live MFDs, plus the nav map.
+- **Flight computer:** SAS modes, flip-and-burn, maneuver nodes.
+- **Planning:** Lambert with a porkchop plot, brachistochrone and burn–coast–burn planning, closed-loop guidance, trajectory prediction, closest approach.
+- **Done when:**
+  - Fly a torch ship from Mars orbit to a stop next to Ceres on a planned brachistochrone.
+  - Fly a tug on a Lambert transfer to a near-Earth asteroid.
+
+## M3: Asteroids and landing
+
+- **Bodies:** named small bodies, seeded population catalogues, far asteroids on the GPU.
+- **Shapes:** procedural asteroid shapes and LOD, Hapke-style shading, mascon gravity, tumbling.
+- **Landing:** the proximity frame, rendezvous HUD, contact and anchoring, thruster dust.
+- **Done when:** land on a tumbling 1 km rubble pile without bouncing off, and on Eros.
+
+## M4: Mining career
+
+- **Places and people:** stations ([world.md](world.md)), the comms board with light delay.
+- **Business:** contracts, economy and refuelling, mining (survey, samples, extraction), cargo mass, reputation, debt and lease, upgrades changing the mesh.
+- **Saves:** save, load and versioning.
+- **Done when:** a full loop runs (contract, trip, mine, deliver, get paid, upgrade) and survives a save and reload.
+
+## M5: Polish
+
+- Procedural audio: drive rumble through the hull, RCS clicks, alarms, comms chirps.
+- Onboarding missions.
+- Gamepad and touch.
+- Explore mode.
+- Performance passes and dynamic render scale.
+
+## Open questions
+
+- Whether to support more than one ship owned at once (a fleet) after the debt is paid.
+- Whether docking should require matching a station's spin or always use the despun hub.
