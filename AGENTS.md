@@ -21,7 +21,7 @@ These are rules for AI agents and humans. The game is a true-scale, physics-driv
 
 ## Comments
 
-- Readable code over comments. Comment only a non-obvious *why*, in one short sentence.
+- Readable code over comments. Comment only a non-obvious _why_, in one short sentence.
 - **Physics gets sources:** every constant and every non-trivial equation cites where it comes from (CODATA, IAU, JPL DE440, Standish, Izzo 2015, and so on) in a short comment.
 - **Every bend from reality** is marked `// Bend:` with why and how big the error is, and is listed in `docs/physics.md`.
 - No commented-out code.
@@ -52,20 +52,22 @@ These are rules for AI agents and humans. The game is a true-scale, physics-driv
 - `node:test` and `node:assert/strict`. Tests sit next to their module as `name.test.js`. Run them with `node --test "src/**/*.test.js"`.
 - **Table-driven:** an array of `[name, input..., want]` rows looped into subtests. `want = null` means "throws".
 - **Physics needs invariant tests,** not just examples:
-  - conservation of energy and angular momentum
-  - round trips (elements to state to elements, save to load)
-  - closed-form comparisons (Hohmann, brachistochrone, Kepler's third law)
-  - reference values (ephemeris positions)
-  - determinism per seed
+    - conservation of energy and angular momentum
+    - round trips (elements to state to elements, save to load)
+    - closed-form comparisons (Hohmann, brachistochrone, Kepler's third law)
+    - reference values (ephemeris positions)
+    - determinism per seed
 - Shared helpers go in `src/testing.js`: seeded rng, ready-made games, a recording Canvas2D context and a recording fake `GPUDevice`.
 - `src/architecture.test.js` enforces the layer and purity rules above. Add a check whenever you add a rule here.
 
 ## Environment
 
 - Tools are pinned in `flake.nix`. Use `nix develop` (or direnv), then the helpers:
-  - `dev`: serve on http://localhost:8085 with no cache
-  - `check`: lint, format check, types, tests
-  - `fmt`: format and safe fixes
+    - `dev`: serve on http://localhost:8085 with no cache
+    - `check`: lint, format check, types, tests
+    - `fmt`: format and safe fixes
+    - `build`: copy the deployable files to `dist/`
+- The game deploys to GitHub Pages from `main` through `.github/workflows/deploy.yml`, which runs `check` first. Keep the site static: no build step beyond copying.
 - Never install tools globally.
 
 ## Docs

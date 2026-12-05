@@ -1,0 +1,40 @@
+:root {
+    color-scheme: dark;
+}
+
+html,
+body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+}
+
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+}
+
+#hud {
+    cursor: grab;
+    touch-action: none;
+}
+
+#hud:active {
+    cursor: grabbing;
+}
+
+#message {
+    position: fixed;
+    inset: 40% 10% auto;
+    color: #d6e2de;
+    font:
+        15px / 1.5 "SF Mono",
+        Menlo,
+        Consolas,
+        monospace;
+    text-align: center;
+}

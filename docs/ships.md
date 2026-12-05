@@ -6,20 +6,20 @@ All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ =
 
 ## Classes
 
-| | Prospector tug | Hauler | Torch ship |
-| --- | --- | --- | --- |
-| Drive | Chemical, methalox | Nuclear-electric plasma | Fusion torch (D-He3, magnetic nozzle) |
-| Exhaust velocity v_e | 3.6 km/s (Isp 367 s) | 40 km/s | 5,000 km/s (1.7% c) |
-| Thrust | 3 MN | 200 N | 8 MN |
-| Dry mass | 60 t | 150 t | 300 t |
-| Reaction mass (full) | 240 t methalox | 100 t argon | 300 t water |
-| Cargo capacity | 100 t | 500 t | 200 t |
-| Length | about 30 m | about 120 m (mostly radiator and truss) | about 70 m |
-| Acceleration, full and empty of cargo | 0.77 g to 5 g | 0.03 milli-g | 1 g to 2.7 g |
-| Δv, no cargo | 5.8 km/s | 20 km/s | 3,500 km/s |
-| Δv, full cargo | 3.3 km/s | 5.7 km/s | 2,350 km/s |
-| Jet power at full thrust | 5.4 GW | 4 MW | 20 TW |
-| Typical job | Near-Earth rocks and local Belt hops | Bulk ore over months | Fast contracts anywhere |
+|                                       | Prospector tug                       | Hauler                                  | Torch ship                            |
+| ------------------------------------- | ------------------------------------ | --------------------------------------- | ------------------------------------- |
+| Drive                                 | Chemical, methalox                   | Nuclear-electric plasma                 | Fusion torch (D-He3, magnetic nozzle) |
+| Exhaust velocity v_e                  | 3.6 km/s (Isp 367 s)                 | 40 km/s                                 | 5,000 km/s (1.7% c)                   |
+| Thrust                                | 3 MN                                 | 200 N                                   | 8 MN                                  |
+| Dry mass                              | 60 t                                 | 150 t                                   | 300 t                                 |
+| Reaction mass (full)                  | 240 t methalox                       | 100 t argon                             | 300 t water                           |
+| Cargo capacity                        | 100 t                                | 500 t                                   | 200 t                                 |
+| Length                                | about 30 m                           | about 120 m (mostly radiator and truss) | about 70 m                            |
+| Acceleration, full and empty of cargo | 0.77 g to 5 g                        | 0.03 milli-g                            | 1 g to 2.7 g                          |
+| Δv, no cargo                          | 5.8 km/s                             | 20 km/s                                 | 3,500 km/s                            |
+| Δv, full cargo                        | 3.3 km/s                             | 5.7 km/s                                | 2,350 km/s                            |
+| Jet power at full thrust              | 5.4 GW                               | 4 MW                                    | 20 TW                                 |
+| Typical job                           | Near-Earth rocks and local Belt hops | Bulk ore over months                    | Fast contracts anywhere               |
 
 The Δv rows use the full cargo loads listed above.
 
@@ -28,34 +28,34 @@ The Δv rows use the full cargo loads listed above.
 - **Tug.** A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every burn is a short, hard kick, planned with Lambert transfers in a launch window.
 - **Hauler.** It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. Its flight computer flies Edelbaum-style spirals.
 - **Torch.** This is the fast-torch fantasy, with its own limits:
-  - **Reaction mass.** Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
-  - **Speed against mass.** Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
-  - **Crew limits.** The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
+    - **Reaction mass.** Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
+    - **Speed against mass.** Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
+    - **Crew limits.** The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
 
 ## Consumables
 
-| Consumable | Used by | Notes |
-| --- | --- | --- |
-| Reaction mass | All drives | Methalox, argon or water. Water is cheapest in the Belt and Saturn system |
-| Fusion fuel (D-He3 pellets) | Torch | Exhaust energy is ½·v_e² = 1.25e13 J/kg, and D-He3 releases 3.5e14 J/kg. So the fuel is about 3.6% of reaction mass consumed (at ideal efficiency). He-3 is cheapest at Marius Station and Huygens Landing, which skim gas giants |
-| RCS propellant | All | Cold-gas nitrogen; limits how much fine manoeuvring you can do |
-| Life support | All | Crew-days of air, water and food; a hard deadline on long trips |
+| Consumable                  | Used by    | Notes                                                                                                                                                                                                                             |
+| --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reaction mass               | All drives | Methalox, argon or water. Water is cheapest in the Belt and Saturn system                                                                                                                                                         |
+| Fusion fuel (D-He3 pellets) | Torch      | Exhaust energy is ½·v_e² = 1.25e13 J/kg, and D-He3 releases 3.5e14 J/kg. So the fuel is about 3.6% of reaction mass consumed (at ideal efficiency). He-3 is cheapest at Marius Station and Huygens Landing, which skim gas giants |
+| RCS propellant              | All        | Cold-gas nitrogen; limits how much fine manoeuvring you can do                                                                                                                                                                    |
+| Life support                | All        | Crew-days of air, water and food; a hard deadline on long trips                                                                                                                                                                   |
 
 ## Subsystems
 
 Each subsystem has a condition (0 to 100%) and fails in physically meaningful ways:
 
-| Subsystem | Does | Degrades from |
-| --- | --- | --- |
-| Drive | Thrust, v_e | Hard landings, overheating, long burns (wear) |
-| Reactor | Power for everything | Overheating |
-| RCS | Attitude and translation | Collisions |
-| Radiators | Heat rejection; deployable, fragile | Collisions, dust on landing |
-| Sensors | Lidar (range and closing speed), radar, spectrometer (survey) | Collisions |
-| Landing gear and anchors | Touchdown, holding on in micro-g | Hard or tilted touchdowns |
-| Mining rig | Drill rate, processing | Wear per tonne |
-| Hull | Structure, thermal mass | Impacts, overheating past material limits |
-| Crash couches | g tolerance | Upgrades only |
+| Subsystem                | Does                                                          | Degrades from                                 |
+| ------------------------ | ------------------------------------------------------------- | --------------------------------------------- |
+| Drive                    | Thrust, v_e                                                   | Hard landings, overheating, long burns (wear) |
+| Reactor                  | Power for everything                                          | Overheating                                   |
+| RCS                      | Attitude and translation                                      | Collisions                                    |
+| Radiators                | Heat rejection; deployable, fragile                           | Collisions, dust on landing                   |
+| Sensors                  | Lidar (range and closing speed), radar, spectrometer (survey) | Collisions                                    |
+| Landing gear and anchors | Touchdown, holding on in micro-g                              | Hard or tilted touchdowns                     |
+| Mining rig               | Drill rate, processing                                        | Wear per tonne                                |
+| Hull                     | Structure, thermal mass                                       | Impacts, overheating past material limits     |
+| Crash couches            | g tolerance                                                   | Upgrades only                                 |
 
 ## Mass budget
 
@@ -66,6 +66,7 @@ Every tonne of ore loaded lowers Δv through the rocket equation. The planner sh
 ## Upgrades
 
 These are bought at stations, mostly at Tsiolkovsky Yard:
+
 - drive tuning (more thrust, the same v_e)
 - larger tanks
 - extra radiator panels
@@ -86,11 +87,11 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
 2. **Engineering.** Reactor and tank cylinders or spheres, in sizes derived from the actual tank volumes.
 3. **Crew decks.** Pressurised cylinders with ports and hatches, ending in the operations deck and the cockpit at the nose.
 4. **External equipment:**
-   - Radiator panels, sized from the heat budget.
-   - RCS quads at the extremities, which maximise the lever arm.
-   - Landing legs and anchors.
-   - Cargo frames.
-   - Comms dish and sensor mast.
+    - Radiator panels, sized from the heat budget.
+    - RCS quads at the extremities, which maximise the lever arm.
+    - Landing legs and anchors.
+    - Cargo frames.
+    - Comms dish and sensor mast.
 5. **Greebles:** seeded conduits, handrails, antennas, access panels, tank straps and armour plates, at several sizes so the ship reads as detailed from far and near.
 
 The inertia tensor and centre of mass come from the same part list. That makes attitude response match what you see.

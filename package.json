@@ -1,0 +1,17 @@
+{
+    "name": "belt-runner",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "python3 server.py",
+        "test": "node --test \"src/**/*.test.js\"",
+        "check": "biome check . && tsc -p . && npm test",
+        "fmt": "biome check --write .",
+        "build": "node scripts/build.js"
+    },
+    "devDependencies": {
+        "@biomejs/biome": "2.6.9",
+        "@webgpu/types": "0.1.74",
+        "typescript": "5.9.3"
+    }
+}

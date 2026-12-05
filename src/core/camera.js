@@ -1,0 +1,132 @@
+// The camera rig: orbiting a focus (the ship or a body) in a chase or free frame, and projecting points to the screen.
+
+import {rotate} from './math/quat.js';
+
+/**
+ * @typedef {import('../types.js').CameraRig} CameraRig
+ * @typedef {import('../types.js').CameraPose} CameraPose
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {import('../types.js').Vec3} Vec3
+ */
+
+export const SHIP_FOCUS = -1;
+const MAX_PITCH = (89 * Math.PI) / 180;
+const MAX_DISTANCE = 2e13;
+/** The camera stays at least this far outside the focus, as a fraction of its radius. */
+const SURFACE_MARGIN = 0.02;
+const MIN_SHIP_DISTANCE_FACTOR = 0.8;
+
+/** @returns {CameraRig} */
+export function createRig() {
+    return {focus: SHIP_FOCUS, yaw: 0.5, pitch: 0.25, distance: 180, chase: true, fovY: (50 * Math.PI) / 180};
+}
+
+/**
+ * Turns and zooms the rig: dx and dy in radians, zoom as a distance factor.
+ * @param {CameraRig} rig
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} zoom
+ * @param {number} minDistance
+ */
+export function moveRig(rig, dx, dy, zoom, minDistance) {
+    rig.yaw += dx;
+    rig.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, rig.pitch + dy));
+    rig.distance = Math.max(minDistance, Math.min(MAX_DISTANCE, rig.distance * zoom));
+}
+
+/**
+ * Nearest the camera may come to the focus.
+ * @param {Game} game
+ */
+export function minDistance(game) {
+    const focus = game.camera.focus;
+    if (focus === SHIP_FOCUS) {
+        return game.ship.length * MIN_SHIP_DISTANCE_FACTOR;
+    }
+    return game.bodies[focus].radius * (1 + SURFACE_MARGIN);
+}
+
+/**
+ * Where the focus is, heliocentric.
+ * @param {Game} game
+ */
+export function focusPosition(game) {
+    const focus = game.camera.focus;
+    return focus === SHIP_FOCUS ? game.ship.position : game.states[focus].position;
+}
+
+/**
+ * The camera's eye and axes this frame. In chase mode the rig turns with the ship: yaw and pitch 0 sit straight
+ * behind it, above its back. In free mode the frame is the ecliptic, with ecliptic north up.
+ * @param {Game} game
+ * @returns {CameraPose}
+ */
+export function cameraPose(game) {
+    const rig = game.camera;
+    const chase = rig.chase && rig.focus === SHIP_FOCUS;
+    const q = game.ship.attitude;
+    const side = chase ? rotate([0, 0, 0], q, [1, 0, 0]) : [1, 0, 0];
+    const up = chase ? rotate([0, 0, 0], q, [0, 1, 0]) : [0, 0, 1];
+    const back = chase ? rotate([0, 0, 0], q, [0, 0, -1]) : [0, -1, 0];
+    const cp = Math.cos(rig.pitch);
+    const dir = [0, 1, 2].map((k) => cp * Math.cos(rig.yaw) * back[k] + cp * Math.sin(rig.yaw) * side[k] + Math.sin(rig.pitch) * up[k]);
+    const focus = focusPosition(game);
+    const eye = focus.map((p, k) => p + dir[k] * rig.distance);
+    const forward = dir.map((x) => -x);
+    const right = normalized(cross(forward, up));
+    return {eye, right, up: cross(right, forward), forward, fovY: rig.fovY};
+}
+
+/**
+ * Screen position in CSS pixels of a heliocentric point, or null when it is behind the camera.
+ * @param {CameraPose} pose
+ * @param {{width: number, height: number}} view
+ * @param {Vec3} point
+ */
+export function project(pose, view, point) {
+    const d = [point[0] - pose.eye[0], point[1] - pose.eye[1], point[2] - pose.eye[2]];
+    const z = dot(d, pose.forward);
+    if (z <= 0) {
+        return null;
+    }
+    const f = 1 / Math.tan(pose.fovY / 2);
+    const aspect = view.width / view.height;
+    const x = (dot(d, pose.right) / z) * (f / aspect);
+    const y = (dot(d, pose.up) / z) * f;
+    return {x: ((x + 1) / 2) * view.width, y: ((1 - y) / 2) * view.height, depth: z};
+}
+
+/**
+ * Apparent radius in CSS pixels of a sphere of radius r at distance d.
+ * @param {CameraPose} pose
+ * @param {{width: number, height: number}} view
+ * @param {number} r
+ * @param {number} d
+ */
+export function pixelRadius(pose, view, r, d) {
+    const angle = Math.asin(Math.min(1, r / Math.max(d, r)));
+    return (Math.tan(angle) / Math.tan(pose.fovY / 2)) * (view.height / 2);
+}
+
+/**
+ * @param {Vec3} a
+ * @param {Vec3} b
+ */
+function dot(a, b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/**
+ * @param {Vec3} a
+ * @param {Vec3} b
+ */
+function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/** @param {Vec3} a */
+function normalized(a) {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+}

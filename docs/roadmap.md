@@ -2,21 +2,22 @@
 
 This is the only place where plans live. The other docs describe what has been decided or what exists. Every milestone ends playable, with `check` green and the Safari verification in [architecture.md](architecture.md) passing.
 
-## M0: Design docs (current)
+## M0: Design docs (done)
 
 - `AGENTS.md` and `docs/`: design, physics, rendering, world, ships, career, architecture, roadmap.
 - **Done when:** the user has reviewed and agreed the docs. No code is written before then.
 
-## M1: Core and sky
+## M1: Core and sky (current)
 
-- **Tooling:** flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test.
+- **Tooling:** flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test, build script and GitHub Pages deployment.
 - **Core:** units, time, Kepler, ephemeris, gravity (n-body + J₂), RK45 integrator, on-rails propagation, attitude.
 - **WebGPU bootstrap:** "needs WebGPU" detection, HDR target, sky cube map, Sun, planets and moons as ray-traced impostors with procedural surfaces and atmospheres, Saturn's rings, auto-exposure, bloom, tonemap.
 - **Play:** an untextured placeholder ship on a parking orbit around Earth or Mars, with attitude control and throttle. Free and chase cameras, time warp, HUD with date, position, velocity and orbit elements.
+- **Game loop:** standing points, losing the ship on impact, and respawning at home in a replacement ([design.md](design.md)).
 - **Done when:**
-  - The Earth and Mars positions match the reference values.
-  - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
-  - Safari screenshots show Earth, Mars and Saturn at true scale.
+    - The Earth and Mars positions match the reference values.
+    - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
+    - Safari screenshots show Earth, Mars and Saturn at true scale.
 
 ## M2: Ships and navigation
 
@@ -26,8 +27,8 @@ This is the only place where plans live. The other docs describe what has been d
 - **Flight computer:** SAS modes, flip-and-burn, maneuver nodes.
 - **Planning:** Lambert with a porkchop plot, brachistochrone and burn–coast–burn planning, closed-loop guidance, trajectory prediction, closest approach.
 - **Done when:**
-  - Fly a torch ship from Mars orbit to a stop next to Ceres on a planned brachistochrone.
-  - Fly a tug on a Lambert transfer to a near-Earth asteroid.
+    - Fly a torch ship from Mars orbit to a stop next to Ceres on a planned brachistochrone.
+    - Fly a tug on a Lambert transfer to a near-Earth asteroid.
 
 ## M3: Asteroids and landing
 
@@ -48,7 +49,6 @@ This is the only place where plans live. The other docs describe what has been d
 - Procedural audio: drive rumble through the hull, RCS clicks, alarms, comms chirps.
 - Onboarding missions.
 - Gamepad and touch.
-- Explore mode.
 - Performance passes and dynamic render scale.
 
 ## Open questions

@@ -1,0 +1,122 @@
+// Packs one frame of the game into the float32 layouts the shaders read: camera-relative, so float64 positions are
+// subtracted before they lose precision.
+
+import {cameraPose, pixelRadius} from '../core/camera.js';
+import {planetshine, sunlight} from '../core/light.js';
+import {perspectiveReversedInfinite} from '../core/math/mat.js';
+import {toMat3} from '../core/math/quat.js';
+import {AU, SOLAR_CONSTANT} from '../core/units.js';
+import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
+
+/**
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {import('../types.js').CameraPose} CameraPose
+ */
+
+export const NEAR_PLANE = 0.05;
+/** Bodies smaller than this many pixels in radius are drawn as points. */
+const POINT_RADIUS = 1.5;
+/** Point sprites reach this many Gaussian sigmas, in pixels. */
+const POINT_REACH = 5;
+
+/**
+ * Frame uniforms: view, projection, inverse view, viewport, camera, Sun, pixel size.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {{width: number, height: number}} target render-target size in pixels
+ * @param {number} seconds real time
+ */
+export function frameUniforms(game, pose, target, seconds) {
+    const data = new Float32Array(64);
+    const {right: r, up: u, forward: f} = pose;
+    data.set([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, 0, 0, 0, 1], 0);
+    const aspect = target.width / target.height;
+    data.set(perspectiveReversedInfinite(pose.fovY, aspect, NEAR_PLANE), 16);
+    data.set([r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0, 0, 0, 0, 1], 32);
+    data.set([target.width, target.height, 1 / target.width, 1 / target.height], 48);
+    const tanHalf = Math.tan(pose.fovY / 2);
+    data.set([NEAR_PLANE, tanHalf, aspect, seconds % 10_000], 52);
+    const sun = game.states[0].position.map((p, k) => p - pose.eye[k]);
+    const d = Math.hypot(sun[0], sun[1], sun[2]);
+    data.set([sun[0] / d, sun[1] / d, sun[2] / d, SOLAR_CONSTANT * (AU / d) ** 2], 56);
+    const pixelsPerRadian = target.height / 2 / tanHalf;
+    data.set([1 / pixelsPerRadian ** 2, pixelsPerRadian, 0, 0], 60);
+    return data;
+}
+
+/**
+ * One Body record per visible body, and which of them carry rings.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {{width: number, height: number}} target
+ */
+export function bodyInstances(game, pose, target) {
+    const records = [];
+    const ringed = [];
+    const pixelsPerRadian = target.height / 2 / Math.tan(pose.fovY / 2);
+    for (const [i, body] of game.bodies.entries()) {
+        const state = game.states[i];
+        const rel = state.position.map((p, k) => p - pose.eye[k]);
+        const d = Math.hypot(rel[0], rel[1], rel[2]);
+        const air = body.look.atmosphere;
+        const bound = body.radius + (air?.height ?? 0);
+        const ahead = rel[0] * pose.forward[0] + rel[1] * pose.forward[1] + rel[2] * pose.forward[2];
+        const inside = d < bound * 1.0005;
+        if (!inside && ahead < -bound) {
+            continue;
+        }
+        const pixels = pixelRadius(pose, target, body.radius, d);
+        const point = !inside && pixels < POINT_RADIUS;
+        let half = inside ? 0 : (bound * d) / Math.sqrt(Math.max(d * d - bound * bound, 1e-6 * d * d));
+        if (point) {
+            half = Math.max(half, ((POINT_REACH * 0.7) / pixelsPerRadian) * d);
+        }
+        const r = Math.hypot(...state.position);
+        const sunDir = r > 0 ? state.position.map((x) => -x / r) : [0, 0, 1];
+        const a = state.axes;
+        const record = new Float32Array(BODY_FLOATS);
+        record.set([rel[0], rel[1], rel[2], body.radius], 0);
+        record.set([a[0], a[1], a[2], body.polarRadius], 4);
+        record.set([a[3], a[4], a[5], half], 8);
+        record.set([a[6], a[7], a[8], body.look.albedo], 12);
+        record.set([sunDir[0], sunDir[1], sunDir[2], r > 0 ? SOLAR_CONSTANT * (AU / r) ** 2 : 0], 16);
+        record.set([...body.look.base, body.look.seed], 20);
+        record.set([...body.look.accent, STYLES[body.look.style]], 24);
+        record.set([air?.height ?? 0, air?.scaleHeight ?? 1, air?.mie ?? 0, (game.time / 86_400) % 1000], 28);
+        record.set([...(air?.rayleigh ?? [0, 0, 0]), point ? 1 : 0], 32);
+        record.set([...(air?.mieColor ?? [1, 1, 1]), inside ? 1 : 0], 36);
+        record.set([body.look.rings?.inner ?? 0, body.look.rings?.outer ?? 0, pixels, 0], 40);
+        records.push(record);
+        if (body.look.rings && !point && !inside) {
+            ringed.push(records.length - 1);
+        }
+    }
+    const data = new Float32Array(Math.max(records.length, 1) * BODY_FLOATS);
+    for (const [k, r] of records.entries()) {
+        data.set(r, k * BODY_FLOATS);
+    }
+    return {data, count: records.length, ringed};
+}
+
+/**
+ * Ship uniforms: model matrix (rotation and camera-relative position), sunlight after eclipses, and planetshine.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ */
+export function shipUniforms(game, pose) {
+    const ship = game.ship;
+    const m = toMat3(ship.attitude);
+    const rel = ship.position.map((p, k) => p - pose.eye[k]);
+    const data = new Float32Array(28);
+    data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+    const sun = sunlight(game.bodies, game.states, ship.position);
+    data.set([...sun.direction, sun.irradiance], 16);
+    const shine = planetshine(game.bodies, game.states, ship.position);
+    const colour = shine.index >= 0 ? game.bodies[shine.index].look.base : [1, 1, 1];
+    const lum = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2] || 1;
+    data.set([...shine.direction, shine.irradiance], 20);
+    data.set([colour[0] / lum, colour[1] / lum, colour[2] / lum, 7], 24);
+    return data;
+}
+
+export {cameraPose};

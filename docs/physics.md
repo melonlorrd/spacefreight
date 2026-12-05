@@ -11,36 +11,36 @@ The simulation runs in SI units (m, s, kg, K, W) and float64. Every constant and
 
 ## Constants
 
-| Symbol | Value | Source |
-| --- | --- | --- |
-| G | 6.67430e-11 m³ kg⁻¹ s⁻² | CODATA 2018 |
-| c | 299,792,458 m/s (exact) | SI |
-| AU | 149,597,870,700 m (exact) | IAU 2012 Resolution B2 |
-| g₀ | 9.80665 m/s² (exact) | standard gravity |
-| σ | 5.670374419e-8 W m⁻² K⁻⁴ | CODATA 2018 |
-| S₀ | 1361 W/m² at 1 AU | IAU 2015 Resolution B3 (nominal total solar irradiance) |
-| R☉ | 695,700 km | IAU 2015 Resolution B3 |
+| Symbol | Value                     | Source                                                  |
+| ------ | ------------------------- | ------------------------------------------------------- |
+| G      | 6.67430e-11 m³ kg⁻¹ s⁻²   | CODATA 2018                                             |
+| c      | 299,792,458 m/s (exact)   | SI                                                      |
+| AU     | 149,597,870,700 m (exact) | IAU 2012 Resolution B2                                  |
+| g₀     | 9.80665 m/s² (exact)      | standard gravity                                        |
+| σ      | 5.670374419e-8 W m⁻² K⁻⁴  | CODATA 2018                                             |
+| S₀     | 1361 W/m² at 1 AU         | IAU 2015 Resolution B3 (nominal total solar irradiance) |
+| R☉     | 695,700 km                | IAU 2015 Resolution B3                                  |
 
 Gravitational parameters μ = GM and radii come from JPL DE440 and the NASA planetary fact sheets. μ is used directly and is never recomputed as G·M, because μ is known about a million times more precisely than G. Each value in `core/units.js` cites its source line. The current values are from memory, so they are checked against the DE440 header and the fact sheets when written in M1.
 
-| Body | μ (m³/s²) | Equatorial radius (km) | J₂ |
-| --- | --- | --- | --- |
-| Sun | 1.32712440041e20 | 695,700 | |
-| Mercury | 2.2031868e13 | 2,440.5 | |
-| Venus | 3.24858592e14 | 6,051.8 | |
-| Earth | 3.986004418e14 | 6,378.137 | 1.08263e-3 |
-| Moon | 4.9028001e12 | 1,738.1 | |
-| Mars | 4.2828375e13 | 3,396.2 | 1.96045e-3 |
-| Jupiter (system) | 1.26712764e17 | 71,492 | 1.4736e-2 |
-| Saturn (system) | 3.7940585e16 | 60,268 | 1.6298e-2 |
-| Uranus (system) | 5.794556e15 | 25,559 | |
-| Neptune (system) | 6.836527e15 | 24,764 | |
-| Ceres | 6.26284e10 | 469.7 (mean) | |
-| Vesta | 1.7288e10 | 262.7 (mean) | |
+| Body             | μ (m³/s²)        | Equatorial radius (km) | J₂         |
+| ---------------- | ---------------- | ---------------------- | ---------- |
+| Sun              | 1.32712440041e20 | 695,700                |            |
+| Mercury          | 2.2031868e13     | 2,440.5                |            |
+| Venus            | 3.24858592e14    | 6,051.8                |            |
+| Earth            | 3.986004418e14   | 6,378.137              | 1.08263e-3 |
+| Moon             | 4.9028001e12     | 1,738.1                |            |
+| Mars             | 4.2828375e13     | 3,396.2                | 1.96045e-3 |
+| Jupiter (system) | 1.26712764e17    | 71,492                 | 1.4736e-2  |
+| Saturn (system)  | 3.7940585e16     | 60,268                 | 1.6298e-2  |
+| Uranus (system)  | 5.794556e15      | 25,559                 |            |
+| Neptune (system) | 6.836527e15      | 24,764                 |            |
+| Ceres            | 6.26284e10       | 469.7 (mean)           |            |
+| Vesta            | 1.7288e10        | 262.7 (mean)           |            |
 
 ## Planet and moon positions
 
-The planets follow E. M. Standish, *Keplerian Elements for Approximate Positions of the Major Planets* (JPL), **Tables 2a and 2b, valid 3000 BC to 3000 AD**. These tables are chosen over Table 1 (1800 to 2050) because the game is set in the 23rd century.
+The planets follow E. M. Standish, _Keplerian Elements for Approximate Positions of the Major Planets_ (JPL), **Tables 2a and 2b, valid 3000 BC to 3000 AD**. These tables are chosen over Table 1 (1800 to 2050) because the game is set in the 23rd century.
 
 For centuries T since J2000, each element is x(T) = x₀ + ẋ·T, giving a, e, I, L, ϖ and Ω. Jupiter to Neptune add the correction b·T² + c·cos(f·T) + s·sin(f·T) to the mean anomaly. Then:
 
@@ -56,7 +56,11 @@ The velocity comes from the same anomaly: v' = (√(μa)/r)·(−sin E, √(1−
 
 - **Earth:** Standish gives the Earth–Moon barycentre. Earth is at r_EMB − (μ_Moon / (μ_Earth + μ_Moon)) · r_Moon,geo, and the Moon at the same point plus r_Moon,geo. The mass fraction is about 0.01215.
 - **Moon:** mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys.
-- **Other moons:** Phobos, Deimos, Io, Europa, Ganymede, Callisto, Titan, Enceladus and others use mean Kepler elements relative to their parent's equator (taken as their Laplace plane). Their apsides and nodes precess at published mean rates.
+- **Other moons:** Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use mean Kepler elements relative to their parent's equator (taken as their Laplace plane).
+    - **Bend:** their phases along their orbits are fixed made-up values, not the real ones, so they are not where they really are on a given date. Their orbits, periods and sizes are real.
+- **The Moon's** Meeus longitudes are of date; general precession (5029.0966"/century) is subtracted to refer them to the fixed J2000 equinox.
+- **Planet velocities** are the central difference (±1 h) of the tabulated positions, so they include the slow turning of each orbit and match how the position really moves.
+- **Tidally locked moons** keep their body x axis toward their planet.
 - **Accuracy:** about arcminutes for the planets, which is thousands of km at Jupiter. That is far below anything a player can see without instruments. Planets are on rails, so their motion is exact with respect to the game's own physics.
 
 ## Gravity on the ship
@@ -77,6 +81,7 @@ The J₂ term is computed in the body's equatorial frame, with ρ = |r − r_bod
 ### Small bodies
 
 An asteroid's own field comes from its procedural shape:
+
 - **Far away (more than 3 shape radii):** a point mass with μ = G·ρ·V. Here G·ρ·V is used because there is no measured μ for a procedural rock.
 - **Near:** mascons. The shape's interior is sampled on a grid, and each cell becomes a point mass G·ρ·V_cell. This reproduces lumpy, non-radial gravity near the surface. That matters on an elongated or contact-binary rock, where "down" is not toward the centre.
 
@@ -86,11 +91,22 @@ An asteroid's own field comes from its procedural shape:
 
 ## Integration
 
-- **Default: adaptive Dormand–Prince RK5(4)** for the ship's translational state, with thrust included in the derivative. There is an error tolerance per step (relative 1e-10, absolute 1e-3 m). The step is also capped by burn events and by 1/50 of the local dynamical time √(r³/μ). The test bar is energy and angular momentum conservation over many orbits.
-- **On rails.** At warp of 1,000x or more with the engine off, the ship switches to analytic two-body propagation about the dominant body using universal variables (Stumpff functions C(z) and S(z), Newton iteration on χ). Dominance is decided by the sphere of influence. This is exact for the two-body problem and costs O(1) per frame at any warp.
-  - **Bend:** on rails ignores third-body perturbations. Over one high-warp coast, the drift against full n-body is typically under 0.1% of the distance travelled. Warp drops to n-body before anything precise (encounters, nodes, proximity).
-- **Attitude** is integrated separately (below) with fixed-step RK4 and renormalisation of the quaternion.
-- **Thrust under warp** is allowed while the maximum step still resolves the burn: at most 1/100 of the remaining burn and no more than 1° of attitude change per step. Above that, warp is capped.
+- **Relative to the dominant body.** The ship is integrated relative to the body whose sphere of influence holds it (the central body c). Every other body j acts as a third body (Vallado, section 8.6.3):
+
+    ```
+    a = −μ_c r / |r|³ + J₂_c + Σ_j μ_j [ (r_j − r_ship) / |r_j − r_ship|³ − (r_j − r_c) / |r_j − r_c|³ ]
+    ```
+
+    A pull that moves the ship and its planet alike then has no effect on the orbit between them. This keeps a parking orbit consistent with the on-rails planet, which a heliocentric integration would not (Jupiter's pull alone would drift a low Earth orbit by hundreds of metres a day).
+- **Adaptive Dormand–Prince RK5(4)** with thrust and mass flow in the derivative. The per-step error allowance is 10 µm in position, 10 nm/s in velocity and 1 g in mass. With it, a coasting orbit keeps its energy to 1e-9 over 100 orbits; that is a test.
+- **On rails.** At warp of 1,000x or more with the engine off, the ship switches to analytic two-body propagation about the dominant body using universal variables (Stumpff functions C(z) and S(z), Laguerre iteration on χ). It moves in chunks of at most 1/64 of an orbit, so a change of dominant body is noticed. This is exact for the two-body problem and costs O(1) per chunk at any warp.
+    - **Bend:** on rails ignores third-body perturbations. Over one high-warp coast, the drift against full n-body is typically under 0.1% of the distance travelled.
+- **Warp limits.**
+    - While the drive burns, warp is capped at 10,000x.
+    - When the orbit dips into a body or its atmosphere, a frame may cover at most 5% of the time until the ship reaches it, computed exactly from Kepler's equation.
+    - Losing the ship drops warp to 1x.
+- **Attitude** is integrated separately (below) with RK4 in 20 ms substeps and renormalisation of the quaternion.
+    - **Bend:** above 10x warp the ship holds its attitude (its spin is stopped), as an always-on attitude hold would. Turning drops warp to 10x.
 
 ## Attitude
 
@@ -125,22 +141,23 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 ## Trajectory planning
 
 - **Hohmann** between circular coplanar orbits r₁ and r₂:
-  - Δv₁ = √(μ/r₁)·(√(2r₂/(r₁+r₂)) − 1)
-  - Δv₂ = √(μ/r₂)·(1 − √(2r₁/(r₁+r₂)))
-  - t = π·√((r₁+r₂)³ / (8μ))
-- **Lambert** (impulsive, chemical drives): Izzo, *Revisiting Lambert's problem* (2015). This solves for the transfer orbit between two positions in a given time. A porkchop grid over departure date and flight time picks the cheapest window.
+    - Δv₁ = √(μ/r₁)·(√(2r₂/(r₁+r₂)) − 1)
+    - Δv₂ = √(μ/r₂)·(1 − √(2r₁/(r₁+r₂)))
+    - t = π·√((r₁+r₂)³ / (8μ))
+- **Lambert** (impulsive, chemical drives): Izzo, _Revisiting Lambert's problem_ (2015). This solves for the transfer orbit between two positions in a given time. A porkchop grid over departure date and flight time picks the cheapest window.
 - **Brachistochrone** (torch): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Ignoring gravity, t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d).
-  - **Burn–coast–burn** saves reaction mass on long trips. Burn for t₁, coast for t_c, then burn for t₁: d = a·t₁² + a·t₁·t_c.
+    - **Burn–coast–burn** saves reaction mass on long trips. Burn for t₁, coast for t_c, then burn for t₁: d = a·t₁² + a·t₁·t_c.
 - **The real planner** includes the Sun's gravity and the target's motion. It solves a shooting problem:
-  - Unknowns: the initial thrust direction (2 angles), the flip time and the arrival time.
-  - Method: Newton's method on the arrival miss distance and relative velocity, propagated with the RK45 integrator.
-  - Starting guess: the straight-line formula.
+    - Unknowns: the initial thrust direction (2 angles), the flip time and the arrival time.
+    - Method: Newton's method on the arrival miss distance and relative velocity, propagated with the RK45 integrator.
+    - Starting guess: the straight-line formula.
 - **Flight computer** flies the plan closed-loop. Every 60 s of game time it re-solves from the current relative state, so small errors never accumulate into a miss.
 - **Low-thrust spirals** (ion) use the Edelbaum approximation for the plan, Δv ≈ |v₁ − v₂| for coplanar circles. The flight computer steers tangentially with feedback on the orbital elements.
 
 ## Rendezvous and proximity
 
 The HUD shows:
+
 - target-relative velocity
 - closest approach and the time to it, from propagating both states
 - the Clohessy–Wiltshire (Hill) frame axes within 50 km

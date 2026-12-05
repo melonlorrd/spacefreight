@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {noControls} from '../testing.js';
+import {cameraPose, project, SHIP_FOCUS} from './camera.js';
+import {BURN_WARP, createGame, SHIP_LOSS_PENALTY, stepGame, warpLimit} from './game.js';
+import {buildHud, formatDistance, formatPower, formatSpeed} from './hud.js';
+import {WARP_LEVELS} from './time.js';
+import {AU} from './units.js';
+
+const FRAME = 1 / 60;
+
+/** @param {'earth' | 'mars'} home */
+function started(home = 'earth') {
+    const game = createGame();
+    stepGame(game, noControls({start: home}), FRAME);
+    return game;
+}
+
+/** @param {import('../types.js').Hud} hud */
+function allText(hud) {
+    return [
+        ...hud.lines.top,
+        ...hud.lines.left,
+        ...hud.lines.right,
+        ...hud.lines.center,
+        ...hud.markers.flatMap((m) => [m.label, m.detail]),
+    ].join('\n');
+}
+
+test('the career starts at the chosen home', async (t) => {
+    for (const [home, name] of /** @type {const} */ ([
+        ['earth', 'Earth'],
+        ['mars', 'Mars'],
+    ])) {
+        await t.test(home, () => {
+            const game = started(home);
+            assert.ok(game.started);
+            const i = game.bodies.findIndex((b) => b.name === name);
+            const d = Math.hypot(...game.ship.position.map((p, k) => p - game.states[i].position[k]));
+            assert.ok(Math.abs(d - game.bodies[i].radius - 400e3) < 10e3, `${d}`);
+        });
+    }
+});
+
+test('nothing moves before the career starts', () => {
+    const game = createGame();
+    const t0 = game.time;
+    stepGame(game, noControls({warpUp: true}), FRAME);
+    assert.equal(game.time, t0);
+    assert.equal(game.started, false);
+});
+
+test('warp climbs to the top in a safe parking orbit', () => {
+    const game = started();
+    for (let i = 0; i < 10; i++) {
+        stepGame(game, noControls({warpUp: true}), FRAME);
+    }
+    assert.equal(WARP_LEVELS[game.warpIndex], WARP_LEVELS[WARP_LEVELS.length - 1]);
+    assert.equal(game.ship.crashed, null);
+});
+
+test('burning caps warp', () => {
+    const game = started();
+    game.ship.throttle = 0.1;
+    assert.equal(WARP_LEVELS[warpLimit(game)], BURN_WARP);
+    for (let i = 0; i < 10; i++) {
+        stepGame(game, noControls({warpUp: true}), FRAME);
+    }
+    assert.equal(WARP_LEVELS[game.warpIndex], BURN_WARP);
+});
+
+test('a falling ship gets no warp', () => {
+    const game = started();
+    game.ship.velocity = game.ship.velocity.map((v, k) => game.states[3].velocity[k] + (v - game.states[3].velocity[k]) * 0.3);
+    for (let i = 0; i < 30; i++) {
+        stepGame(game, noControls(), FRAME);
+    }
+    assert.ok(warpLimit(game) <= 2, `limit ${warpLimit(game)}`);
+});
+
+test('turning at high warp drops to 10x', () => {
+    const game = started();
+    game.warpIndex = 4;
+    stepGame(game, noControls({pitch: 1}), FRAME);
+    assert.equal(WARP_LEVELS[game.warpIndex], 10);
+});
+
+test('throttle and SAS controls', () => {
+    const game = started();
+    stepGame(game, noControls({throttleFull: true}), FRAME);
+    assert.equal(game.ship.throttle, 1);
+    stepGame(game, noControls({throttleCut: true}), FRAME);
+    assert.equal(game.ship.throttle, 0);
+    stepGame(game, noControls({throttleUp: true}), 0.1);
+    assert.ok(Math.abs(game.ship.throttle - 0.05) < 1e-12);
+    stepGame(game, noControls({toggleSas: true}), FRAME);
+    assert.equal(game.ship.sas, false);
+});
+
+test('pause stops the clock', () => {
+    const game = started();
+    stepGame(game, noControls({pause: true}), FRAME);
+    const t0 = game.time;
+    stepGame(game, noControls(), FRAME);
+    assert.equal(game.time, t0);
+    stepGame(game, noControls({pause: true}), FRAME);
+    assert.ok(game.time > t0);
+});
+
+test('camera focus cycles through the ship and every body', () => {
+    const game = started();
+    const seen = new Set([game.camera.focus]);
+    for (let i = 0; i < game.bodies.length + 1; i++) {
+        stepGame(game, noControls({focusNext: true}), FRAME);
+        seen.add(game.camera.focus);
+    }
+    assert.equal(seen.size, game.bodies.length + 1);
+    assert.equal(game.camera.focus, SHIP_FOCUS);
+    stepGame(game, noControls({focusPrev: true}), FRAME);
+    assert.equal(game.camera.focus, game.bodies.length - 1);
+});
+
+test('the camera never goes inside its focus', () => {
+    const game = started();
+    stepGame(game, noControls({focusNext: true}), FRAME);
+    stepGame(game, noControls({zoom: 1e-9}), FRAME);
+    assert.ok(game.camera.distance >= game.bodies[0].radius);
+});
+
+test('projecting the focus lands mid-screen', () => {
+    const game = started();
+    const pose = cameraPose(game);
+    const at = project(pose, game.view, game.ship.position);
+    // Float64 at 1 AU from the Sun resolves about 1e-4 px at this range.
+    assert.ok(at && Math.abs(at.x - 640) < 0.01 && Math.abs(at.y - 400) < 0.01, JSON.stringify(at));
+    const behind = pose.eye.map((e, k) => e - pose.forward[k] * 10);
+    assert.equal(project(pose, game.view, behind), null);
+});
+
+test('the HUD has no broken values in any state', async (t) => {
+    const cases = [
+        ['menu', () => createGame()],
+        ['earth orbit', () => started()],
+        ['mars orbit', () => started('mars')],
+        [
+            'crashed and paused',
+            () => {
+                const game = started();
+                game.ship.crashed = 'Earth';
+                game.paused = true;
+                return game;
+            },
+        ],
+        [
+            'escaping, burning, focused on Saturn',
+            () => {
+                const game = started();
+                game.ship.velocity = game.ship.velocity.map((v) => v * 1.01 + 2e4);
+                game.ship.throttle = 1;
+                game.camera.focus = 6;
+                return game;
+            },
+        ],
+    ];
+    for (const [name, make] of cases) {
+        await t.test(String(name), () => {
+            const text = allText(buildHud(/** @type {() => any} */ (make)()));
+            for (const bad of ['NaN', 'undefined', 'null', '[object Object]', 'Infinity']) {
+                assert.ok(!text.includes(bad), `"${bad}" in HUD:\n${text}`);
+            }
+        });
+    }
+});
+
+test('formatting', async (t) => {
+    const cases = [
+        ['metres', formatDistance(12.34), '12.3 m'],
+        ['km', formatDistance(4567), '4.57 km'],
+        ['big km', formatDistance(384_400_000), '384,400 km'],
+        ['AU', formatDistance(1.5 * AU), '1.500 AU'],
+        ['not finite', formatDistance(Number.NaN), '--'],
+        ['slow', formatSpeed(12.25), '12.3 m/s'],
+        ['fast', formatSpeed(7672.6), '7.673 km/s'],
+        ['power', formatPower(2.9e12), '2.9 TW'],
+        ['watts', formatPower(0), '0.0 W'],
+    ];
+    for (const [name, got, want] of cases) {
+        await t.test(String(name), () => assert.equal(got, want));
+    }
+});
+
+test('losing the ship costs points and Enter brings a replacement', () => {
+    const game = started('mars');
+    game.ship.velocity = game.ship.velocity.map((v, k) => game.states[4].velocity[k] + (v - game.states[4].velocity[k]) * 0.2);
+    for (let i = 0; i < 20_000 && !game.ship.crashed; i++) {
+        stepGame(game, noControls(), 0.1);
+    }
+    assert.equal(game.ship.crashed, 'Mars');
+    assert.equal(game.career.points, -SHIP_LOSS_PENALTY);
+    assert.equal(game.career.shipsLost, 1);
+    stepGame(game, noControls(), 0.1);
+    assert.equal(game.career.points, -SHIP_LOSS_PENALTY, 'the loss is charged once');
+    stepGame(game, noControls({respawn: true}), FRAME);
+    assert.equal(game.ship.crashed, null);
+    assert.equal(game.career.home, 'mars');
+    const d = Math.hypot(...game.ship.position.map((p, k) => p - game.states[4].position[k]));
+    assert.ok(Math.abs(d - game.bodies[4].radius - 400e3) < 10e3);
+});

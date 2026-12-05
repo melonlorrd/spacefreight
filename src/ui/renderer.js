@@ -1,0 +1,442 @@
+// The WebGPU renderer: owns the GPU resources and records each frame's passes, from sky to tonemapped canvas.
+
+import {torchShipMesh} from '../core/shipgen.js';
+import {galacticFrame} from '../core/sky.js';
+import {bodyInstances, cameraPose, frameUniforms, shipUniforms} from './scene.js';
+import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
+import {FRAME_BYTES} from './shaders/common.js';
+import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
+import {SHIP_WGSL} from './shaders/ship.js';
+import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
+
+/**
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {(module: GPUShaderModule, label: string) => void} ShaderReporter
+ */
+
+const HDR_FORMAT = 'rgba16float';
+const DEPTH_FORMAT = 'depth32float';
+const BLOOM_LEVELS = 6;
+const MAX_BODIES = 64;
+/** Radiance that should land near white when a subject fills the frame's brightest tenth. */
+const SUBJECT_WHITE = 0.9;
+/** Metering key with no subject in view: exposes the sky like a long photograph of the stars. */
+const SKY_KEY = 0.03;
+const BLOOM_STRENGTH = 0.045;
+const GRAIN = 0.012;
+const VIGNETTE = 0.28;
+
+/**
+ * @param {{device: GPUDevice, context: GPUCanvasContext, format: GPUTextureFormat}} gpu
+ * @param {ShaderReporter} report
+ */
+export function createRenderer({device, context, format}, report) {
+    /** @param {string} code @param {string} label */
+    const shader = (code, label) => {
+        const module = device.createShaderModule({code, label});
+        report(module, label);
+        return module;
+    };
+    const uniform = (/** @type {number} */ size, /** @type {string} */ label) =>
+        device.createBuffer({size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label});
+
+    const frameBuffer = uniform(FRAME_BYTES, 'frame');
+    const exposureBuffer = device.createBuffer({size: 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, label: 'exposure'});
+    device.queue.writeBuffer(exposureBuffer, 0, Float32Array.of(1e-2, 0, 0, 0));
+    const histogramBuffer = device.createBuffer({size: (BINS + 1) * 4, usage: GPUBufferUsage.STORAGE, label: 'histogram'});
+    const meteringBuffer = uniform(16, 'metering');
+    const gradeBuffer = uniform(16, 'grade');
+    const bodyBuffer = device.createBuffer({
+        size: MAX_BODIES * BODY_FLOATS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        label: 'bodies',
+    });
+    const shipBuffer = uniform(128, 'ship');
+    const linear = device.createSampler({
+        magFilter: 'linear',
+        minFilter: 'linear',
+        addressModeU: 'clamp-to-edge',
+        addressModeV: 'clamp-to-edge',
+    });
+
+    const skyMap = bakeSky(device, shader);
+    const mesh = uploadMesh(device, torchShipMesh());
+
+    const additive = /** @type {GPUBlendState} */ ({
+        color: {srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add'},
+        alpha: {srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add'},
+    });
+    const skyModule = shader(SKY_DRAW_WGSL, 'sky');
+    const skyPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: skyModule, entryPoint: 'vertexMain'},
+        fragment: {module: skyModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always'},
+        label: 'sky',
+    });
+    const bodyModule = shader(BODY_WGSL, 'bodies');
+    const bodyPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: bodyModule, entryPoint: 'vertexMain'},
+        fragment: {module: bodyModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT, blend: additive}]},
+        primitive: {topology: 'triangle-strip'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        label: 'bodies',
+    });
+    const ringModule = shader(RING_WGSL, 'rings');
+    const ringPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: ringModule, entryPoint: 'vertexMain'},
+        fragment: {module: ringModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT, blend: additive}]},
+        primitive: {topology: 'triangle-strip'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        label: 'rings',
+    });
+    const shipModule = shader(SHIP_WGSL, 'ship');
+    const shipPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module: shipModule,
+            entryPoint: 'vertexMain',
+            buffers: [
+                {arrayStride: 12, attributes: [{shaderLocation: 0, offset: 0, format: 'float32x3'}]},
+                {arrayStride: 12, attributes: [{shaderLocation: 1, offset: 0, format: 'float32x3'}]},
+                {arrayStride: 4, attributes: [{shaderLocation: 2, offset: 0, format: 'float32'}]},
+            ],
+        },
+        fragment: {module: shipModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
+        primitive: {topology: 'triangle-list', cullMode: 'none'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        label: 'ship',
+    });
+    const exposureModule = shader(EXPOSURE_WGSL, 'exposure');
+    const meterPipeline = device.createComputePipeline({
+        layout: 'auto',
+        compute: {module: exposureModule, entryPoint: 'meter'},
+        label: 'meter',
+    });
+    const adaptPipeline = device.createComputePipeline({
+        layout: 'auto',
+        compute: {module: exposureModule, entryPoint: 'adapt'},
+        label: 'adapt',
+    });
+    const downModule = shader(DOWNSAMPLE_WGSL, 'downsample');
+    const downPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: downModule, entryPoint: 'vertexMain'},
+        fragment: {module: downModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
+        label: 'downsample',
+    });
+    const upModule = shader(UPSAMPLE_WGSL, 'upsample');
+    const upPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: upModule, entryPoint: 'vertexMain'},
+        fragment: {
+            module: upModule,
+            entryPoint: 'fragmentMain',
+            targets: [
+                {format: HDR_FORMAT, blend: {color: {srcFactor: 'one', dstFactor: 'one'}, alpha: {srcFactor: 'one', dstFactor: 'one'}}},
+            ],
+        },
+        label: 'upsample',
+    });
+    const toneModule = shader(TONEMAP_WGSL, 'tonemap');
+    const tonePipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: toneModule, entryPoint: 'vertexMain'},
+        fragment: {module: toneModule, entryPoint: 'fragmentMain', targets: [{format}]},
+        label: 'tonemap',
+    });
+
+    /** @param {GPURenderPipeline} pipeline */
+    const frameGroup = (pipeline) =>
+        device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [
+                {binding: 0, resource: {buffer: frameBuffer}},
+                {binding: 1, resource: {buffer: exposureBuffer}},
+            ],
+        });
+    const skyFrame = frameGroup(skyPipeline);
+    const skyTextures = device.createBindGroup({
+        layout: skyPipeline.getBindGroupLayout(1),
+        entries: [
+            {binding: 0, resource: skyMap.createView({dimension: 'cube'})},
+            {binding: 1, resource: linear},
+        ],
+    });
+    const bodyFrame = frameGroup(bodyPipeline);
+    const bodyData = device.createBindGroup({
+        layout: bodyPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: bodyBuffer}}],
+    });
+    const ringFrame = frameGroup(ringPipeline);
+    const ringData = device.createBindGroup({
+        layout: ringPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: bodyBuffer}}],
+    });
+    const shipFrame = frameGroup(shipPipeline);
+    const shipData = device.createBindGroup({
+        layout: shipPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: shipBuffer}}],
+    });
+
+    /** @type {ReturnType<typeof createTargets> | null} */
+    let targets = null;
+
+    /**
+     * Draws one frame. size is the canvas size in device pixels.
+     * @param {Game} game
+     * @param {{width: number, height: number}} size
+     * @param {number} seconds real time
+     * @param {number} dt real seconds since the last frame
+     */
+    function render(game, size, seconds, dt) {
+        if (!targets || targets.width !== size.width || targets.height !== size.height) {
+            targets?.destroy();
+            targets = createTargets(
+                device,
+                size,
+                {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline},
+                {
+                    exposureBuffer,
+                    histogramBuffer,
+                    meteringBuffer,
+                    gradeBuffer,
+                    linear,
+                },
+            );
+        }
+        const pose = cameraPose(game);
+        device.queue.writeBuffer(frameBuffer, 0, frameUniforms(game, pose, size, seconds));
+        const bodies = bodyInstances(game, pose, size);
+        device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
+        device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
+        device.queue.writeBuffer(meteringBuffer, 0, Float32Array.of(Math.min(dt, 0.25), SKY_KEY, SUBJECT_WHITE, 0));
+        device.queue.writeBuffer(gradeBuffer, 0, Float32Array.of(BLOOM_STRENGTH / BLOOM_LEVELS, GRAIN, seconds % 1000, VIGNETTE));
+
+        const encoder = device.createCommandEncoder();
+        const scene = encoder.beginRenderPass({
+            colorAttachments: [{view: targets.hdrView, loadOp: 'clear', storeOp: 'store', clearValue: {r: 0, g: 0, b: 0, a: 0}}],
+            depthStencilAttachment: {view: targets.depthView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0},
+        });
+        scene.setPipeline(skyPipeline);
+        scene.setBindGroup(0, skyFrame);
+        scene.setBindGroup(1, skyTextures);
+        scene.draw(3);
+        if (bodies.count > 0) {
+            scene.setPipeline(bodyPipeline);
+            scene.setBindGroup(0, bodyFrame);
+            scene.setBindGroup(1, bodyData);
+            scene.draw(4, Math.min(bodies.count, MAX_BODIES));
+            scene.setPipeline(ringPipeline);
+            scene.setBindGroup(0, ringFrame);
+            scene.setBindGroup(1, ringData);
+            for (const index of bodies.ringed) {
+                scene.draw(4, 1, 0, index);
+            }
+        }
+        if (game.started) {
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(1, shipData);
+            scene.setVertexBuffer(0, mesh.positions);
+            scene.setVertexBuffer(1, mesh.normals);
+            scene.setVertexBuffer(2, mesh.materials);
+            scene.setIndexBuffer(mesh.indices, 'uint32');
+            scene.drawIndexed(mesh.count);
+        }
+        scene.end();
+
+        const compute = encoder.beginComputePass();
+        compute.setPipeline(meterPipeline);
+        compute.setBindGroup(0, targets.meterGroup);
+        compute.dispatchWorkgroups(Math.ceil(size.width / 32), Math.ceil(size.height / 32));
+        compute.setPipeline(adaptPipeline);
+        compute.setBindGroup(0, targets.adaptGroup);
+        compute.dispatchWorkgroups(1);
+        compute.end();
+
+        for (let level = 0; level < BLOOM_LEVELS; level++) {
+            const pass = encoder.beginRenderPass({
+                colorAttachments: [{view: targets.bloomViews[level], loadOp: 'clear', storeOp: 'store'}],
+            });
+            pass.setPipeline(downPipeline);
+            pass.setBindGroup(0, targets.downGroups[level]);
+            pass.draw(3);
+            pass.end();
+        }
+        for (let level = BLOOM_LEVELS - 1; level > 0; level--) {
+            const pass = encoder.beginRenderPass({
+                colorAttachments: [{view: targets.bloomViews[level - 1], loadOp: 'load', storeOp: 'store'}],
+            });
+            pass.setPipeline(upPipeline);
+            pass.setBindGroup(0, targets.upGroups[level]);
+            pass.draw(3);
+            pass.end();
+        }
+        const tone = encoder.beginRenderPass({
+            colorAttachments: [
+                {view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: {r: 0, g: 0, b: 0, a: 1}},
+            ],
+        });
+        tone.setPipeline(tonePipeline);
+        tone.setBindGroup(0, targets.toneGroup);
+        tone.draw(3);
+        tone.end();
+        device.queue.submit([encoder.finish()]);
+    }
+
+    return {render};
+}
+
+/**
+ * Bakes the starfield and Milky Way into a cube map with one compute dispatch.
+ * @param {GPUDevice} device
+ * @param {(code: string, label: string) => GPUShaderModule} shader
+ */
+function bakeSky(device, shader) {
+    const texture = device.createTexture({
+        size: [SKY_SIZE, SKY_SIZE, 6],
+        format: HDR_FORMAT,
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        label: 'sky',
+    });
+    const pipeline = device.createComputePipeline({
+        layout: 'auto',
+        compute: {module: shader(SKY_BAKE_WGSL, 'sky bake'), entryPoint: 'bake'},
+    });
+    const galaxy = galacticFrame();
+    const galaxyBuffer = device.createBuffer({size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST});
+    device.queue.writeBuffer(galaxyBuffer, 0, Float32Array.of(...galaxy.pole, 0, ...galaxy.centre, 0));
+    const group = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+            {binding: 0, resource: texture.createView({dimension: '2d-array'})},
+            {binding: 1, resource: {buffer: galaxyBuffer}},
+        ],
+    });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.dispatchWorkgroups(SKY_SIZE / 8, SKY_SIZE / 8, 6);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    return texture;
+}
+
+/**
+ * @param {GPUDevice} device
+ * @param {import('../core/shipgen.js').Mesh} mesh
+ */
+function uploadMesh(device, mesh) {
+    /** @param {Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>} data @param {number} usage */
+    const buffer = (data, usage) => {
+        const b = device.createBuffer({size: Math.ceil(data.byteLength / 4) * 4, usage: usage | GPUBufferUsage.COPY_DST});
+        device.queue.writeBuffer(b, 0, data);
+        return b;
+    };
+    return {
+        positions: buffer(mesh.positions, GPUBufferUsage.VERTEX),
+        normals: buffer(mesh.normals, GPUBufferUsage.VERTEX),
+        materials: buffer(mesh.materials, GPUBufferUsage.VERTEX),
+        indices: buffer(mesh.indices, GPUBufferUsage.INDEX),
+        count: mesh.indices.length,
+    };
+}
+
+/**
+ * Size-dependent targets and the bind groups that read them.
+ * @param {GPUDevice} device
+ * @param {{width: number, height: number}} size
+ * @param {{meterPipeline: GPUComputePipeline, adaptPipeline: GPUComputePipeline, downPipeline: GPURenderPipeline,
+ *   upPipeline: GPURenderPipeline, tonePipeline: GPURenderPipeline}} pipelines
+ * @param {{exposureBuffer: GPUBuffer, histogramBuffer: GPUBuffer, meteringBuffer: GPUBuffer, gradeBuffer: GPUBuffer,
+ *   linear: GPUSampler}} shared
+ */
+function createTargets(device, size, pipelines, shared) {
+    const hdr = device.createTexture({
+        size: [size.width, size.height],
+        format: HDR_FORMAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        label: 'hdr',
+    });
+    const depth = device.createTexture({
+        size: [size.width, size.height],
+        format: DEPTH_FORMAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        label: 'depth',
+    });
+    const bloom = device.createTexture({
+        size: [Math.max(1, size.width >> 1), Math.max(1, size.height >> 1)],
+        format: HDR_FORMAT,
+        mipLevelCount: BLOOM_LEVELS,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        label: 'bloom',
+    });
+    const hdrView = hdr.createView();
+    const bloomViews = Array.from({length: BLOOM_LEVELS}, (_, level) => bloom.createView({baseMipLevel: level, mipLevelCount: 1}));
+    const {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline} = pipelines;
+    const meterGroup = device.createBindGroup({
+        layout: meterPipeline.getBindGroupLayout(0),
+        entries: [
+            {binding: 0, resource: hdrView},
+            {binding: 1, resource: {buffer: shared.histogramBuffer}},
+            {binding: 2, resource: {buffer: shared.exposureBuffer}},
+        ],
+    });
+    const adaptGroup = device.createBindGroup({
+        layout: adaptPipeline.getBindGroupLayout(0),
+        entries: [
+            {binding: 0, resource: hdrView},
+            {binding: 1, resource: {buffer: shared.histogramBuffer}},
+            {binding: 2, resource: {buffer: shared.exposureBuffer}},
+            {binding: 3, resource: {buffer: shared.meteringBuffer}},
+        ],
+    });
+    const downGroups = bloomViews.map((_, level) =>
+        device.createBindGroup({
+            layout: downPipeline.getBindGroupLayout(0),
+            entries: [
+                {binding: 0, resource: level === 0 ? hdrView : bloomViews[level - 1]},
+                {binding: 1, resource: shared.linear},
+            ],
+        }),
+    );
+    const upGroups = bloomViews.map((view) =>
+        device.createBindGroup({
+            layout: upPipeline.getBindGroupLayout(0),
+            entries: [
+                {binding: 0, resource: view},
+                {binding: 1, resource: shared.linear},
+            ],
+        }),
+    );
+    const toneGroup = device.createBindGroup({
+        layout: tonePipeline.getBindGroupLayout(0),
+        entries: [
+            {binding: 0, resource: hdrView},
+            {binding: 1, resource: bloomViews[0]},
+            {binding: 2, resource: shared.linear},
+            {binding: 3, resource: {buffer: shared.gradeBuffer}},
+        ],
+    });
+    return {
+        width: size.width,
+        height: size.height,
+        hdrView,
+        depthView: depth.createView(),
+        bloomViews,
+        meterGroup,
+        adaptGroup,
+        downGroups,
+        upGroups,
+        toneGroup,
+        destroy() {
+            hdr.destroy();
+            depth.destroy();
+            bloom.destroy();
+        },
+    };
+}

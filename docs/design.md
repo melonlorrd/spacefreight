@@ -30,15 +30,15 @@ flowchart LR
 
 You start at Earth or Mars. Destinations reach outward:
 
-| Region | Distance from the Sun | Typical straight-line trip d | Torch at 0.3 g | Torch at 1 g |
-| --- | --- | --- | --- | --- |
-| Near-Earth asteroids | 1 to 1.3 AU | 0.1 to 0.3 AU | 1.7 to 2.9 days | 0.9 to 1.6 days |
-| Inner Main Belt (Vesta) | 2.1 to 2.5 AU | about 1 AU from Mars | about 5 days | about 3 days |
-| Middle and outer Main Belt (Ceres, Pallas, Hygiea) | 2.5 to 3.3 AU | about 1.3 AU from Mars | about 6 days | about 3.3 days |
-| Hildas | about 4 AU | about 2.5 AU | about 8 days | about 4.5 days |
-| Jupiter trojans (L4 and L5) | 5.2 AU | about 4 AU | about 10 days | about 6 days |
-| Saturn region (moon system, centaurs) | 9.5 AU | about 8.5 AU | about 15 days | about 8 days |
-| Kuiper belt | 30 to 50 AU | about 40 AU | about 33 days | about 18 days |
+| Region                                             | Distance from the Sun | Typical straight-line trip d | Torch at 0.3 g  | Torch at 1 g    |
+| -------------------------------------------------- | --------------------- | ---------------------------- | --------------- | --------------- |
+| Near-Earth asteroids                               | 1 to 1.3 AU           | 0.1 to 0.3 AU                | 1.7 to 2.9 days | 0.9 to 1.6 days |
+| Inner Main Belt (Vesta)                            | 2.1 to 2.5 AU         | about 1 AU from Mars         | about 5 days    | about 3 days    |
+| Middle and outer Main Belt (Ceres, Pallas, Hygiea) | 2.5 to 3.3 AU         | about 1.3 AU from Mars       | about 6 days    | about 3.3 days  |
+| Hildas                                             | about 4 AU            | about 2.5 AU                 | about 8 days    | about 4.5 days  |
+| Jupiter trojans (L4 and L5)                        | 5.2 AU                | about 4 AU                   | about 10 days   | about 6 days    |
+| Saturn region (moon system, centaurs)              | 9.5 AU                | about 8.5 AU                 | about 15 days   | about 8 days    |
+| Kuiper belt                                        | 30 to 50 AU           | about 40 AU                  | about 33 days   | about 18 days   |
 
 These times use the brachistochrone formula t = 2√(d/a): accelerate to the midpoint, flip, and decelerate. They ignore the Sun's pull and the target's motion, which the real planner includes. The chemical tug and the ion hauler take far longer and need warp measured in months. See [ships.md](ships.md).
 
@@ -50,26 +50,26 @@ These times use the brachistochrone formula t = 2√(d/a): accelerate to the mid
 
 ## Controls (keyboard and mouse)
 
-| Input | Action |
-| --- | --- |
-| W / S | Pitch |
-| A / D | Yaw |
-| Q / E | Roll |
-| I / K, J / L, H / N | RCS translate forward/back, left/right, up/down |
-| Shift / Ctrl | Throttle up / down |
-| Z / X | Full throttle / cut throttle |
-| T | SAS on/off (kill rotation) |
-| 1 to 7 | SAS hold: prograde, retrograde, normal, anti-normal, radial-out, radial-in, target |
-| F | Flip-and-burn: rotate 180 degrees about the shortest axis, then hold |
-| B | Execute the next maneuver node |
-| Tab | Cycle target |
-| V | Cycle POV: external, cockpit |
-| M | Nav map |
-| , / . | Time warp down / up |
-| G | Landing gear |
-| R | Radiators |
-| Mouse drag, scroll | Orbit and zoom the camera |
-| Esc | Pause and menu |
+| Input               | Action                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| W / S               | Pitch                                                                              |
+| A / D               | Yaw                                                                                |
+| Q / E               | Roll                                                                               |
+| I / K, J / L, H / N | RCS translate forward/back, left/right, up/down                                    |
+| Shift / Ctrl        | Throttle up / down                                                                 |
+| Z / X               | Full throttle / cut throttle                                                       |
+| T                   | SAS on/off (kill rotation)                                                         |
+| 1 to 7              | SAS hold: prograde, retrograde, normal, anti-normal, radial-out, radial-in, target |
+| F                   | Flip-and-burn: rotate 180 degrees about the shortest axis, then hold               |
+| B                   | Execute the next maneuver node                                                     |
+| Tab                 | Cycle target                                                                       |
+| V                   | Cycle POV: external, cockpit                                                       |
+| M                   | Nav map                                                                            |
+| , / .               | Time warp down / up                                                                |
+| G                   | Landing gear                                                                       |
+| R                   | Radiators                                                                          |
+| Mouse drag, scroll  | Orbit and zoom the camera                                                          |
+| Esc                 | Pause and menu                                                                     |
 
 Gamepad and touch layouts are planned in [roadmap.md](roadmap.md).
 
@@ -77,13 +77,31 @@ Gamepad and touch layouts are planned in [roadmap.md](roadmap.md).
 
 Warp levels are 1x, 10x, 100x, 1,000x, 10,000x, 100,000x and 1,000,000x. Warp drops automatically before a maneuver node, a sphere-of-influence change, a closest approach, or when a hazard (overheat, collision course) needs attention. Thrusting is allowed under warp up to the level at which the integrator can still resolve the burn. See [physics.md](physics.md).
 
-## Failure
+## One game, no modes
+
+There are no difficulty levels and no separate explore or sandbox mode. The game is a sequence of journeys: trips out to a rock and back, each flown in the same real solar system under the same physics.
+
+## Standing points
+
+Your record with the Combine is a running total of standing points.
+
+| Event                                                                         | Points                                            |
+| ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| Completing a journey or contract                                              | + by the job's difficulty: distance, Δv, deadline |
+| Arriving with reaction mass to spare, a gentle touchdown, an on-time delivery | + bonus                                           |
+| Missing a deadline                                                            | − penalty                                         |
+| Losing the company ship                                                       | − large penalty                                   |
+
+Points unlock better contracts and ships (see [career.md](career.md)). They can go negative.
+
+## Failure and respawn
 
 There is no health bar. Things fail for physical reasons:
+
 - running out of reaction mass on a trajectory you can't fix
 - hull overheating past its limits
 - crew injury from sustained g
 - hitting a surface too fast, or tipping on touchdown
 - missing a contract deadline
 
-Explore mode turns off damage and money for free flight.
+Hitting a planet or moon, or wrecking the ship any other way, loses the company ship. The pilot is assumed to survive: the loss costs standing points, the current journey is failed, and you respawn at your home port in a replacement ship to fly again (press Enter). Running dry on a hopeless trajectory can be abandoned the same way: the Combine writes the ship off and pays to recover the crew. That costs points too, but fewer.

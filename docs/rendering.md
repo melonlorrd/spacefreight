@@ -9,23 +9,24 @@ There are no image assets. Every pixel comes from geometry generated in `core/` 
 The look is cinematic hard-SF: what a camera crew would see if they flew alongside. It is our own visual language, built from these principles.
 
 - **True scale, no size boosts.**
-  - Ships are 20 to 150 m long. Asteroids range from 50 m boulders to Ceres (940 km). Mars from 800,000 km is about half a degree wide, the size of the full Moon from Earth.
-  - Far objects stay as small as they really are. HUD brackets, labels and the nav map find them.
+    - Ships are 20 to 150 m long. Asteroids range from 50 m boulders to Ceres (940 km). Mars from 800,000 km is about half a degree wide, the size of the full Moon from Earth.
+    - Far objects stay as small as they really are. HUD brackets, labels and the nav map find them.
 - **One hard light.**
-  - The Sun is a disk of its true angular size. It is 0.53° at 1 AU and 0.06° at Saturn.
-  - Irradiance falls as 1/r², and there is no ambient term. Shadow sides are black except for planetshine, reflected light from a nearby planet or moon, which is computed from its albedo and phase.
+    - The Sun is a disk of its true angular size. It is 0.53° at 1 AU and 0.06° at Saturn.
+    - Irradiance falls as 1/r², and there is no ambient term. Shadow sides are black except for planetshine, reflected light from a nearby planet or moon, which is computed from its albedo and phase.
 - **Physically based exposure.** Everything renders in HDR radiance units.
-  - Auto-exposure reads a luminance histogram (compute) and adapts over about a second, as a camera iris would.
-  - Near Saturn sunlight is about 1% as strong, and the exposure opens to match, so the scene stays readable but feels dim and cold.
-  - A filmic tonemap rolls highlights off smoothly.
+    - Shaders write radiance times the current exposure (pre-exposure), so float16 never overflows even with the Sun in frame.
+    - Auto-exposure reads a luminance histogram (compute) of the "subject" pixels only: lit bodies and ships, flagged in alpha. The 98.5th percentile sets exposure, so a lit ship over a night-side planet is exposed for the ship. With no subject in view, a fixed sky key exposes the stars like a long photograph. It adapts over about a second, as a camera iris would.
+    - Near Saturn sunlight is about 1% as strong, and the exposure opens to match, so the scene stays readable but feels dim and cold.
+    - A filmic tonemap rolls highlights off smoothly.
 - **The camera is a camera.**
-  - Bloom from a mip-chain downsample and a subtle anamorphic lens flare from the Sun and drive plumes.
-  - Light film grain, vignette, and slight chromatic aberration at the frame edges.
-  - The chase camera has spring lag, and shake grows with thrust and g-load.
+    - Bloom from a mip-chain downsample and a subtle anamorphic lens flare from the Sun and drive plumes.
+    - Light film grain, vignette, and slight chromatic aberration at the frame edges.
+    - The chase camera has spring lag, and shake grows with thrust and g-load.
 - **Detail at every distance.** Procedural does not mean simple.
-  - Meshes carry the large forms.
-  - Shaders add mid detail with noise-driven normals and parallax.
-  - Micro detail is a noise-based roughness and albedo variation that keeps surfaces from looking like plastic.
+    - Meshes carry the large forms.
+    - Shaders add mid detail with noise-driven normals and parallax.
+    - Micro detail is a noise-based roughness and albedo variation that keeps surfaces from looking like plastic.
 
 ## Precision at true scale
 
@@ -55,10 +56,10 @@ flowchart TD
 ### Sky
 
 - **Stars:** baked into a cube map by a compute shader at startup from a fixed seed.
-  - Positions are uniform on the sphere.
-  - Counts follow the real magnitude distribution, roughly ×3 more stars per magnitude fainter.
-  - Colours come from blackbody temperatures weighted by real spectral-class fractions.
-  - Each star is splatted with a small point-spread function so bright stars bloom.
+    - Positions are uniform on the sphere.
+    - Counts follow the real magnitude distribution, roughly ×3 more stars per magnitude fainter.
+    - Colours come from blackbody temperatures weighted by real spectral-class fractions.
+    - Each star is splatted with a small point-spread function so bright stars bloom.
 - **Milky Way:** a band along the real galactic plane (galactic north pole at RA 192.86°, Dec 27.13°), rotated into the ecliptic frame. Its brightness is fbm with dark dust lanes cut by ridged noise.
 - **Exposure:** the sky is dim against sunlit objects, so stars fade out when the camera exposes for a bright hull, just as in real photography.
 
@@ -70,51 +71,52 @@ A limb-darkened blackbody disk at 5772 K with a granulation noise texture. The c
 
 Each body has a seeded parameter set, so every surface is procedural:
 
-| Body | Surface | Atmosphere |
-| --- | --- | --- |
-| Earth | fbm continents, ridged mountains, ocean specular glint, ice caps by latitude, night-side city lights along coasts and rivers | Rayleigh + Mie single scattering, blue limb, sunset ring at the terminator, clouds as a separate rotating noise shell |
-| Mars | Rust plains, dark basalt albedo features, crater cellular noise, polar caps, a Valles-scale canyon from a ridged line; settlement lights on the night side (our setting) | Thin dusty Mie haze, butterscotch limb |
-| Moon, Phobos, Deimos and others | Craters at many scales, maria (dark plains), regolith shading (Hapke) | None |
-| Jupiter, Saturn | Latitudinal bands with turbulent shear, storms as vortices | Limb darkening, Saturn's polar hexagon |
-| Uranus, Neptune | Faint banding, methane blue | Limb darkening |
-| Ceres, Vesta | Large-body cratering; Ceres's bright salt spots | None |
+| Body                            | Surface                                                                                                                                                                  | Atmosphere                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Earth                           | fbm continents, ridged mountains, ocean specular glint, ice caps by latitude, night-side city lights along coasts and rivers                                             | Rayleigh + Mie single scattering, blue limb, sunset ring at the terminator, clouds as a separate rotating noise shell |
+| Mars                            | Rust plains, dark basalt albedo features, crater cellular noise, polar caps, a Valles-scale canyon from a ridged line; settlement lights on the night side (our setting) | Thin dusty Mie haze, butterscotch limb                                                                                |
+| Moon, Phobos, Deimos and others | Craters at many scales, maria (dark plains), regolith shading (Hapke)                                                                                                    | None                                                                                                                  |
+| Jupiter, Saturn                 | Latitudinal bands with turbulent shear, storms as vortices                                                                                                               | Limb darkening, Saturn's polar hexagon                                                                                |
+| Uranus, Neptune                 | Faint banding, methane blue                                                                                                                                              | Limb darkening                                                                                                        |
+| Ceres, Vesta                    | Large-body cratering; Ceres's bright salt spots                                                                                                                          | None                                                                                                                  |
 
 **Saturn's rings** use the real radii:
 
-| Ring | Radius |
-| --- | --- |
-| D | from 66,900 km |
-| C | 74,658 to 92,000 km |
-| B | 92,000 to 117,580 km |
+| Ring             | Radius                |
+| ---------------- | --------------------- |
+| D                | from 66,900 km        |
+| C                | 74,658 to 92,000 km   |
+| B                | 92,000 to 117,580 km  |
 | Cassini Division | 117,580 to 122,170 km |
-| A | 122,170 to 136,775 km |
-| F | about 140,180 km |
+| A                | 122,170 to 136,775 km |
+| F                | about 140,180 km      |
 
 - Ring optical depth is a 1D procedural profile with ringlets.
 - Phase function: backlit rings forward-scatter, so they glow when the Sun is behind them.
 - Shadows: the planet shadows the rings and the rings shadow the planet.
+- Light: single scattering from a slab (Chandrasekhar), with a **Bend** for multiple scattering that brightens optically thick ring up to 2.2x, near Cassini's measured I/F.
 
 ### Asteroids
 
 - **Near:** meshes from `core/shapes.js`.
-  - Shapes are displaced icospheres with craters, boulders, grooves and contact-binary lobes.
-  - The fragment shader adds detail noise and normal perturbation.
-  - Surfaces are shaded with Lommel–Seeliger (L ∝ μ₀ / (μ₀ + μ)), a Hapke-style opposition surge and the albedo of the spectral class: C dark at 0.03 to 0.10, S moderate at 0.10 to 0.30, M metallic and brighter at 0.10 to 0.20.
-  - The level of detail switches by screen size.
+    - Shapes are displaced icospheres with craters, boulders, grooves and contact-binary lobes.
+    - The fragment shader adds detail noise and normal perturbation.
+    - Surfaces are shaded with Lommel–Seeliger (L ∝ μ₀ / (μ₀ + μ)), a Hapke-style opposition surge and the albedo of the spectral class: C dark at 0.03 to 0.10, S moderate at 0.10 to 0.30, M metallic and brighter at 0.10 to 0.20.
+    - The level of detail switches by screen size.
 - **Far:** point sprites propagated on Kepler orbits by a compute shader, thousands at once. Brightness uses the real H-G magnitude system, with an exposure floor so the belt is visible as a sparse field. It stays sparse: real asteroids are millions of km apart, and the game does not crowd them.
 
 ### Ship
 
 - **Mesh:** built in `core/shipgen.js` from a seeded part list. The layout is tall-ship: decks stacked along the thrust axis.
-  - drive section with bell or magnetic nozzle
-  - reactor and shielding
-  - tanks
-  - crew decks with ports
-  - nose sensors
-  - radiator panels
-  - landing legs
-  - cargo frames, RCS quads
-  - greebles: conduits, antennas, hatches, hardpoints
+    - drive section with bell or magnetic nozzle
+    - reactor and shielding
+    - tanks
+    - crew decks with ports
+    - nose sensors
+    - radiator panels
+    - landing legs
+    - cargo frames, RCS quads
+    - greebles: conduits, antennas, hatches, hardpoints
 - **Materials:** PBR (metallic and roughness). Hull plates have panel lines and seams from cellular noise, wear and soot gradients near the drive, and a seeded livery with company markings drawn from procedural glyphs.
 - **Lights:** red and green running lights, strobes and interior port glow.
 
@@ -137,6 +139,7 @@ Each body has a seeded parameter set, so every surface is procedural:
 ## HUD and MFD overlay
 
 A Canvas2D canvas sits over the WebGPU canvas. It draws:
+
 - target brackets and labels
 - velocity vector markers (prograde, retrograde, target)
 - the navball
