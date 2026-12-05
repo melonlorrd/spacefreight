@@ -149,3 +149,18 @@ test('a parking orbit in the real solar system stays put', () => {
     assert.ok(Math.abs(after.a - before.a) < 10 * KM, `a ${before.a} -> ${after.a}`);
     assert.ok(after.e < 0.005, `e ${after.e}`);
 });
+
+test('holding an attitude in orbit costs little RCS gas', () => {
+    const world = lonelyEarth();
+    const ship = shipAround(world);
+    const gas0 = ship.rcsGas;
+    // Hold radial-out for a full orbit: the nose turns once per orbit, about 0.06°/s.
+    const period = 2 * Math.PI * Math.sqrt(6778e3 ** 3 / world.bodies[0].mu);
+    for (let t = 0; t < period; t += 1) {
+        const r = ship.position;
+        const aim = r.map((x) => x / Math.hypot(...r));
+        advanceShip(world.bodies, world.states, ship, t, 1, {command: [0, 0, 0], rails: false, holdAttitude: false, aim});
+    }
+    const used = gas0 - ship.rcsGas;
+    assert.ok(used < 200, `used ${used} kg of RCS gas holding radial for an orbit`);
+});

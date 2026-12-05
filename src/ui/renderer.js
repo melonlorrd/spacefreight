@@ -1,10 +1,13 @@
 // The WebGPU renderer: owns the GPU resources and records each frame's passes, from sky to tonemapped canvas.
 
-import {torchShipMesh} from '../core/shipgen.js';
+import {cockpitOffset} from '../core/camera.js';
+import {CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
+import {cockpitMesh, shipMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
-import {bodyInstances, cameraPose, frameUniforms, shipUniforms} from './scene.js';
+import {bodyInstances, cameraPose, frameUniforms, plumeUniforms, shipUniforms} from './scene.js';
 import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
 import {FRAME_BYTES} from './shaders/common.js';
+import {PLUME_FLOATS, PLUME_WGSL} from './shaders/plume.js';
 import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
 import {SHIP_WGSL} from './shaders/ship.js';
 import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
@@ -60,7 +63,14 @@ export function createRenderer({device, context, format}, report) {
     });
 
     const skyMap = bakeSky(device, shader);
-    const mesh = uploadMesh(device, torchShipMesh());
+    const hulls = Object.fromEntries(CLASS_ORDER.map((id) => [id, uploadMesh(device, shipMesh(id))]));
+    const cockpits = Object.fromEntries(
+        CLASS_ORDER.map((id) => {
+            const cls = SHIP_CLASSES[id];
+            return [id, uploadMesh(device, cockpitMesh(cockpitOffset({length: cls.length, radius: cls.radius})))];
+        }),
+    );
+    const plumeBuffer = uniform(PLUME_FLOATS * 4, 'plume');
 
     const additive = /** @type {GPUBlendState} */ ({
         color: {srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add'},
@@ -108,6 +118,21 @@ export function createRenderer({device, context, format}, report) {
         primitive: {topology: 'triangle-list', cullMode: 'none'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
         label: 'ship',
+    });
+    const plumeModule = shader(PLUME_WGSL, 'plume');
+    const plumePipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: plumeModule, entryPoint: 'vertexMain'},
+        fragment: {
+            module: plumeModule,
+            entryPoint: 'fragmentMain',
+            targets: [
+                {format: HDR_FORMAT, blend: {color: {srcFactor: 'one', dstFactor: 'one'}, alpha: {srcFactor: 'zero', dstFactor: 'one'}}},
+            ],
+        },
+        primitive: {topology: 'triangle-list', cullMode: 'none'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        label: 'plume',
     });
     const exposureModule = shader(EXPOSURE_WGSL, 'exposure');
     const meterPipeline = device.createComputePipeline({
@@ -180,6 +205,11 @@ export function createRenderer({device, context, format}, report) {
         layout: shipPipeline.getBindGroupLayout(1),
         entries: [{binding: 0, resource: {buffer: shipBuffer}}],
     });
+    const plumeFrame = frameGroup(plumePipeline);
+    const plumeData = device.createBindGroup({
+        layout: plumePipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: plumeBuffer}}],
+    });
 
     /** @type {ReturnType<typeof createTargets> | null} */
     let targets = null;
@@ -215,6 +245,10 @@ export function createRenderer({device, context, format}, report) {
         const bodies = bodyInstances(game, pose, size);
         device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
         device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
+        const plume = plumeUniforms(game, pose, seconds);
+        if (plume) {
+            device.queue.writeBuffer(plumeBuffer, 0, plume);
+        }
         device.queue.writeBuffer(meteringBuffer, 0, Float32Array.of(Math.min(dt, 0.25), SKY_KEY, SUBJECT_WHITE, 0));
         device.queue.writeBuffer(gradeBuffer, 0, Float32Array.of(BLOOM_STRENGTH / BLOOM_LEVELS, GRAIN, seconds % 1000, VIGNETTE));
 
@@ -240,6 +274,8 @@ export function createRenderer({device, context, format}, report) {
             }
         }
         if (game.started) {
+            // From the pilot's seat the hull is all around; draw the cockpit instead.
+            const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hulls[game.ship.classId];
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);
             scene.setBindGroup(1, shipData);
@@ -248,6 +284,12 @@ export function createRenderer({device, context, format}, report) {
             scene.setVertexBuffer(2, mesh.materials);
             scene.setIndexBuffer(mesh.indices, 'uint32');
             scene.drawIndexed(mesh.count);
+            if (plume) {
+                scene.setPipeline(plumePipeline);
+                scene.setBindGroup(0, plumeFrame);
+                scene.setBindGroup(1, plumeData);
+                scene.draw(36);
+            }
         }
         scene.end();
 

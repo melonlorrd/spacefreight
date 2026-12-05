@@ -2,11 +2,13 @@
 // subtracted before they lose precision.
 
 import {cameraPose, pixelRadius} from '../core/camera.js';
+import {SHIP_CLASSES} from '../core/drives.js';
 import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
 import {toMat3} from '../core/math/quat.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
+import {PLUME_FLOATS} from './shaders/plume.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -120,3 +122,33 @@ export function shipUniforms(game, pose) {
 }
 
 export {cameraPose};
+
+/** How each drive's jet looks: length and width in m, brightness, colour and shock spacing. */
+const PLUMES = {
+    fusion: {length: 700, radius: 2.6, spread: 0.03, decay: 110, diamonds: 22, radiance: 3e3, kelvin: 25_000, tint: [0.85, 0.92, 1.1]},
+    chemical: {length: 90, radius: 2.4, spread: 0.16, decay: 18, diamonds: 4.5, radiance: 1.5e3, kelvin: 3300, tint: [1, 0.9, 0.8]},
+    ion: {length: 90, radius: 0.9, spread: 0.02, decay: 45, diamonds: 1e6, radiance: 60, kelvin: 12_000, tint: [0.6, 0.35, 1.2]},
+};
+
+/**
+ * Plume uniforms for the ship's drive, or null when it is not firing.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ */
+export function plumeUniforms(game, pose, seconds) {
+    const ship = game.ship;
+    if (ship.throttle <= 0 || ship.crashed) {
+        return null;
+    }
+    const plume = PLUMES[SHIP_CLASSES[ship.classId].drive];
+    const m = toMat3(ship.attitude);
+    const rel = ship.position.map((p, k) => p - pose.eye[k]);
+    const data = new Float32Array(PLUME_FLOATS);
+    data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+    data.set([-ship.length / 2, plume.length, plume.radius, plume.spread], 16);
+    data.set([plume.decay, plume.diamonds, ship.throttle, plume.radiance], 20);
+    data.set([...plume.tint, plume.kelvin], 24);
+    data.set([0, seconds % 1000, 0, 0], 28);
+    return data;
+}

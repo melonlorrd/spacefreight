@@ -7,8 +7,8 @@
 
 /** Energy released by D-He3 fusion per kilogram of fuel, J/kg (18.35 MeV per 5 amu). */
 export const FUSION_ENERGY = 3.53e14;
-/** Exhaust velocity of the cold-gas nitrogen RCS, m/s. */
-export const RCS_EXHAUST = 700;
+/** Exhaust velocity of the bipropellant (MMH/NTO) RCS, m/s: an Isp of about 285 s, like the Shuttle's. */
+export const RCS_EXHAUST = 2800;
 
 /** @type {Record<ShipClassId, ShipClass>} */
 export const SHIP_CLASSES = {
@@ -21,7 +21,7 @@ export const SHIP_CLASSES = {
         dryMass: 60_000,
         reactionMass: 240_000,
         fusionFuel: 0,
-        rcsGas: 1500,
+        rcsGas: 3000,
         cargoCapacity: 100_000,
         length: 30,
         radius: 4,
@@ -44,7 +44,7 @@ export const SHIP_CLASSES = {
         dryMass: 150_000,
         reactionMass: 100_000,
         fusionFuel: 0,
-        rcsGas: 3000,
+        rcsGas: 5000,
         cargoCapacity: 500_000,
         length: 120,
         radius: 3,
@@ -67,7 +67,7 @@ export const SHIP_CLASSES = {
         dryMass: 300_000,
         reactionMass: 300_000,
         fusionFuel: 12_000,
-        rcsGas: 4000,
+        rcsGas: 12_000,
         cargoCapacity: 200_000,
         length: 70,
         radius: 5,

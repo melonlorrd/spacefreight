@@ -117,22 +117,30 @@ An asteroid's own field comes from its procedural shape:
 
 ## Attitude
 
-The ship is a rigid body with an inertia tensor from its procedural mass layout:
+The ship is a rigid body. Its principal moments of inertia are those of a solid cylinder of the class's length, radius and full mass:
 
 ```
 q̇ = ½ · q ⊗ (0, ω)
 I·ω̇ + ω × (I·ω) = τ
 ```
 
-- **RCS:** quads at known lever arms give a maximum torque per axis, so a long ship pitches slowly and a squat one fast.
-- **SAS** is a saturated PD controller on the shortest-arc attitude error: τ = −K_p·θ·axis − K_d·ω, clamped to the RCS limits.
-- **Flip-and-burn** uses a bang-bang profile: half the time accelerating the rotation and half braking it, t_flip = 2·√(θ/α_max).
+- **RCS:** two thrusters per axis couple, at half the ship's length for pitch and yaw and at the hull radius for roll. A long ship therefore pitches slowly and a squat one fast.
+    - The RCS is bipropellant (MMH/NTO, v_e ≈ 2.8 km/s, like the Shuttle's).
+    - Propellant is spent in proportion to the average torque used: 2 F / v_e per second at full effort. An empty tank or dead thrusters give no torque.
+- **SAS** damps the spin with a saturated rate loop.
+- **Attitude holds** slew the nose onto a direction.
+    - The commanded rate is ω = min(0.6·√(2 α θ), θ / 4 s): time-optimal for large errors, linear for small ones, because √ alone has unbounded gain at zero and chatters.
+    - Within ±0.5° of the target the thrusters rest and the ship drifts until a short pulse brings it back. This is the deadband limit cycle real spacecraft use; holding an orbit-relative attitude costs almost no propellant.
+    - A 90° slew of the 600 t torch ship takes about half a minute and about 150 kg of RCS propellant.
+- **Flip-and-burn** is a hold onto the opposite of the current nose direction.
+- **Bend:** above 10x warp the ship does not rotate dynamically. It points straight at its hold direction each frame, since a slew of under a minute fits inside one warped frame. Turning by hand drops warp to 10x.
 
 ## Propulsion
 
-- **Rocket equation:** Δv = v_e · ln(m₀ / m_f), with mass flow ṁ = F / v_e.
+- **Rocket equation:** Δv = v_e · ln(m₀ / m_f), with mass flow ṁ = F / v_e. m_f keeps everything aboard except the reaction mass.
 - **Jet power:** P_jet = ½ · F · v_e = ½ · ṁ · v_e². This is why high exhaust velocity needs enormous power.
 - **Burns** reduce mass continuously during integration, so acceleration rises as reaction mass burns off, F / m(t).
+- **Fusion fuel:** the torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu). Each kilogram of reaction mass expelled carries ½·v_e² = 1.25e13 J, so the fuel used is about 3.5% of the reaction mass. With no fuel the drive gives no thrust.
 - Drive figures per class are in [ships.md](ships.md).
 
 ### The fusion torch
@@ -151,15 +159,29 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
     - Δv₁ = √(μ/r₁)·(√(2r₂/(r₁+r₂)) − 1)
     - Δv₂ = √(μ/r₂)·(1 − √(2r₁/(r₁+r₂)))
     - t = π·√((r₁+r₂)³ / (8μ))
-- **Lambert** (impulsive, chemical drives): Izzo, _Revisiting Lambert's problem_ (2015). This solves for the transfer orbit between two positions in a given time. A porkchop grid over departure date and flight time picks the cheapest window.
-- **Brachistochrone** (torch): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Ignoring gravity, t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d).
-    - **Burn–coast–burn** saves reaction mass on long trips. Burn for t₁, coast for t_c, then burn for t₁: d = a·t₁² + a·t₁·t_c.
-- **The real planner** includes the Sun's gravity and the target's motion. It solves a shooting problem:
-    - Unknowns: the initial thrust direction (2 angles), the flip time and the arrival time.
-    - Method: Newton's method on the arrival miss distance and relative velocity, propagated with the RK45 integrator.
-    - Starting guess: the straight-line formula.
-- **Flight computer** flies the plan closed-loop. Every 60 s of game time it re-solves from the current relative state, so small errors never accumulate into a miss.
-- **Low-thrust spirals** (ion) use the Edelbaum approximation for the plan, Δv ≈ |v₁ − v₂| for coplanar circles. The flight computer steers tangentially with feedback on the orbital elements.
+- **Brachistochrone** (straight line, no gravity): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Then t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d). This is the quick estimate in [design.md](design.md).
+- **Lambert:** the universal-variable formulation (Curtis, algorithm 5.2), solved by bisection on z, which cannot wander off.
+    - It is single-revolution, short or long way by the sense of motion. It finds the conic joining two positions in a given time.
+    - The economy planner scans Lambert transfers to the target over the next three years and picks the arrival time that needs the least impulsive Δv.
+- **Transfer guidance:** generalised zero-effort-miss / zero-effort-velocity feedback (Guo, Hawkins and Wie, 2011).
+    - Each update coasts the ship and the target, unpowered, to the arrival time along their real paths:
+
+    ```
+    ZEM = r_target(t_f) − r_coast(t_f)
+    ZEV = v_target(t_f) − v_coast(t_f)
+    a(now)    = 6 ZEM / t_go² − 2 ZEV / t_go
+    a(arrive) = −6 ZEM / t_go² + 4 ZEV / t_go
+    ```
+
+    - This is the energy-optimal command; it varies linearly in time between the two ends. Gravity enters through the coasting paths: two-body about the dominant body, or about the Sun once the ship is unbound.
+    - Re-solving every frame closes the loop on all errors, including the n-body pull the coast leaves out.
+    - **Fastest:** t_go is the shortest for which both ends fit within the chosen acceleration. The plan always leaves room to brake, so the command reverses partway: the flip.
+    - **Longer plans** (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
+    - **Terminal phase:** in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
+    - **Bend:** the energy-optimal profile ramps thrust rather than holding it full. Flying fastest takes about a fifth longer than a strict bang-bang brachistochrone, and spends less Δv doing it.
+- **Departure:** leaving a planet or moon for a target outside its sphere of influence, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. Guidance steering at a far target from deep in a gravity well would otherwise thrust partly downhill for half of every orbit.
+- **Arrival:** at a circular parking orbit about the target, at a standoff of 1.25 radii (plus atmosphere), or one radius above a small body. It is placed on the side the ship came from.
+- **Kepler propagation** uses universal variables (Laguerre iteration on χ), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
 
 ## Rendezvous and proximity
 
@@ -186,17 +208,23 @@ The hull is a lumped thermal mass:
 C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad · T⁴
 ```
 
-- A_sun is the hull's cross-section facing the Sun.
-- **Shadows:** a planet's or moon's shadow cuts off sunlight. Penumbra comes from the solar disk's true angular size.
-- **Radiators** add area at their own temperature and can glow when hot.
-- **Waste heat sources:** the drive (above), the reactor's hotel load, mining equipment.
-- **Example equilibrium temperature:** a black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K, so heaters draw power.
+- A_sun is a quarter of the hull area (the cross-section of a convex body). Absorptivity 0.3 and emissivity 0.85: a white-painted, sooty working hull.
+- **Shadows:** a planet's or moon's shadow cuts off sunlight. Penumbra comes from the solar disc's true angular size.
+- **Radiators** add twice their panel area (both faces) when deployed, scaled by their condition.
+- **Waste heat:** the drive's share of jet power (the class's waste fraction) and the hotel load of the reactor and life support.
+- **Integration:** the linearised equation is solved exactly over each step, T ← T_eq + (T − T_eq)·exp(−dt/τ) with τ = C / (4εσA T³). A warped frame of any length relaxes toward equilibrium without overshooting.
+- **Damage:** above 700 K the hull and radiators lose condition at a rate proportional to the excess. At 1100 K, or at zero hull condition, the structure fails and the ship is lost.
+- **Examples:**
+    - A black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K.
+    - The torch at full thrust makes 20 MW of waste heat plus a 2 MW hotel load. That settles near 660 K with radiators stowed and 480 K with them out, so hard burns want the radiators.
+    - The hauler's ion drive turns 40% of its electrical power into heat. That is why it carries 9,000 m² of radiator.
 
 ## Crew g-load
 
-- The pilot's tolerance follows the shape of NASA-STD-3001's sustained acceleration limits, simplified. Strain accumulates as k·max(0, g − g_comfort)² per hour and recovers below 1 g.
-- A crash couch raises g_comfort. A g-tolerance drug drip raises it further, at a recovery cost.
-- Past the limit, vision tunnels, then the pilot blacks out and the autopilot holds the last command.
+- The pilot's tolerance follows the shape of NASA-STD-3001's sustained acceleration limits, simplified. Strain accumulates as (g − 2.5)² per hour above the crash couch's 2.5 g, and recovers at 0.6 per hour below 1 g.
+- At a strain of 1 the pilot blacks out: manual controls stop, the autopilot keeps flying. The pilot wakes below 0.6.
+- At a strain of 3 the crew does not survive and the ship is lost.
+- Only thrust is felt: free fall, however fast, weighs nothing.
 - **Bend:** the curve is a gameplay model. It is shaped by NASA data, not a medical simulation.
 
 ## Light

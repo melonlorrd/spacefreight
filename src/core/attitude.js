@@ -16,6 +16,12 @@ const DEAD_BAND = 1e-5;
 
 /** How fast a hold may slew, as a fraction of the time-optimal rate, so it settles without overshoot. */
 const AIM_MARGIN = 0.6;
+/** Below the angle where the time-optimal rate exceeds angle / SETTLE_TIME, the hold closes linearly, s. */
+const SETTLE_TIME = 4;
+/** Attitude error a hold tolerates before it fires, rad (half a degree). */
+const DEADBAND = (0.5 * Math.PI) / 180;
+/** Smallest torque the RCS will fire, as a fraction of full. */
+const MIN_PULSE = 0.02;
 /** Time constant of the rate loop, s. */
 const RATE_RESPONSE = 0.3;
 
@@ -33,6 +39,7 @@ const RATE_RESPONSE = 0.3;
  */
 export function controlTorque(command, omega, inertia, rcsTorque, sas, aim = null) {
     const wanted = [0, 0, 0];
+    let coast = false;
     if (aim) {
         // Rotation axis that takes +z onto aim: z × aim = (-aim_y, aim_x, 0).
         const ex = -aim[1];
@@ -40,20 +47,30 @@ export function controlTorque(command, omega, inertia, rcsTorque, sas, aim = nul
         const sin = Math.hypot(ex, ey);
         const angle = Math.atan2(sin, aim[2]);
         const alpha = Math.min(rcsTorque[0] / inertia[0], rcsTorque[1] / inertia[1]);
-        const rate = AIM_MARGIN * Math.sqrt(2 * alpha * angle);
+        // Time-optimal far out, linear close in: √ alone has unbounded gain at zero and chatters.
+        const rate = Math.min(AIM_MARGIN * Math.sqrt(2 * alpha * angle), angle / SETTLE_TIME);
         const axis = sin > 1e-12 ? [ex / sin, ey / sin] : angle > 1 ? [1, 0] : [0, 0];
         wanted[0] = axis[0] * rate;
         wanted[1] = axis[1] * rate;
+        // Inside the deadband the thrusters rest and the ship drifts until a short pulse brings it back.
+        coast = angle < DEADBAND && Math.hypot(omega[0] - wanted[0], omega[1] - wanted[1]) < DEADBAND / SETTLE_TIME;
     }
     return [0, 1, 2].map((k) => {
         if (command[k] !== 0) {
             return command[k] * rcsTorque[k];
+        }
+        if (coast && k < 2) {
+            return 0;
         }
         if (!aim && (!sas || Math.abs(omega[k]) < DEAD_BAND)) {
             return 0;
         }
         const response = aim ? RATE_RESPONSE : SAS_RESPONSE;
         const torque = (inertia[k] * (wanted[k] - omega[k])) / response;
+        // Thrusters cannot fire for less than a minimum impulse: tiny corrections are left alone.
+        if (Math.abs(torque) < MIN_PULSE * rcsTorque[k]) {
+            return 0;
+        }
         return Math.max(-rcsTorque[k], Math.min(rcsTorque[k], torque));
     });
 }

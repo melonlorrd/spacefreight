@@ -13,6 +13,9 @@ All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ =
 | Thrust                                | 3 MN                                 | 200 N                                   | 8 MN                                  |
 | Dry mass                              | 60 t                                 | 150 t                                   | 300 t                                 |
 | Reaction mass (full)                  | 240 t methalox                       | 100 t argon                             | 300 t water                           |
+| Fusion fuel (D-He3)                   | none                                 | none                                    | 12 t                                  |
+| RCS propellant (bipropellant)         | 3 t                                  | 5 t                                     | 12 t                                  |
+| Crew, life support                    | 3, 90 days                           | 4, 400 days                             | 6, 180 days                           |
 | Cargo capacity                        | 100 t                                | 500 t                                   | 200 t                                 |
 | Length                                | about 30 m                           | about 120 m (mostly radiator and truss) | about 70 m                            |
 | Acceleration, full and empty of cargo | 0.77 g to 5 g                        | 0.03 milli-g                            | 1 g to 2.7 g                          |
@@ -25,8 +28,8 @@ The Δv rows use the full cargo loads listed above.
 
 **What the numbers mean in play:**
 
-- **Tug.** A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every burn is a short, hard kick, planned with Lambert transfers in a launch window.
-- **Hauler.** It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. Its flight computer flies Edelbaum-style spirals.
+- **Tug.** A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every trip should use the economy plan, which finds the cheapest arrival time from a scan of Lambert transfers.
+- **Hauler.** It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. It needs the economy plan and long warps.
 - **Torch.** This is the fast-torch fantasy, with its own limits:
     - **Reaction mass.** Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
     - **Speed against mass.** Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
@@ -38,7 +41,7 @@ The Δv rows use the full cargo loads listed above.
 | --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reaction mass               | All drives | Methalox, argon or water. Water is cheapest in the Belt and Saturn system                                                                                                                                                         |
 | Fusion fuel (D-He3 pellets) | Torch      | Exhaust energy is ½·v_e² = 1.25e13 J/kg, and D-He3 releases 3.5e14 J/kg. So the fuel is about 3.6% of reaction mass consumed (at ideal efficiency). He-3 is cheapest at Marius Station and Huygens Landing, which skim gas giants |
-| RCS propellant              | All        | Cold-gas nitrogen; limits how much fine manoeuvring you can do                                                                                                                                                                    |
+| RCS propellant              | All        | Bipropellant (MMH/NTO, v_e 2.8 km/s); a 90° slew of the torch costs about 150 kg, holding costs almost nothing                                                                                                                    |
 | Life support                | All        | Crew-days of air, water and food; a hard deadline on long trips                                                                                                                                                                   |
 
 ## Subsystems

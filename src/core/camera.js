@@ -97,10 +97,10 @@ const COCKPIT_FOV = (75 * Math.PI) / 180;
 
 /**
  * Where the pilot sits, in body coordinates: high in the nose, a little above the axis.
- * @param {import('../types.js').Ship} ship
+ * @param {{length: number, radius: number}} ship
  */
 export function cockpitOffset(ship) {
-    return [0, ship.radius * 0.25, ship.length * 0.36];
+    return [0, ship.radius * 0.25, ship.length * 0.42];
 }
 
 /**

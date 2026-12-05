@@ -5,31 +5,24 @@ The game's solar system is the real one at true scale. Physics and ephemerides a
 ## Real bodies
 
 - **Sun, planets, Pluto:** Standish elements (Tables 2a and 2b), IAU poles and rotation.
-- **Moons:**
-    - Moon
-    - Phobos, Deimos
-    - Io, Europa, Ganymede, Callisto
-    - Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus, Phoebe
-    - Miranda, Ariel, Umbriel, Titania, Oberon
-    - Triton
-    - Charon
-- **Named small bodies:** orbital elements from the JPL Small-Body Database at a fixed osculating epoch. Their sizes and shapes are either real ellipsoid dimensions or seeded procedural shapes, scaled to real dimensions.
+- **Moons:** the Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon, on JPL's mean elements (see [physics.md](physics.md)).
+- **Named small bodies:** heliocentric osculating elements, size, GM, albedo, rotation and spectral class from the JPL Small-Body Database (fetched 2026-12-05). Hilda, Patroclus and Arrokoth could not be fetched and are left to the procedural populations.
 
-| Body                       | Group                   | Class        | Size                   | Notes                                              |
-| -------------------------- | ----------------------- | ------------ | ---------------------- | -------------------------------------------------- |
-| 1 Ceres                    | Main Belt (middle)      | C            | 939 km                 | Dwarf planet; bright salt deposits; the Belt's hub |
-| 4 Vesta                    | Main Belt (inner)       | V (basaltic) | 525 km                 | Huge south-pole basin                              |
-| 2 Pallas                   | Main Belt (middle)      | B            | 512 km                 | Steep 35° inclination, expensive to reach          |
-| 10 Hygiea                  | Main Belt (outer)       | C            | 434 km                 | Nearly round                                       |
-| 16 Psyche                  | Main Belt               | M            | about 225 km           | Metal-rich                                         |
-| 433 Eros                   | Near-Earth (Amor)       | S            | 34 × 11 × 11 km        | Elongated                                          |
-| 25143 Itokawa              | Near-Earth              | S            | 535 m                  | Rubble-pile contact binary                         |
-| 101955 Bennu, 162173 Ryugu | Near-Earth              | C/B          | about 500 to 900 m     | Spinning-top rubble piles                          |
-| 153 Hilda                  | Hildas                  | P            | about 170 km           |                                                    |
-| 624 Hektor                 | Jupiter trojan (L4)     | D            | about 225 km (bilobed) |                                                    |
-| 617 Patroclus              | Jupiter trojan (L5)     | P            | binary                 |                                                    |
-| 2060 Chiron                | Centaur                 | B            | about 200 km           |                                                    |
-| 486958 Arrokoth            | Kuiper (cold classical) | Icy          | 36 km contact binary   |                                                    |
+| Body          | Group               | Class | Size (km)             | GM (m³/s²)       | Notes                                     |
+| ------------- | ------------------- | ----- | --------------------- | ---------------- | ----------------------------------------- |
+| 1 Ceres       | Main Belt, middle   | C     | 964 × 964 × 892       | 6.26e10          | Dwarf planet; the Belt's hub              |
+| 4 Vesta       | Main Belt, inner    | V     | 569 × 554 × 453       | 1.73e10          | Basaltic; huge south-pole basin           |
+| 2 Pallas      | Main Belt, middle   | B     | 568 × 532 × 448       | 1.36e10          | Steep 35° inclination, expensive to reach |
+| 10 Hygiea     | Main Belt, outer    | C     | 407                   | 7e9              | Nearly round                              |
+| 16 Psyche     | Main Belt, outer    | M     | 278 × 238 × 171       | 1.60e9           | Metal-rich                                |
+| 433 Eros      | Near-Earth (Amor)   | S     | 34.4 × 11.2 × 11.2    | 4.46e5           | Elongated                                 |
+| 25143 Itokawa | Near-Earth (Apollo) | S     | 0.535 × 0.294 × 0.209 | 2.1              | Rubble-pile contact binary                |
+| 101955 Bennu  | Near-Earth (Apollo) | B     | 0.50 × 0.49 × 0.46    | 4.89             | Spinning top; elements to 3 figures only  |
+| 162173 Ryugu  | Near-Earth (Apollo) | Cb    | 1.00 × 1.00 × 0.88    | 30               | Spinning top; elements to 3 figures only  |
+| 624 Hektor    | Jupiter trojan (L4) | D     | about 225 (bilobed)   | 4.0e8, estimated | GM from an assumed 1000 kg/m³             |
+| 2060 Chiron   | Centaur             | B     | 166                   | 1.6e8, estimated | GM from an assumed 1000 kg/m³             |
+
+**Bend:** the named bodies follow their osculating elements as pure Kepler orbits about the Sun. Over two centuries planetary perturbations would move the real ones elsewhere along (and off) these orbits.
 
 ## Asteroid populations
 

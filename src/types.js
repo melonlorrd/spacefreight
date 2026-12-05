@@ -109,8 +109,13 @@
  * A HUD marker at a screen position.
  * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde'}} Marker
  *
- * Everything the HUD draws this frame, as finished strings.
- * @typedef {{lines: {left: string[], right: string[], top: string[], center: string[]}, markers: Marker[]}} Hud
+ * A polyline on screen in CSS pixels, already split where it passes behind the camera.
+ * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target'}} ScreenPath
+ *
+ * Everything the HUD draws this frame, as finished strings, markers and paths. panels are titled blocks of text.
+ * @typedef {{lines: {left: string[], right: string[], top: string[], center: string[], help: string[]},
+ *   panels: {title: string, lines: string[]}[], markers: Marker[], paths: ScreenPath[], view: 'external' | 'cockpit' | 'map',
+ *   alert: boolean}} Hud
  *
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,

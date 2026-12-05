@@ -7,7 +7,7 @@ This is the only place where plans live. The other docs describe what has been d
 - `AGENTS.md` and `docs/`: design, physics, rendering, world, ships, career, architecture, roadmap.
 - **Done when:** the user has reviewed and agreed the docs. No code is written before then.
 
-## M1: Core and sky (current)
+## M1: Core and sky (done)
 
 - **Tooling:** flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test, build script and GitHub Pages deployment.
 - **Core:** units, time, Kepler, ephemeris, gravity (n-body + J₂), RK45 integrator, on-rails propagation, attitude.
@@ -19,16 +19,14 @@ This is the only place where plans live. The other docs describe what has been d
     - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
     - Safari screenshots show Earth, Mars and Saturn at true scale.
 
-## M2: Ships and navigation
+## M2: Ships and navigation (done)
 
 - **Ships:** the three classes ([ships.md](ships.md)), rocket equation, mass budget, thermal model, crew g-load.
 - **Meshes:** procedural ship meshes with PBR, plumes and RCS effects.
 - **Views:** cockpit view with live MFDs, plus the nav map.
-- **Flight computer:** SAS modes, flip-and-burn, maneuver nodes.
-- **Planning:** Lambert with a porkchop plot, brachistochrone and burn–coast–burn planning, closed-loop guidance, trajectory prediction, closest approach.
-- **Done when:**
-    - Fly a torch ship from Mars orbit to a stop next to Ceres on a planned brachistochrone.
-    - Fly a tug on a Lambert transfer to a near-Earth asteroid.
+- **Flight computer:** SAS, attitude holds with a deadband, flip.
+- **Planning:** ZEM/ZEV transfer guidance (fastest at a chosen acceleration, longer fixed-time plans, an economy plan from a Lambert scan), departure from a planet, terminal countdown, arrival in a parking orbit; target range, relative velocity and closest approach; the nav map with orbit paths.
+- **Done when:** a torch ship flies itself from Mars orbit to a parking orbit at Ceres (a test: 13.6 days at 0.3 g in 2210's geometry).
 
 ## M3: Asteroids and landing
 

@@ -12,6 +12,252 @@ export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, liver
 const SEGMENTS = 48;
 
 /**
+ * The hull of a ship class.
+ * @param {import('../types.js').ShipClassId} classId
+ * @returns {Mesh}
+ */
+export function shipMesh(classId) {
+    switch (classId) {
+        case 'tug':
+            return tugMesh();
+        case 'hauler':
+            return haulerMesh();
+        default:
+            return torchShipMesh();
+    }
+}
+
+/**
+ * A sphere's lathe profile, from the south pole up, centred at z.
+ * @param {number} radius
+ * @param {number} z
+ */
+function sphereProfile(radius, z) {
+    const points = [];
+    for (let k = 0; k <= 12; k++) {
+        const a = -Math.PI / 2 + (k / 12) * Math.PI;
+        points.push([Math.max(1e-3, radius * Math.cos(a)), z + radius * Math.sin(a)]);
+    }
+    return points;
+}
+
+/**
+ * The prospector tug, about 30 m: four spherical propellant tanks around a truss, a bell engine, a squat crew can
+ * and long landing legs for rough rock.
+ * @returns {Mesh}
+ */
+export function tugMesh() {
+    const b = builder();
+    b.lathe(
+        [
+            [0.5, -15],
+            [3.2, -14.6],
+            [3.0, -13],
+            [1.6, -10.5],
+            [1.2, -9.5],
+        ],
+        MATERIAL.dark,
+    );
+    b.lathe(
+        [
+            [1.2, -9.5],
+            [2.4, -9.3],
+            [2.4, -7.6],
+            [1.8, -7.4],
+        ],
+        MATERIAL.metal,
+    );
+    b.lathe(
+        [
+            [1.4, -7.4],
+            [1.4, 6],
+        ],
+        MATERIAL.metal,
+    );
+    for (let k = 0; k < 4; k++) {
+        const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        b.lathe(sphereProfile(2.6, -2.5), MATERIAL.hull, [Math.cos(angle) * 3.3, Math.sin(angle) * 3.3]);
+        b.strut([0, 0, -2.5], [Math.cos(angle) * 3.3, Math.sin(angle) * 3.3, -2.5], 0.3, MATERIAL.metal);
+    }
+    b.lathe(
+        [
+            [1.4, 6],
+            [3.2, 6.6],
+            [3.2, 11],
+            [2.6, 13.2],
+            [1.2, 14.6],
+            [0.3, 15],
+        ],
+        MATERIAL.hull,
+    );
+    b.lathe(
+        [
+            [3.22, 8],
+            [3.24, 8.1],
+            [3.24, 9.3],
+            [3.22, 9.4],
+        ],
+        MATERIAL.livery,
+    );
+    for (let k = 0; k < 6; k++) {
+        b.panel((k / 6) * Math.PI * 2, 3.22, 10.4, 0.5, 0.3, MATERIAL.port);
+    }
+    for (let k = 0; k < 4; k++) {
+        const angle = (k / 4) * Math.PI * 2;
+        b.box([Math.cos(angle) * 3.1, Math.sin(angle) * 3.1, 12], [0.7, 0.7, 0.9], angle, MATERIAL.dark);
+        b.box([Math.cos(angle) * 1.6, Math.sin(angle) * 1.6, -6], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
+        b.strut(
+            [Math.cos(angle) * 1.4, Math.sin(angle) * 1.4, -7],
+            [Math.cos(angle) * 6.5, Math.sin(angle) * 6.5, -15.5],
+            0.28,
+            MATERIAL.metal,
+        );
+        b.box([Math.cos(angle) * 6.5, Math.sin(angle) * 6.5, -15.6], [1.4, 1.4, 0.25], angle, MATERIAL.dark);
+    }
+    return b.build();
+}
+
+/**
+ * The bulk hauler, about 120 m: a long truss spine with an ion thruster cluster and shadow-shielded reactor at the
+ * stern, two great radiator wings, a stack of cargo containers amidships and a crew module at the bow.
+ * @returns {Mesh}
+ */
+export function haulerMesh() {
+    const b = builder();
+    for (let k = 0; k < 7; k++) {
+        const angle = (k / 7) * Math.PI * 2;
+        const centre = k === 6 ? [0, 0] : [Math.cos(angle) * 1.7, Math.sin(angle) * 1.7];
+        b.lathe(
+            [
+                [0.15, -60],
+                [0.75, -59.6],
+                [0.8, -58.2],
+                [0.7, -57.8],
+            ],
+            MATERIAL.dark,
+            centre,
+        );
+    }
+    b.lathe(
+        [
+            [0.4, -57.8],
+            [3.0, -57.4],
+            [3.0, -54],
+            [1.2, -53.6],
+        ],
+        MATERIAL.metal,
+    );
+    b.lathe(
+        [
+            [1.2, -53.6],
+            [2.4, -53.2],
+            [2.4, -46],
+            [1.0, -45.6],
+        ],
+        MATERIAL.dark,
+    );
+    b.lathe(
+        [
+            [1.0, -45.6],
+            [3.4, -45.2],
+            [3.4, -44],
+            [0.7, -43.6],
+        ],
+        MATERIAL.metal,
+    );
+    for (let k = 0; k < 3; k++) {
+        const angle = (k / 3) * Math.PI * 2;
+        b.strut(
+            [Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, -43.6],
+            [Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, 44],
+            0.25,
+            MATERIAL.metal,
+        );
+    }
+    for (let z = -40; z < 44; z += 6) {
+        b.lathe(
+            [
+                [1.1, z],
+                [1.1, z + 0.3],
+            ],
+            MATERIAL.metal,
+        );
+    }
+    b.fin(0, 1.2, 26, -40, -6, 0.1, MATERIAL.radiator);
+    b.fin(Math.PI, 1.2, 26, -40, -6, 0.1, MATERIAL.radiator);
+    for (let row = 0; row < 3; row++) {
+        for (let k = 0; k < 4; k++) {
+            const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
+            const livery = (row + k) % 3 === 0;
+            b.box(
+                [Math.cos(angle) * 2.3, Math.sin(angle) * 2.3, 2 + row * 8.4],
+                [2.4, 2.4, 8],
+                angle,
+                livery ? MATERIAL.livery : MATERIAL.hull,
+            );
+        }
+    }
+    b.lathe(
+        [
+            [0.9, 44],
+            [2.9, 44.6],
+            [2.9, 55.5],
+            [2.2, 58],
+            [0.8, 59.6],
+            [0.2, 60],
+        ],
+        MATERIAL.hull,
+    );
+    for (let k = 0; k < 8; k++) {
+        b.panel((k / 8) * Math.PI * 2, 2.92, 52, 0.5, 0.3, MATERIAL.port);
+    }
+    for (let k = 0; k < 4; k++) {
+        const angle = (k / 4) * Math.PI * 2;
+        b.box([Math.cos(angle) * 2.8, Math.sin(angle) * 2.8, 56], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
+        b.box([Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, -50], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
+    }
+    b.strut([0, 2.9, 50], [0, 7, 54], 0.12, MATERIAL.metal);
+    b.lathe(
+        [
+            [0.01, 53.9],
+            [1.6, 54.2],
+            [1.7, 54.4],
+        ],
+        MATERIAL.metal,
+        [0, 7],
+    );
+    return b.build();
+}
+
+/**
+ * The pilot's surroundings in the nose: canopy struts framing the view, a console below with lit displays and side
+ * bulkheads, in body coordinates around the seat at seat (x, y, z).
+ * @param {number[]} seat
+ * @returns {Mesh}
+ */
+export function cockpitMesh(seat) {
+    const b = builder();
+    const [x, y, z] = seat;
+    const at = (/** @type {number} */ dx, /** @type {number} */ dy, /** @type {number} */ dz) => [x + dx, y + dy, z + dz];
+    // Canopy frame: an arch of struts ahead and above.
+    const arch = [-1.0, -0.55, 0, 0.55, 1.0];
+    for (const dx of arch) {
+        b.strut(at(dx, -0.5, 1.4), at(dx * 0.85, 0.9, 1.2), 0.07, MATERIAL.dark);
+        b.strut(at(dx * 0.85, 0.9, 1.2), at(dx * 0.6, 1.2, 0.2), 0.07, MATERIAL.dark);
+    }
+    b.strut(at(-1.05, 0.25, 1.35), at(1.05, 0.25, 1.35), 0.06, MATERIAL.dark);
+    b.strut(at(-0.9, 0.95, 1.15), at(0.9, 0.95, 1.15), 0.06, MATERIAL.dark);
+    // Console with three display bezels, and side bulkheads.
+    b.box(at(0, -0.75, 1.05), [2.4, 0.5, 0.6], 0, MATERIAL.dark);
+    for (const dx of [-0.7, 0, 0.7]) {
+        b.box(at(dx, -0.5, 0.9), [0.55, 0.36, 0.04], 0, MATERIAL.port);
+    }
+    b.box(at(-1.3, 0, 0.3), [0.2, 2.2, 2.4], 0, MATERIAL.metal);
+    b.box(at(1.3, 0, 0.3), [0.2, 2.2, 2.4], 0, MATERIAL.metal);
+    return b.build();
+}
+
+/**
  * The torch ship's hull, about 70 m long and 10 m across, from -35 m (drive) to +35 m (sensor mast).
  * @returns {Mesh}
  */
@@ -196,8 +442,9 @@ function builder() {
          * A surface of revolution about z through (radius, z) points, with smooth normals around and flat along.
          * @param {number[][]} profile
          * @param {number} material
+         * @param {number[]} [centre] x, y of the axis
          */
-        lathe(profile, material) {
+        lathe(profile, material, centre = [0, 0]) {
             for (let s = 0; s + 1 < profile.length; s++) {
                 const [r0, z0] = profile[s];
                 const [r1, z1] = profile[s + 1];
@@ -207,8 +454,8 @@ function builder() {
                     const a = (k / SEGMENTS) * Math.PI * 2;
                     const c = Math.cos(a);
                     const sn = Math.sin(a);
-                    vertex([r0 * c, r0 * sn, z0], [slope[0] * c, slope[0] * sn, slope[1]], material);
-                    vertex([r1 * c, r1 * sn, z1], [slope[0] * c, slope[0] * sn, slope[1]], material);
+                    vertex([centre[0] + r0 * c, centre[1] + r0 * sn, z0], [slope[0] * c, slope[0] * sn, slope[1]], material);
+                    vertex([centre[0] + r1 * c, centre[1] + r1 * sn, z1], [slope[0] * c, slope[0] * sn, slope[1]], material);
                 }
                 for (let k = 0; k < SEGMENTS; k++) {
                     const i = start + k * 2;

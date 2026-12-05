@@ -1,13 +1,19 @@
 // What the HUD shows this frame, as finished strings and screen markers.
 
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
+import {BLACKOUT_STRAIN} from './crew.js';
+import {SHIP_CLASSES} from './drives.js';
+import {treeOf} from './ephemeris.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY} from './game.js';
-import {altitude, dominantBody, effectiveMu} from './gravity.js';
+import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
+import {orbitPath} from './map.js';
 import {mulVecTransposed} from './math/mat.js';
 import {deltaV, jetPower, thrustG} from './ship.js';
+import {targetName, targetRadius, targetTrack} from './targets.js';
+import {DAMAGE_TEMPERATURE} from './thermal.js';
 import {formatDate, formatDuration, WARP_LEVELS} from './time.js';
-import {AU, DEG} from './units.js';
+import {AU, DEG, G0} from './units.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -37,14 +43,22 @@ export function buildHud(game) {
                     'KESSLER-VARGA EXTRACTION COMBINE',
                     'CONTRACT PILOT ASSIGNMENT',
                     '',
+                    `C  Ship: ${SHIP_CLASSES[game.shipClass].name}`,
+                    '',
                     '1  Depart from Earth orbit',
                     '2  Depart from Mars orbit',
                 ],
+                help: [],
             },
+            panels: [],
             markers: bodyMarkers(game, pose),
+            paths: [],
+            view: game.camera.view,
+            alert: false,
         };
     }
     const ship = game.ship;
+    const cls = SHIP_CLASSES[ship.classId];
     const central = dominantBody(game.bodies, game.states, ship.position);
     const body = game.bodies[central];
     const state = game.states[central];
@@ -57,38 +71,50 @@ export function buildHud(game) {
     const warp = WARP_LEVELS[game.warpIndex];
     const mode = ship.throttle > 0 && warp > 1 ? 'BURN' : warp >= RAILS_WARP ? 'RAILS' : warp > 1 ? 'WARP' : '';
     const left = [
+        cls.name.toUpperCase(),
         `SOI    ${body.name.toUpperCase()}`,
         `ALT    ${formatDistance(altitude(body, state, ship.position))}`,
         `SPD    ${formatSpeed(speed)}`,
         `PE     ${formatDistance(orbit.periapsis - body.radius)}`,
         `AP     ${Number.isFinite(orbit.apoapsis) ? formatDistance(orbit.apoapsis - body.radius) : 'ESCAPE'}`,
-        `ECC    ${orbit.e.toFixed(4)}`,
-        `INC    ${(orbit.i / DEG).toFixed(2)}°`,
+        `ECC    ${orbit.e.toFixed(4)}   INC ${(orbit.i / DEG).toFixed(2)}°`,
         `PERIOD ${Number.isFinite(orbit.period) ? formatDuration(orbit.period) : '--'}`,
         '',
         `THR    ${(ship.throttle * 100).toFixed(0).padStart(3)}%   ${thrustG(ship).toFixed(2)} g`,
         `JET    ${formatPower(jetPower(ship))}`,
         `DV     ${formatSpeed(deltaV(ship))}`,
-        `MASS   ${(ship.reactionMass / 1000).toFixed(1)} t reaction`,
-        `SAS    ${ship.sas ? 'ON' : 'OFF'}`,
+        `REACT  ${(ship.reactionMass / 1000).toFixed(1)} t${cls.drive === 'fusion' ? `   FUEL ${(ship.fusionFuel / 1000).toFixed(2)} t` : ''}`,
+        `RCS    ${ship.rcsGas.toFixed(0)} kg   HOLD ${ship.hold.toUpperCase()}${ship.sas ? '' : '  SAS OFF'}`,
     ];
     const focus = game.camera.focus === SHIP_FOCUS ? 'SHIP' : game.bodies[game.camera.focus].name.toUpperCase();
+    const viewName =
+        game.camera.view === 'external'
+            ? game.camera.focus === SHIP_FOCUS
+                ? game.camera.chase
+                    ? 'CHASE'
+                    : 'ORBIT'
+                : ''
+            : game.camera.view.toUpperCase();
     const right = [
-        `CAM    ${focus}${game.camera.focus === SHIP_FOCUS ? (game.camera.chase ? ' CHASE' : ' ORBIT') : ''}`,
+        `CAM    ${focus} ${viewName}`.trimEnd(),
         `RANGE  ${formatDistance(game.camera.distance)}`,
         `SUN    ${(Math.hypot(...ship.position) / AU).toFixed(4)} AU`,
         '',
         `POINTS ${game.career.points}`,
         `LOST   ${game.career.shipsLost}`,
     ];
+    const panels = [systemsPanel(game), ...targetPanels(game)];
     const center = [...game.events];
     if (ship.crashed) {
         center.unshift(
-            `SHIP LOST: IMPACT ON ${ship.crashed.toUpperCase()}`,
+            `SHIP LOST: ${ship.crashed.toUpperCase()}`,
             `-${SHIP_LOSS_PENALTY} standing points`,
             '',
             'Press Enter for a replacement ship',
         );
+    }
+    if (ship.blackout) {
+        center.unshift('PILOT BLACKED OUT: AUTOPILOT HOLDING');
     }
     if (game.paused) {
         center.unshift('PAUSED');
@@ -101,7 +127,21 @@ export function buildHud(game) {
     if (shipOnScreen && game.camera.focus !== SHIP_FOCUS) {
         markers.push({x: shipOnScreen.x, y: shipOnScreen.y, label: 'SHIP', detail: formatDistance(shipOnScreen.depth), kind: 'ship'});
     }
-    if (speed > 0) {
+    if (game.target) {
+        const p = [0, 0, 0];
+        targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
+        const at = project(pose, view, p);
+        if (at && game.target.kind === 'asteroid') {
+            markers.push({
+                x: at.x,
+                y: at.y,
+                label: targetName(game, game.target).toUpperCase(),
+                detail: formatDistance(at.depth),
+                kind: 'ship',
+            });
+        }
+    }
+    if (speed > 0 && game.camera.view !== 'map') {
         for (const [sign, kind] of /** @type {const} */ ([
             [1, 'prograde'],
             [-1, 'retrograde'],
@@ -114,9 +154,159 @@ export function buildHud(game) {
         }
     }
     return {
-        lines: {top: [`${formatDate(game.time)}`, `WARP ${warp.toLocaleString('en-US')}x ${mode}`], left, right, center},
+        lines: {
+            top: [`${formatDate(game.time)}`, `WARP ${warp.toLocaleString('en-US')}x ${mode}`],
+            left,
+            right,
+            center,
+            help: [HELP],
+        },
+        panels,
         markers,
+        paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
+        view: game.camera.view,
+        alert: Boolean(ship.crashed) || ship.blackout || ship.hullTemperature > DAMAGE_TEMPERATURE,
     };
+}
+
+const HELP = 'TAB target · B autopilot · N accel · J plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp';
+
+/**
+ * Hull heat, crew and life support.
+ * @param {Game} game
+ */
+function systemsPanel(game) {
+    const ship = game.ship;
+    const heat = ship.hullTemperature > DAMAGE_TEMPERATURE ? '  DAMAGE' : '';
+    return {
+        title: 'SYSTEMS',
+        lines: [
+            `HULL   ${ship.hullTemperature.toFixed(0)} K${heat}   RAD ${ship.radiators ? 'OUT' : 'STOWED'}`,
+            `CREW   ${(Math.min(ship.strain / BLACKOUT_STRAIN, 9.99) * 100).toFixed(0)}% strain${ship.blackout ? '  BLACKOUT' : ''}`,
+            `LIFE   ${formatDuration(ship.lifeSupport)}`,
+            `COND   drive ${pct(ship.condition.drive)} hull ${pct(ship.condition.hull)} rad ${pct(ship.condition.radiators)}`,
+        ],
+    };
+}
+
+/**
+ * The target's range and relative motion, and the autopilot's plan.
+ * @param {Game} game
+ */
+function targetPanels(game) {
+    const pilot = game.autopilot;
+    const planLabel = pilot.stretch === 0 ? 'ECONOMY' : pilot.stretch === 1 ? 'FASTEST' : `${pilot.stretch}x TIME`;
+    const autopilot = {
+        title: 'AUTOPILOT',
+        lines: [
+            `MODE   ${pilot.mode.toUpperCase()}   ACCEL ${(pilot.accel / G0).toFixed(1)} g   PLAN ${planLabel}`,
+            pilot.mode === 'transfer'
+                ? `TGO    ${formatDuration(pilot.tgo)}   ETA ${formatDate(game.time + pilot.tgo).slice(0, 16)}`
+                : `       ${pilot.status || 'Select a target and press B'}`,
+            pilot.mode === 'transfer' ? `DV     ${formatSpeed(pilot.deltaV)} needed of ${formatSpeed(deltaV(game.ship))}` : '',
+            pilot.mode === 'transfer' ? pilot.status : '',
+        ].filter((line) => line !== ''),
+    };
+    if (!game.target) {
+        return [autopilot];
+    }
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    targetTrack(game, game.target)(game.time, p, v);
+    const r = p.map((x, k) => x - game.ship.position[k]);
+    const dv = v.map((x, k) => x - game.ship.velocity[k]);
+    const range = Math.hypot(r[0], r[1], r[2]);
+    const closing = -(r[0] * dv[0] + r[1] * dv[1] + r[2] * dv[2]) / Math.max(range, 1);
+    const speed2 = dv[0] ** 2 + dv[1] ** 2 + dv[2] ** 2;
+    // Closest approach on straight lines: fine at close range, where it matters.
+    const when = speed2 > 0 ? (r[0] * dv[0] + r[1] * dv[1] + r[2] * dv[2]) / -speed2 : 0;
+    const miss = when > 0 ? Math.hypot(...r.map((x, k) => x + dv[k] * when)) : range;
+    const target = {
+        title: `TARGET ${targetName(game, game.target).toUpperCase()}`,
+        lines: [
+            `RANGE  ${formatDistance(range - targetRadius(game, game.target))} to surface`,
+            `REL V  ${formatSpeed(Math.sqrt(speed2))}   CLOSING ${formatSpeed(closing)}`,
+            when > 0 ? `CPA    ${formatDistance(miss)} in ${formatDuration(when)}` : 'CPA    opening',
+        ],
+    };
+    return [target, autopilot];
+}
+
+/** @param {number} x */
+function pct(x) {
+    return `${Math.round(x * 100)}%`;
+}
+
+/**
+ * Orbit lines for the map: every planet, the moons of whatever is close, the ship's path and the target's.
+ * @param {Game} game
+ * @param {import('../types.js').CameraPose} pose
+ */
+function mapPaths(game, pose) {
+    /** @type {import('../types.js').ScreenPath[]} */
+    const paths = [];
+    const tree = treeOf(game.bodies);
+    const range = game.camera.distance;
+    for (let i = 1; i < game.bodies.length; i++) {
+        const parent = tree.parent[i];
+        const pState = game.states[parent];
+        const s = game.states[i];
+        const r = s.position.map((x, k) => x - pState.position[k]);
+        const orbitSize = Math.hypot(r[0], r[1], r[2]);
+        const isMoon = game.bodies[i].kind === 'moon';
+        if (isMoon && orbitSize < range * 0.004) {
+            continue;
+        }
+        const v = s.velocity.map((x, k) => x - pState.velocity[k]);
+        const mu = game.bodies[parent].mu + game.bodies[i].muSystem;
+        paths.push(screenPath(pose, game.view, orbitPath(pState.position, r, v, mu, orbitSize * 3), isMoon ? 'moon' : 'orbit'));
+    }
+    const ship = game.ship;
+    const c = dominantBody(game.bodies, game.states, ship.position);
+    const centre = game.states[c].position;
+    const r = ship.position.map((x, k) => x - centre[k]);
+    const v = ship.velocity.map((x, k) => x - game.states[c].velocity[k]);
+    const reach = c === 0 ? 60 * AU : sphereOfInfluence(game.bodies, game.states, c, tree.parent[c]);
+    paths.push(
+        screenPath(pose, game.view, orbitPath(centre, r, v, effectiveMu(game.bodies, game.states, c, ship.position), reach), 'ship'),
+    );
+    if (game.target && game.target.kind === 'asteroid') {
+        const p = [0, 0, 0];
+        const tv = [0, 0, 0];
+        targetTrack(game, game.target)(game.time, p, tv);
+        paths.push(screenPath(pose, game.view, orbitPath([0, 0, 0], p, tv, game.bodies[0].mu, 60 * AU), 'target'));
+    }
+    return paths;
+}
+
+/**
+ * Projects a path, splitting it where points fall behind the camera.
+ * @param {import('../types.js').CameraPose} pose
+ * @param {{width: number, height: number}} view
+ * @param {number[][]} points
+ * @param {import('../types.js').ScreenPath['kind']} kind
+ * @returns {import('../types.js').ScreenPath}
+ */
+function screenPath(pose, view, points, kind) {
+    /** @type {number[][][]} */
+    const segments = [];
+    /** @type {number[][]} */
+    let current = [];
+    for (const point of points) {
+        const at = project(pose, view, point);
+        if (at) {
+            current.push([at.x, at.y]);
+        } else if (current.length > 1) {
+            segments.push(current);
+            current = [];
+        } else {
+            current = [];
+        }
+    }
+    if (current.length > 1) {
+        segments.push(current);
+    }
+    return {segments, kind};
 }
 
 /**

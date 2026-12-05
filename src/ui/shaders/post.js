@@ -98,6 +98,7 @@ fn vertexMain(@builtin(vertex_index) index: u32) -> Varyings {
 /** 13-tap downsample (Jimenez, "Next Generation Post Processing in Call of Duty", 2014). */
 export const DOWNSAMPLE_WGSL = /* wgsl */ `
 ${FULLSCREEN_WGSL}
+const GLARE_LIMIT = 24.0;
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
 
@@ -119,7 +120,10 @@ fn fragmentMain(in: Varyings) -> @location(0) vec4f {
     let l = textureSampleLevel(source, linearSampler, uv + t * vec2f(-1.0, 1.0), 0.0).rgb;
     let m = textureSampleLevel(source, linearSampler, uv + t * vec2f(1.0, 1.0), 0.0).rgb;
     var color = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
-    return vec4f(min(color, vec3f(60000.0)), 1.0);
+    // Glare saturates: past a few times white, more light makes the halo no wider (Karis-style soft clamp).
+    let peak = max(color.r, max(color.g, color.b));
+    color *= GLARE_LIMIT / max(GLARE_LIMIT, peak);
+    return vec4f(color, 1.0);
 }
 `;
 

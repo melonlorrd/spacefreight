@@ -156,20 +156,23 @@ function steer(ship, command, aim, holdAttitude, dt) {
     const rcs = ship.rcsTorque.map((x) => x * scale);
     const body = [0, 0, 0];
     let effort = 0;
+    let samples = 0;
     advanceAttitude(
         ship.attitude,
         ship.omega,
         ship.inertia,
         (w, q) => {
             const torque = controlTorque(command, w, ship.inertia, rcs, ship.sas, aim ? rotateInverse(body, q, aim) : null);
-            effort = Math.max(effort, ...torque.map((x, k) => (rcs[k] > 0 ? Math.abs(x) / rcs[k] : 0)));
+            effort += torque.reduce((sum, x, k) => sum + (rcs[k] > 0 ? Math.abs(x) / rcs[k] : 0), 0);
+            samples++;
             return torque;
         },
         dt,
     );
-    // Each axis couple fires two thrusters of the class's RCS force.
+    // Each axis couple fires two thrusters of the class's RCS force, for the average fraction of the step it fired.
     const cls = SHIP_CLASSES[ship.classId];
-    ship.rcsGas = Math.max(0, ship.rcsGas - ((effort * 2 * cls.rcsForce) / RCS_EXHAUST) * dt);
+    const average = samples > 0 ? effort / samples : 0;
+    ship.rcsGas = Math.max(0, ship.rcsGas - ((average * 2 * cls.rcsForce) / RCS_EXHAUST) * dt);
 }
 
 /**

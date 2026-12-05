@@ -129,10 +129,22 @@ Each body has a seeded parameter set, so every surface is procedural:
 - **Dust:** thruster plume impingement lifts regolith particles. They follow ballistic arcs in micro-g (simulated on the GPU) and drift for a long time.
 - **Mining:** drill cuttings and a debris plume.
 
+### Plumes
+
+The drive's jet is ray-marched inside a box behind the ship: optically thin emission, Gaussian across, fading along its length with standing shock diamonds near the nozzle. Its colour is a blackbody cooling along the jet.
+
+| Drive        | Look                                      |
+| ------------ | ----------------------------------------- |
+| Fusion torch | 700 m blue-white jet from a 25,000 K exit |
+| Chemical     | Short orange flame with shock diamonds    |
+| Ion          | Faint violet beam                         |
+
+Bloom input is soft-clamped (Karis-style): past a few times white, more light makes the glare no wider.
+
 ### Cockpit
 
-- **Geometry:** a procedural frame mesh with canopy struts, crash couch edges, panel bezels and handholds, lit by the actual sunlight entering the canopy.
-- **MFDs:** rendered by the Canvas2D overlay inside the panel rectangles.
+- **Geometry:** a procedural frame mesh with canopy struts, a console with lit display bezels and side bulkheads, lit by the actual sunlight. The hull is not drawn from the seat.
+- **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view.
 - **Canopy:** faint reflections of the interior and a subtle dirt and scratch layer from noise.
 - **g-load:** the view sinks and shakes under g.
 
@@ -151,5 +163,5 @@ It only draws values and strings computed in `core/hud.js`. The visual style is 
 ## Performance budget
 
 - Target: 60 fps at native resolution on an Apple Silicon Mac in Safari.
-- The render scale drops automatically (down to 0.67) if frame time stays over budget.
+- The scene renders at an adaptive fraction of the canvas resolution (50% to 100%), nudged by the smoothed frame time; the HUD stays sharp. See [architecture.md](architecture.md) for measured budgets.
 - Compute work (star bake, asteroid propagation, dust) runs on the GPU. The CPU handles physics, which is cheap at one ship and a few hundred near bodies.
