@@ -21,22 +21,29 @@ The simulation runs in SI units (m, s, kg, K, W) and float64. Every constant and
 | S₀     | 1361 W/m² at 1 AU         | IAU 2015 Resolution B3 (nominal total solar irradiance) |
 | R☉     | 695,700 km                | IAU 2015 Resolution B3                                  |
 
-Gravitational parameters μ = GM and radii come from JPL DE440 and the NASA planetary fact sheets. μ is used directly and is never recomputed as G·M, because μ is known about a million times more precisely than G. Each value in `core/units.js` cites its source line. The current values are from memory, so they are checked against the DE440 header and the fact sheets when written in M1.
+Gravitational parameters μ = GM are used directly and never recomputed as G·M, because μ is known about a million times more precisely than G. Every value below was checked against the official source on 2026-12-05.
 
-| Body             | μ (m³/s²)        | Equatorial radius (km) | J₂         |
-| ---------------- | ---------------- | ---------------------- | ---------- |
-| Sun              | 1.32712440041e20 | 695,700                |            |
-| Mercury          | 2.2031868e13     | 2,440.5                |            |
-| Venus            | 3.24858592e14    | 6,051.8                |            |
-| Earth            | 3.986004418e14   | 6,378.137              | 1.08263e-3 |
-| Moon             | 4.9028001e12     | 1,738.1                |            |
-| Mars             | 4.2828375e13     | 3,396.2                | 1.96045e-3 |
-| Jupiter (system) | 1.26712764e17    | 71,492                 | 1.4736e-2  |
-| Saturn (system)  | 3.7940585e16     | 60,268                 | 1.6298e-2  |
-| Uranus (system)  | 5.794556e15      | 25,559                 |            |
-| Neptune (system) | 6.836527e15      | 24,764                 |            |
-| Ceres            | 6.26284e10       | 469.7 (mean)           |            |
-| Vesta            | 1.7288e10        | 262.7 (mean)           |            |
+| Body                    | μ (m³/s²)                            | Equatorial / polar radius (km) | J₂         | Geometric albedo |
+| ----------------------- | ------------------------------------ | ------------------------------ | ---------- | ---------------- |
+| Sun                     | 1.32712440041e20                     | 695,700                        |            |                  |
+| Mercury                 | 2.2031868551e13                      | 2,440.53 / 2,438.26 †          |            | 0.142 †          |
+| Venus                   | 3.24858592e14                        | 6,051.8                        |            | 0.689            |
+| Earth                   | 3.98600435507e14                     | 6,378.1366 / 6,356.752         | 1.08263e-3 | 0.434            |
+| Moon                    | 4.902800118e12                       | 1,737.4 (mean)                 |            | 0.12             |
+| Mars system / planet    | 4.2828375816e13 / 4.2828375011e13    | 3,396.19 / 3,376.2             | 1.96045e-3 | 0.170            |
+| Jupiter system / planet | 1.267127641e17 / 1.2668653435628e17  | 71,492 / 66,854                | 1.4736e-2  | 0.538            |
+| Saturn system / planet  | 3.79405848418e16 / 3.793120764959e16 | 60,268 / 54,364                | 1.6298e-2  | 0.499            |
+| Uranus system           | 5.7945564e15                         | 25,559 / 24,973                | 3.34343e-3 | 0.488            |
+| Neptune system / planet | 6.83652710058e15 / 6.83509860512e15  | 24,764 / 24,341 †              | 3.411e-3 † | 0.442 †          |
+| Pluto system / planet   | 9.755e11 / 8.694e11                  | 1,188.3                        |            | 0.52             |
+
+Sources:
+
+- μ: JPL DE440 (https://ssd.jpl.nasa.gov/astro_par.html). DE440 gives the Mars, Jupiter, Saturn, Uranus, Neptune and Pluto systems; the planet alone is the system minus the GM of its moons from https://ssd.jpl.nasa.gov/sats/phys_par/.
+- Equatorial radii: https://ssd.jpl.nasa.gov/planets/phys_par.html. The Sun's is the IAU 2015 B3 nominal value.
+- Polar radii, J₂ and geometric albedo: the NASA NSSDC planetary fact sheets. J₂ is unnormalised, at the fact sheet's reference radius.
+- Moons: GM and mean radius from https://ssd.jpl.nasa.gov/sats/phys_par/.
+- † The Mercury and Neptune fact sheets could not be fetched; these values are from memory of the same sources and are not verified.
 
 ## Planet and moon positions
 
@@ -56,8 +63,8 @@ The velocity comes from the same anomaly: v' = (√(μa)/r)·(−sin E, √(1−
 
 - **Earth:** Standish gives the Earth–Moon barycentre. Earth is at r_EMB − (μ_Moon / (μ_Earth + μ_Moon)) · r_Moon,geo, and the Moon at the same point plus r_Moon,geo. The mass fraction is about 0.01215.
 - **Moon:** mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys.
-- **Other moons:** Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use mean Kepler elements relative to their parent's equator (taken as their Laplace plane).
-    - **Bend:** their phases along their orbits are fixed made-up values, not the real ones, so they are not where they really are on a given date. Their orbits, periods and sizes are real.
+- **Other moons:** Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use JPL's mean elements at J2000 (a, e, ω, M, i, node; https://ssd.jpl.nasa.gov/sats/elem/), so they are near their real places. The mean motion follows from GM and a.
+    - **Bend:** the elements are given in each moon's Laplace plane, taken here as the planet's equator. That is close for inner moons, but about 15° off for Iapetus. JPL notes that mean elements are not meant for precise ephemerides; they drift from the true positions over decades.
 - **The Moon's** Meeus longitudes are of date; general precession (5029.0966"/century) is subtracted to refer them to the fixed J2000 equinox.
 - **Planet velocities** are the central difference (±1 h) of the tabulated positions, so they include the slow turning of each orbit and match how the position really moves.
 - **Tidally locked moons** keep their body x axis toward their planet.

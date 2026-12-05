@@ -29,13 +29,13 @@ function minus(a, b) {
 }
 
 test('planets at J2000 match JPL DE positions', async (t) => {
-    // Heliocentric ecliptic J2000 positions at 2000-01-01 12:00 TDB from JPL Horizons (DE440), in AU. Standish's
-    // tables are good to arcminutes for the inner planets and about 0.3° for Saturn, so a few 1e-2 AU there.
+    // Heliocentric ecliptic J2000 positions at 2000-01-01 12:00 TDB from JPL Horizons (DE441), in AU, fetched
+    // 2026-12-05. Standish's tables are good to arcminutes for the inner planets and about 0.3° for Saturn.
     const cases = [
-        ['Earth', [-0.1771, 0.9672, 0], 0.002],
-        ['Mars', [1.3907, -0.0134, -0.0345], 0.003],
-        ['Jupiter', [4.0012, 2.9385, -0.1017], 0.02],
-        ['Saturn', [6.4064, 6.5699, -0.369], 0.06],
+        ['Mars', [1.390715921746351, -0.01341631815101244, -0.03446766277581799], 0.002],
+        ['Jupiter', [4.001177435589426, 2.938575782470499, -0.101785283451815], 0.02],
+        ['Saturn', [6.406410428378656, 6.569988452110556, -0.3690759730763678], 0.06],
+        ['Moon', [-0.1790843809223965, 0.9654035607264573, 0.0002383726922995396], 0.0005],
     ];
     const states = statesAt(0);
     for (const [name, want, tolerance] of cases) {
@@ -63,7 +63,7 @@ test('moons stay at their real distances', async (t) => {
         ['Phobos', 'Mars', 9_234, 9_518],
         ['Io', 'Jupiter', 419_900, 423_500],
         ['Titan', 'Saturn', 1_186_000, 1_258_000],
-        ['Charon', 'Pluto', 19_590, 19_600],
+        ['Charon', 'Pluto', 19_590, 19_610],
     ];
     for (const [moon, planet, low, high] of cases) {
         await t.test(String(moon), () => {

@@ -3,10 +3,15 @@
 // Sources:
 // - Orbits of the planets: E. M. Standish, "Keplerian Elements for Approximate Positions of the Major Planets", JPL,
 //   Tables 2a and 2b (3000 BC to 3000 AD). These give system barycentres; the Earth row is the Earth–Moon barycentre.
+//   https://ssd.jpl.nasa.gov/planets/approx_pos.html (checked 2026-12-05; Pluto has since been removed from the page,
+//   its row is from the earlier revision and is not verified).
 // - The Moon's mean elements: J. Meeus, "Astronomical Algorithms" (2nd ed.), chapter 47.
-// - GM values: JPL DE440 and the JPL planetary satellite physical parameters.
-// - Radii, poles and rotation: IAU WGCCRE report (Archinal et al. 2018).
-// - Other moons' mean elements: JPL planetary satellite mean elements, rounded.
+// - GM: JPL DE440, https://ssd.jpl.nasa.gov/astro_par.html (planets other than Earth are given as systems; the planet
+//   alone is the system minus its moons from https://ssd.jpl.nasa.gov/sats/phys_par/).
+// - Radii: https://ssd.jpl.nasa.gov/planets/phys_par.html and .../sats/phys_par/; polar radii, J2 and geometric albedo
+//   from the NASA NSSDC planetary fact sheets (Mercury's and Neptune's could not be fetched and are unverified).
+// - Poles and rotation: IAU WGCCRE report (Archinal et al. 2018).
+// - Other moons: JPL planetary satellite mean elements at J2000, https://ssd.jpl.nasa.gov/sats/elem/.
 
 import {KM} from './units.js';
 
@@ -43,8 +48,8 @@ export const BODIES = [
         name: 'Mercury',
         kind: 'planet',
         parent: 'Sun',
-        mu: 2.2031868e13,
-        muSystem: 2.2031868e13,
+        mu: 2.2031868551e13,
+        muSystem: 2.2031868551e13,
         radius: 2440.53 * KM,
         polarRadius: 2438.26 * KM,
         j2: 0,
@@ -86,9 +91,9 @@ export const BODIES = [
         name: 'Earth',
         kind: 'planet',
         parent: 'Sun',
-        mu: 3.986004418e14,
-        muSystem: 4.0350325e14,
-        radius: 6378.137 * KM,
+        mu: 3.98600435507e14,
+        muSystem: 4.03503235625e14,
+        radius: 6378.1366 * KM,
         polarRadius: 6356.752 * KM,
         j2: 1.08263e-3,
         orbit: {
@@ -100,7 +105,7 @@ export const BODIES = [
         locked: false,
         look: lookOf({
             style: 'earth',
-            albedo: 0.3,
+            albedo: 0.434,
             base: [0.02, 0.05, 0.12],
             accent: [0.24, 0.22, 0.14],
             seed: 3,
@@ -111,8 +116,8 @@ export const BODIES = [
         name: 'Mars',
         kind: 'planet',
         parent: 'Sun',
-        mu: 4.2828375e13,
-        muSystem: 4.2828375e13,
+        mu: 4.2828375011e13,
+        muSystem: 4.2828375816e13,
         radius: 3396.19 * KM,
         polarRadius: 3376.2 * KM,
         j2: 1.96045e-3,
@@ -142,8 +147,8 @@ export const BODIES = [
         name: 'Jupiter',
         kind: 'planet',
         parent: 'Sun',
-        mu: 1.26686534e17,
-        muSystem: 1.26712764e17,
+        mu: 1.2668653435628e17,
+        muSystem: 1.267127641e17,
         radius: 71_492 * KM,
         polarRadius: 66_854 * KM,
         j2: 1.4736e-2,
@@ -168,8 +173,8 @@ export const BODIES = [
         name: 'Saturn',
         kind: 'planet',
         parent: 'Sun',
-        mu: 3.7931187e16,
-        muSystem: 3.7940585e16,
+        mu: 3.793120764959e16,
+        muSystem: 3.79405848418e16,
         radius: 60_268 * KM,
         polarRadius: 54_364 * KM,
         j2: 1.6298e-2,
@@ -195,8 +200,9 @@ export const BODIES = [
         name: 'Uranus',
         kind: 'planet',
         parent: 'Sun',
-        mu: 5.793939e15,
-        muSystem: 5.794556e15,
+        // No Uranian moon is modelled, so the planet always pulls with its system's mass.
+        mu: 5.7945564e15,
+        muSystem: 5.7945564e15,
         radius: 25_559 * KM,
         polarRadius: 24_973 * KM,
         j2: 3.343e-3,
@@ -214,8 +220,8 @@ export const BODIES = [
         name: 'Neptune',
         kind: 'planet',
         parent: 'Sun',
-        mu: 6.835099e15,
-        muSystem: 6.836527e15,
+        mu: 6.83509860512e15,
+        muSystem: 6.83652710058e15,
         radius: 24_764 * KM,
         polarRadius: 24_341 * KM,
         j2: 3.411e-3,
@@ -233,7 +239,7 @@ export const BODIES = [
         name: 'Pluto',
         kind: 'dwarf',
         parent: 'Sun',
-        mu: 8.6996e11,
+        mu: 8.694e11,
         muSystem: 9.755e11,
         radius: 1188.3 * KM,
         polarRadius: 1188.3 * KM,
@@ -275,7 +281,7 @@ export const BODIES = [
         'Mars',
         7.087e5,
         11.08,
-        equatorial(9376, 0.0151, 1.075, 35.1),
+        equatorial(9375, 0.015, 216.3, 189.7, 1.1, 169.2),
         lookOf({style: 'rocky', albedo: 0.071, base: [0.22, 0.2, 0.18], seed: 22}),
     ),
     moon(
@@ -283,63 +289,63 @@ export const BODIES = [
         'Mars',
         9.62e4,
         6.2,
-        equatorial(23_463, 0.00033, 1.788, 210.4),
+        equatorial(23_457, 0.0, 0.0, 205.0, 1.8, 54.3),
         lookOf({style: 'rocky', albedo: 0.068, base: [0.26, 0.23, 0.2], seed: 23}),
     ),
     moon(
         'Io',
         'Jupiter',
-        5.959916e12,
-        1821.6,
-        equatorial(421_700, 0.0041, 0.05, 200.4),
+        5.95991547e12,
+        1821.49,
+        equatorial(421_800, 0.004, 49.1, 330.9, 0.0, 0.0),
         lookOf({style: 'io', albedo: 0.63, base: [0.9, 0.82, 0.38], accent: [0.55, 0.2, 0.05], seed: 24}),
     ),
     moon(
         'Europa',
         'Jupiter',
-        3.202739e12,
+        3.2027121e12,
         1560.8,
-        equatorial(671_034, 0.009, 0.47, 36.0),
+        equatorial(671_100, 0.009, 45.0, 345.4, 0.5, 184.0),
         lookOf({style: 'icy', albedo: 0.67, base: [0.9, 0.86, 0.78], accent: [0.55, 0.35, 0.22], seed: 25}),
     ),
     moon(
         'Ganymede',
         'Jupiter',
-        9.887834e12,
-        2634.1,
-        equatorial(1_070_412, 0.0013, 0.2, 318.0),
+        9.88783275e12,
+        2631.2,
+        equatorial(1_070_400, 0.001, 198.3, 324.8, 0.2, 58.5),
         lookOf({style: 'icy', albedo: 0.43, base: [0.6, 0.56, 0.5], accent: [0.32, 0.29, 0.26], seed: 26}),
     ),
     moon(
         'Callisto',
         'Jupiter',
-        7.179289e12,
+        7.1792834e12,
         2410.3,
-        equatorial(1_882_709, 0.0074, 0.192, 102.9),
+        equatorial(1_882_700, 0.007, 43.8, 87.4, 0.3, 309.1),
         lookOf({style: 'rocky', albedo: 0.22, base: [0.33, 0.3, 0.26], accent: [0.6, 0.58, 0.55], seed: 27}),
     ),
     moon(
         'Enceladus',
         'Saturn',
-        7.211e9,
+        7.21037e9,
         252.1,
-        equatorial(237_948, 0.0047, 0.009, 52.0),
+        equatorial(238_400, 0.005, 119.5, 57.0, 0.0, 0.0),
         lookOf({style: 'icy', albedo: 0.99, base: [0.97, 0.97, 0.98], accent: [0.7, 0.8, 0.9], seed: 28}),
     ),
     moon(
         'Rhea',
         'Saturn',
-        1.539e11,
-        763.8,
-        equatorial(527_108, 0.001, 0.345, 245.0),
+        1.5394175e11,
+        763.5,
+        equatorial(527_200, 0.001, 44.3, 31.5, 0.3, 133.7),
         lookOf({style: 'rocky', albedo: 0.7, base: [0.78, 0.76, 0.74], accent: [0.6, 0.58, 0.56], seed: 29}),
     ),
     moon(
         'Titan',
         'Saturn',
-        8.978138e12,
-        2574.7,
-        equatorial(1_221_870, 0.0288, 0.348, 168.0),
+        8.9781371e12,
+        2574.76,
+        equatorial(1_221_900, 0.029, 78.3, 11.7, 0.3, 78.6),
         lookOf({
             style: 'titan',
             albedo: 0.22,
@@ -352,25 +358,25 @@ export const BODIES = [
     moon(
         'Iapetus',
         'Saturn',
-        1.2055e11,
-        734.5,
-        equatorial(3_560_820, 0.0286, 8.3, 300.0),
+        1.2051511e11,
+        734.3,
+        equatorial(3_561_700, 0.028, 254.5, 74.8, 7.6, 86.5),
         lookOf({style: 'rocky', albedo: 0.3, base: [0.8, 0.78, 0.74], accent: [0.08, 0.06, 0.05], seed: 31}),
     ),
     moon(
         'Triton',
         'Neptune',
-        1.4276e12,
-        1353.4,
-        equatorial(354_759, 0.000016, 156.885, 264.8),
+        1.42849546e12,
+        1352.6,
+        equatorial(354_800, 0.0, 0.0, 63.0, 157.3, 177.7),
         lookOf({style: 'icy', albedo: 0.76, base: [0.86, 0.8, 0.78], accent: [0.7, 0.55, 0.5], seed: 32}),
     ),
     moon(
         'Charon',
         'Pluto',
-        1.058e11,
-        606,
-        equatorial(19_596, 0, 0, 147.8),
+        1.061e11,
+        606.0,
+        equatorial(19_600, 0.0, 0.0, 304.1, 0.0, 0.0),
         lookOf({style: 'icy', albedo: 0.41, base: [0.55, 0.53, 0.52], accent: [0.35, 0.2, 0.15], seed: 33}),
     ),
 ];
@@ -416,15 +422,18 @@ function moon(name, parent, mu, radiusKm, orbit, look) {
 }
 
 /**
- * Mean elements in the parent's equatorial plane.
- * Bend: the mean longitude at J2000 is a fixed made-up phase, not the real one, so these moons are not where they
- * really are on a given date. Their orbits, periods and sizes are real.
+ * JPL mean elements at J2000 in the parent's Laplace plane, here taken as its equator: a in km, then e, argument of
+ * periapsis, mean anomaly, inclination and node in degrees. The mean motion follows from GM and a.
+ * Bend: the Laplace plane is close to the equator for inner moons; for Iapetus it is about 15° off, which tilts its
+ * orbit. Mean elements also drift from the true positions over decades.
  * @param {number} aKm
  * @param {number} e
+ * @param {number} peri
+ * @param {number} meanAnomaly
  * @param {number} iDeg
- * @param {number} meanLongitude
+ * @param {number} node
  * @returns {import('../types.js').MeanOrbit}
  */
-function equatorial(aKm, e, iDeg, meanLongitude) {
-    return {kind: 'mean', frame: 'equator', a: aKm, e, i: iDeg, node: 0, longPeri: 0, meanLongitude};
+function equatorial(aKm, e, peri, meanAnomaly, iDeg, node) {
+    return {kind: 'mean', frame: 'equator', a: aKm, e, i: iDeg, node, longPeri: node + peri, meanLongitude: node + peri + meanAnomaly};
 }

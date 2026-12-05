@@ -15,7 +15,7 @@ This is the only place where plans live. The other docs describe what has been d
 - **Play:** an untextured placeholder ship on a parking orbit around Earth or Mars, with attitude control and throttle. Free and chase cameras, time warp, HUD with date, position, velocity and orbit elements.
 - **Game loop:** standing points, losing the ship on impact, and respawning at home in a replacement ([design.md](design.md)).
 - **Done when:**
-    - The Earth and Mars positions match the reference values.
+    - Mars, Jupiter, Saturn and the Moon match JPL Horizons at J2000.
     - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
     - Safari screenshots show Earth, Mars and Saturn at true scale.
 

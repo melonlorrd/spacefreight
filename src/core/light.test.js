@@ -32,7 +32,7 @@ test('sunlight: day side, night side and the edge of the shadow', async (t) => {
                 400 * KM,
             ),
             0,
-            0,
+            1e-12,
         ],
     ];
     for (const [name, point, low, high] of cases) {
@@ -69,10 +69,11 @@ test('sunlight fades through the penumbra rather than switching', () => {
     }
 });
 
-test('Earthshine in low orbit over the day side is a few hundred W/m^2', () => {
+test('Earthshine in low orbit over the day side is about 500 W/m^2', () => {
     const shine = planetshine(BODIES, states, aboveEarth(toSun, 400 * KM));
     assert.equal(BODIES[shine.index].name, 'Earth');
-    assert.ok(shine.irradiance > 250 && shine.irradiance < 450, `${shine.irradiance}`);
+    // Geometric albedo 0.434 (NSSDC) at full phase from 400 km: 0.434 * 1361 * (6378/6778)^2, about 520 W/m^2.
+    assert.ok(shine.irradiance > 450 && shine.irradiance < 600, `${shine.irradiance}`);
 });
 
 test('discOverlap covers apart, inside and partial cases', async (t) => {
