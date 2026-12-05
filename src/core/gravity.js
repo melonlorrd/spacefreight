@@ -4,28 +4,32 @@
  * @typedef {import('../types.js').BodyDef} BodyDef
  * @typedef {import('../types.js').BodyState} BodyState
  * @typedef {import('../types.js').Vec3} Vec3
+ * @typedef {import('../types.js').Mat3} Mat3
  */
 
 import {treeOf} from './ephemeris.js';
+import {heightAbove, masconAcceleration} from './shapes.js';
 
 /**
  * A planet's moons pull one by one within this many times the widest moon orbit; further out the planet pulls with
  * the mass of its whole system and the moons are skipped.
  */
 const MOON_REACH = 20;
+/** A shaped small body pulls through its mascons within this many bounding radii, as a point mass beyond. */
+const MASCON_REACH = 4;
 /** J2 is applied within this many equatorial radii. */
 const J2_REACH = 20;
 
 /**
- * Gravitational acceleration at position r, written to out. Each body's J2 uses the pole from poles[i] (its body z
- * axis), which barely moves within a frame.
+ * Gravitational acceleration at position r, written to out. Each body's orientation (for J2 and for a small body's
+ * lumpy field) comes from axes[i], taken at the start of the frame: it barely turns within one.
  * @param {BodyDef[]} bodies
  * @param {BodyState[]} states positions at the evaluation time
- * @param {Vec3[]} poles body pole unit vectors
+ * @param {Mat3[]} axes body-fixed axes of each body
  * @param {Vec3} r
  * @param {Vec3} out
  */
-export function accelerationAt(bodies, states, poles, r, out) {
+export function accelerationAt(bodies, states, axes, r, out) {
     const tree = treeOf(bodies);
     out[0] = 0;
     out[1] = 0;
@@ -47,13 +51,18 @@ export function accelerationAt(bodies, states, poles, r, out) {
             continue;
         }
         const d = Math.sqrt(d2);
+        const shape = body.look.shape;
+        if (shape && d < MASCON_REACH * body.radius) {
+            addMascons(shape, body.mu, axes[i], dx, dy, dz, out);
+            continue;
+        }
         // Inside a body the pull of a uniform sphere falls linearly to zero, which keeps a crash finite.
         const k = d >= body.radius ? -mu / (d2 * d) : -mu / body.radius ** 3;
         out[0] += k * dx;
         out[1] += k * dy;
         out[2] += k * dz;
         if (body.j2 > 0 && d < J2_REACH * body.radius && d >= body.radius) {
-            addJ2(body, poles[i], dx, dy, dz, d, out);
+            addJ2(body, [axes[i][6], axes[i][7], axes[i][8]], dx, dy, dz, d, out);
         }
     }
     return out;
@@ -128,6 +137,18 @@ export function bodyContaining(bodies, states, r) {
             continue;
         }
         const axes = states[i].axes;
+        const shape = bodies[i].look.shape;
+        if (shape) {
+            const local = [
+                dx * axes[0] + dy * axes[1] + dz * axes[2],
+                dx * axes[3] + dy * axes[4] + dz * axes[5],
+                dx * axes[6] + dy * axes[7] + dz * axes[8],
+            ];
+            if (heightAbove(shape, local) < 0) {
+                return i;
+            }
+            continue;
+        }
         const z = dx * axes[6] + dy * axes[7] + dz * axes[8];
         const flat2 = d2 - z * z;
         if (flat2 / bodies[i].radius ** 2 + (z * z) / bodies[i].polarRadius ** 2 <= 1) {
@@ -185,6 +206,24 @@ function moonsCount(states, tree, p, r) {
         widest = Math.max(widest, distance(states[m].position, states[p].position));
     }
     return distance(states[p].position, r) < MOON_REACH * widest;
+}
+
+/**
+ * A small body's pull from its mascons, rotated into and out of its body frame.
+ * @param {import('../types.js').Shape} shape
+ * @param {number} mu
+ * @param {Mat3} m body axes
+ * @param {number} dx ship minus body, inertial
+ * @param {number} dy
+ * @param {number} dz
+ * @param {Vec3} out accumulated into
+ */
+function addMascons(shape, mu, m, dx, dy, dz, out) {
+    const local = [dx * m[0] + dy * m[1] + dz * m[2], dx * m[3] + dy * m[4] + dz * m[5], dx * m[6] + dy * m[7] + dz * m[8]];
+    const a = masconAcceleration(shape, mu, local, [0, 0, 0]);
+    out[0] += m[0] * a[0] + m[3] * a[1] + m[6] * a[2];
+    out[1] += m[1] * a[0] + m[4] * a[1] + m[7] * a[2];
+    out[2] += m[2] * a[0] + m[5] * a[1] + m[8] * a[2];
 }
 
 /**

@@ -28,7 +28,13 @@ This is the only place where plans live. The other docs describe what has been d
 - **Planning:** ZEM/ZEV transfer guidance (fastest at a chosen acceleration, longer fixed-time plans, an economy plan from a Lambert scan), departure from a planet, terminal countdown, arrival in a parking orbit; target range, relative velocity and closest approach; the nav map with orbit paths.
 - **Done when:** a torch ship flies itself from Mars orbit to a parking orbit at Ceres (a test: 13.6 days at 0.3 g in 2210's geometry).
 
-## M3: Asteroids and landing
+## M3: Asteroids and landing (in progress)
+
+Done so far: named asteroids from SBDB as full bodies, charted populations (Kirkwood gaps, Hildas, trojans, plutinos), procedural shapes with mascon gravity, touchdown judgement, landed state, anchoring, RCS translation, gear, autoland (lands on a 1 km rubble pile in tests).
+
+Still open: the Eros autoland from its long-axis tip drifts (test marked todo); rendering asteroid meshes and far point sprites; the surface HUD panel; thruster dust; docs for M3.
+
+Plan:
 
 - **Bodies:** named small bodies, seeded population catalogues, far asteroids on the GPU.
 - **Shapes:** procedural asteroid shapes and LOD, Hapke-style shading, mascon gravity, tumbling.

@@ -1,10 +1,11 @@
 // The flight computer: where each attitude hold points, and the transfer autopilot that flies to a target.
 
+import {feetAltitude, spinVector, surfaceVelocity} from './contact.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {coaster, command, economyTof, fastestTgo} from './guidance.js';
-import {rotate} from './math/quat.js';
-import {deltaV, maxAcceleration} from './ship.js';
+import {rotate, rotateInverse} from './math/quat.js';
+import {deltaV, maxAcceleration, rcsAcceleration} from './ship.js';
 import {targetMu, targetName, targetRadius, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
 import {G0, KM} from './units.js';
@@ -32,6 +33,14 @@ const ARRIVAL_SPEED = 2;
 const TERMINAL = 900;
 /** The drive fires only when the nose is this close to the commanded direction, rad. */
 const ALIGNMENT = (3 * Math.PI) / 180;
+/** Landing: touchdown speed, how the descent speed grows with height, its cap, and loop response times, s. */
+const LANDING_SPEED = 0.25;
+const DESCENT_GAIN = 0.02;
+const MAX_DESCENT = 25;
+const VERTICAL_RESPONSE = 2;
+const LATERAL_RESPONSE = 3;
+/** The gear comes down below this height, m. */
+const GEAR_HEIGHT = 3000;
 /** Departure burns on until the ship is unbound and this many radii out. */
 const DEPARTURE_CLEARANCE = 3;
 /** Departure burns tolerate frames this long, s. */
@@ -229,10 +238,90 @@ function departing(game, plan) {
 }
 
 /**
+ * Starts an automatic landing on the small body the ship is near, or explains why not.
+ * @param {Game} game
+ */
+export function engageLanding(game) {
+    const pilot = game.autopilot;
+    const c = dominantBody(game.bodies, game.states, game.ship.position);
+    if (!game.bodies[c].look.shape) {
+        pilot.status = 'Landing needs a small body close by';
+        return;
+    }
+    pilot.mode = 'landing';
+    pilot.status = `Landing on ${game.bodies[c].name}`;
+}
+
+/**
+ * One step of the automatic landing: descend on a speed profile that slows to a quarter metre per second at the
+ * surface, and null drift across the turning ground. RCS does the work where it can; the main drive helps against a
+ * pull the RCS cannot hold. Returns the RCS translation command (body frame, -1 to 1).
+ * @param {Game} game
+ * @returns {Vec3}
+ */
+export function stepLanding(game) {
+    const pilot = game.autopilot;
+    const ship = game.ship;
+    if (pilot.mode !== 'landing' || ship.crashed) {
+        return [0, 0, 0];
+    }
+    if (ship.landed) {
+        pilot.mode = 'off';
+        pilot.status = `Down on ${game.bodies[ship.landed.body].name}`;
+        game.events.push(pilot.status);
+        ship.hold = 'kill';
+        ship.throttle = 0;
+        return [0, 0, 0];
+    }
+    const c = dominantBody(game.bodies, game.states, ship.position);
+    const body = game.bodies[c];
+    const state = game.states[c];
+    if (!body.look.shape) {
+        pilot.mode = 'off';
+        pilot.status = 'Landing aborted: no small body below';
+        return [0, 0, 0];
+    }
+    const {height, normal, feet} = feetAltitude(body, state, ship);
+    const surface = surfaceVelocity(body, state, feet);
+    const rel = ship.velocity.map((v, k) => v - surface[k]);
+    const sink = rel[0] * normal[0] + rel[1] * normal[1] + rel[2] * normal[2];
+    const drift = rel.map((v, k) => v - sink * normal[k]);
+    const distance = Math.hypot(...ship.position.map((x, k) => x - state.position[k]));
+    const gravity = body.mu / (distance * distance);
+    const wantedSink = -Math.min(MAX_DESCENT, LANDING_SPEED + DESCENT_GAIN * Math.max(0, height));
+    const up = gravity + (wantedSink - sink) / VERTICAL_RESPONSE;
+    const across = drift.map((v) => -v / LATERAL_RESPONSE);
+    ship.gear = ship.gear || height < GEAR_HEIGHT;
+    pilot.burn = normal;
+    ship.hold = 'burn';
+    pilot.tgo = Math.max(1, height / Math.max(LANDING_SPEED, -wantedSink));
+    const rcs = rcsAcceleration(ship);
+    const drive = maxAcceleration(ship);
+    let rcsUp = up;
+    ship.throttle = 0;
+    if (up > rcs && drive > 0) {
+        ship.throttle = Math.min(1, up / drive);
+        rcsUp = 0;
+    }
+    // Holding station over turning ground means turning with it: feed forward the centripetal ω × (ω × r).
+    const w = spinVector(body, state);
+    const r = ship.position.map((x, k) => x - state.position[k]);
+    const wr = [w[1] * r[2] - w[2] * r[1], w[2] * r[0] - w[0] * r[2], w[0] * r[1] - w[1] * r[0]];
+    const centripetal = [w[1] * wr[2] - w[2] * wr[1], w[2] * wr[0] - w[0] * wr[2], w[0] * wr[1] - w[1] * wr[0]];
+    const wanted = [0, 1, 2].map((k) => normal[k] * rcsUp + across[k] + centripetal[k]);
+    const local = rotateInverse([0, 0, 0], ship.attitude, wanted);
+    pilot.status = `Landing on ${body.name}: ${height.toFixed(0)} m, sink ${(-sink).toFixed(2)} m/s`;
+    return local.map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));
+}
+
+/**
  * The longest frame the autopilot can tolerate, s: a small fraction of the time to go, so the end is flown finely.
  * @param {Game} game
  */
 export function autopilotFrameLimit(game) {
+    if (game.autopilot.mode === 'landing') {
+        return Math.max(0.05, game.autopilot.tgo / 60);
+    }
     return game.autopilot.mode === 'transfer' ? Math.max(0.05, game.autopilot.tgo / 40) : Infinity;
 }
 
@@ -245,7 +334,7 @@ function planFrom(game) {
     const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
     const track = targetTrack(game, ref);
     const radius = targetRadius(game, ref);
-    const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
+    const air = game.bodies[ref.index]?.look.atmosphere?.height ?? 0;
     const standoff = radius < 100 * KM ? radius + Math.max(2 * KM, radius) : radius * 1.25 + air;
     const speed = Math.sqrt(targetMu(game, ref) / standoff);
     const {side, along} = game.autopilot;

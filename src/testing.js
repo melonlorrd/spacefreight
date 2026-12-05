@@ -44,6 +44,10 @@ export function noControls(overrides = {}) {
         stretchNext: false,
         map: false,
         radiators: false,
+        translate: [0, 0, 0],
+        gear: false,
+        anchor: false,
+        land: false,
         ...overrides,
     };
 }

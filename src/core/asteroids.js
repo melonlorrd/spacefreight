@@ -5,13 +5,66 @@
 // Bennu's and Ryugu's elements could only be fetched to three significant figures. Where SBDB gives no GM it is
 // estimated from the diameter and an assumed density, and marked so.
 
+import {BODIES} from './bodies.js';
 import {stateFromElements} from './kepler.js';
+import {hash3, seedOf} from './noise.js';
+import {CATALOGUE_EPOCH, elementsOf} from './populations.js';
 import {AU, DEG, JD_J2000, KM, SECONDS_PER_DAY} from './units.js';
 
 /**
  * @typedef {import('../types.js').NamedAsteroid} NamedAsteroid
  * @typedef {import('../types.js').Vec3} Vec3
+ * @typedef {import('../types.js').BodyDef} BodyDef
+ * @typedef {import('../types.js').Shape} Shape
+ * @typedef {import('./populations.js').Charted} Charted
  */
+
+/** Surface colours (linear RGB) of each spectral class: dark carbon, rusty silicates, grey metal, red organics, ice. */
+const CLASS_COLOURS = /** @type {Record<string, [number[], number[]]>} */ ({
+    C: [
+        [0.16, 0.15, 0.14],
+        [0.1, 0.095, 0.09],
+    ],
+    B: [
+        [0.18, 0.18, 0.19],
+        [0.11, 0.11, 0.12],
+    ],
+    S: [
+        [0.42, 0.35, 0.28],
+        [0.3, 0.25, 0.2],
+    ],
+    V: [
+        [0.5, 0.45, 0.4],
+        [0.32, 0.28, 0.25],
+    ],
+    M: [
+        [0.46, 0.44, 0.42],
+        [0.34, 0.33, 0.32],
+    ],
+    D: [
+        [0.24, 0.16, 0.11],
+        [0.15, 0.1, 0.07],
+    ],
+    I: [
+        [0.66, 0.62, 0.58],
+        [0.4, 0.33, 0.28],
+    ],
+});
+
+/** How each named body is shaped. */
+const NAMED_FORMS = /** @type {Record<string, Shape['form']>} */ ({
+    Ceres: 'spheroid',
+    Vesta: 'spheroid',
+    Pallas: 'spheroid',
+    Hygiea: 'spheroid',
+    Psyche: 'monolith',
+    Eros: 'monolith',
+    Itokawa: 'binary',
+    Bennu: 'rubble',
+    Ryugu: 'rubble',
+    Hektor: 'binary',
+    Chiron: 'spheroid',
+});
 
 /** GM of the Sun, m^3/s^2 (DE440); small bodies orbit it alone in this model. */
 const MU_SUN = 1.32712440041e20;
@@ -234,6 +287,105 @@ export function asteroidState(asteroid, t, outPosition, outVelocity) {
     };
     stateFromElements(elements, MU_SUN, outPosition, outVelocity);
 }
+
+/**
+ * A named asteroid as a body of the solar system.
+ * @param {NamedAsteroid} asteroid
+ * @returns {BodyDef}
+ */
+export function namedBody(asteroid) {
+    const spectral = asteroid.spectral[0] === 'C' ? 'C' : asteroid.spectral[0];
+    return smallBody({
+        name: asteroid.name,
+        a: asteroid.a * AU,
+        e: asteroid.e,
+        i: asteroid.i * DEG,
+        node: asteroid.node * DEG,
+        peri: asteroid.peri * DEG,
+        meanAnomaly: asteroid.meanAnomaly * DEG,
+        epoch: (asteroid.epoch - JD_J2000) * SECONDS_PER_DAY,
+        semiAxes: asteroid.extent.map((x) => (x * KM) / 2),
+        mu: asteroid.mu,
+        albedo: asteroid.albedo,
+        rotationHours: asteroid.rotationHours,
+        spectral,
+        form: NAMED_FORMS[asteroid.name] ?? 'rubble',
+        topShaped: asteroid.name === 'Bennu' || asteroid.name === 'Ryugu',
+    });
+}
+
+/**
+ * A charted body as a body of the solar system. Its axes are drawn from its seed: elongated, as small bodies are.
+ * @param {Charted} body
+ * @returns {BodyDef}
+ */
+export function chartedBody(body) {
+    const seed = seedOf(body.name);
+    const r = (body.diameter * KM) / 2;
+    const elongation = body.form === 'spheroid' ? 1.05 : 1.2 + hash3(seed, 1, 0, 3) * 0.8;
+    const flattening = body.form === 'spheroid' ? 0.95 : 0.65 + hash3(seed, 2, 0, 3) * 0.3;
+    // Keep the equivalent sphere's volume: a·b·c = r³.
+    const b = r / Math.cbrt(elongation * flattening);
+    const semiAxes = [b * elongation, b, b * flattening];
+    const volume = (4 / 3) * Math.PI * r ** 3;
+    return smallBody({
+        ...elementsOf(body),
+        epoch: CATALOGUE_EPOCH,
+        semiAxes,
+        mu: 6.6743e-11 * body.density * volume,
+        albedo: body.albedo,
+        rotationHours: body.rotationHours,
+        spectral: body.spectral,
+        form: body.form,
+        topShaped: body.topShaped,
+    });
+}
+
+/**
+ * @param {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number, epoch: number,
+ *   semiAxes: number[], mu: number, albedo: number, rotationHours: number, spectral: string, form: Shape['form'],
+ *   topShaped: boolean}} spec
+ * @returns {BodyDef}
+ */
+function smallBody(spec) {
+    const seed = seedOf(spec.name);
+    const [base, accent] = CLASS_COLOURS[spec.spectral] ?? CLASS_COLOURS.C;
+    // Spin axis anywhere on the sky; the prime meridian turns at the measured or drawn rate.
+    const dec = Math.asin(hash3(seed, 3, 0, 5) * 2 - 1) / DEG;
+    return {
+        name: spec.name,
+        kind: 'asteroid',
+        parent: 'Sun',
+        mu: spec.mu,
+        muSystem: spec.mu,
+        radius: Math.max(...spec.semiAxes),
+        polarRadius: Math.min(...spec.semiAxes),
+        j2: 0,
+        orbit: {
+            kind: 'kepler',
+            a: spec.a,
+            e: spec.e,
+            i: spec.i,
+            node: spec.node,
+            peri: spec.peri,
+            meanAnomaly: spec.meanAnomaly,
+            epoch: spec.epoch,
+        },
+        pole: {ra: hash3(seed, 4, 0, 5) * 360, dec, w: hash3(seed, 5, 0, 5) * 360, wRate: 360 / (spec.rotationHours / 24)},
+        locked: false,
+        look: {
+            style: 'asteroid',
+            albedo: spec.albedo,
+            base,
+            accent,
+            seed: seed % 997,
+            shape: {seed, extent: spec.semiAxes, form: spec.form, topShaped: spec.topShaped, spectral: spec.spectral},
+        },
+    };
+}
+
+/** The solar system with its named small bodies: the planets and moons, then the named asteroids. */
+export const SOLAR_SYSTEM = [...BODIES, ...NAMED_ASTEROIDS.map(namedBody)];
 
 /**
  * Mean radius in m of an asteroid's triaxial extent.

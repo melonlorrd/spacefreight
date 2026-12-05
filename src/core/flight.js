@@ -7,13 +7,14 @@
 // planets: a pull that moves the ship and its planet alike has no effect on the orbit between them.
 
 import {advanceAttitude, controlTorque} from './attitude.js';
+import {feetAltitude, judgeTouchdown, ride, settle} from './contact.js';
 import {FUSION_ENERGY, RCS_EXHAUST, SHIP_CLASSES} from './drives.js';
 import {createStates, treeOf, updateStates} from './ephemeris.js';
 import {accelerationAt, bodyContaining, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
 import {integrate} from './integrator.js';
 import {elementsFromState, propagate} from './kepler.js';
 import {between, rotate, rotateInverse} from './math/quat.js';
-import {availableThrust} from './ship.js';
+import {availableThrust, massOf, rcsAcceleration} from './ship.js';
 
 /**
  * @typedef {import('../types.js').BodyDef} BodyDef
@@ -41,21 +42,34 @@ const RAILS_ORBIT_FRACTION = 1 / 64;
  * @param {Ship} ship
  * @param {number} t
  * @param {number} dt
- * @param {{command: Vec3, rails: boolean, holdAttitude: boolean, aim?: Vec3 | null}} options
+ * @param {{command: Vec3, rails: boolean, holdAttitude: boolean, aim?: Vec3 | null, translate?: Vec3}} options
  */
-export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAttitude, aim = null}) {
+export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAttitude, aim = null, translate = [0, 0, 0]}) {
     if (ship.crashed || dt <= 0) {
         return -1;
     }
+    const push = translationAcceleration(ship, translate, dt);
+    if (ship.landed) {
+        if (!liftsOff(bodies, states, ship, push)) {
+            const later = updateStates(bodies, t + dt, createStates(bodies));
+            ride(bodies[ship.landed.body], later[ship.landed.body], ship);
+            return -1;
+        }
+        ship.landed = null;
+        ship.anchored = false;
+    }
     steer(ship, command, aim, holdAttitude, dt);
     const central = dominantBody(bodies, states, ship.position);
-    const thrusting = ship.throttle > 0 && availableThrust(ship) > 0;
+    const thrusting = (ship.throttle > 0 && availableThrust(ship) > 0) || push.some((x) => x !== 0);
     if (rails && !thrusting) {
         coastOnRails(bodies, ship, central, t, dt);
     } else {
-        integrateRelative(bodies, states, ship, central, t, dt);
+        integrateRelative(bodies, states, ship, central, t, dt, push);
     }
     const scratch = updateStates(bodies, t + dt, createStates(bodies));
+    if (bodies[central].look.shape && touchesDown(bodies, scratch, ship, central)) {
+        return ship.crashed ? central : -1;
+    }
     const hit = bodyContaining(bodies, scratch, ship.position);
     if (hit >= 0) {
         ship.crashed = `Impact on ${bodies[hit].name}`;
@@ -67,6 +81,97 @@ export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAt
 }
 
 /**
+ * If the ship's legs have reached a small body's surface this step: a landing settles it there, a wreck loses it.
+ * Returns whether there was contact.
+ * @param {BodyDef[]} bodies
+ * @param {BodyState[]} states at the end of the step
+ * @param {Ship} ship
+ * @param {number} c the small body
+ */
+function touchesDown(bodies, states, ship, c) {
+    const contact = feetAltitude(bodies[c], states[c], ship);
+    if (contact.height > 0) {
+        return false;
+    }
+    const verdict = judgeTouchdown(bodies[c], states[c], ship);
+    if (!verdict.landed) {
+        ship.crashed = verdict.reason;
+        ship.throttle = 0;
+        ship.omega.fill(0);
+        ship.velocity = [...states[c].velocity];
+        return true;
+    }
+    // Stand the ship on its legs: lift it out of the ground along the local vertical.
+    for (let k = 0; k < 3; k++) {
+        ship.position[k] -= contact.height * contact.normal[k];
+    }
+    settle(states[c], ship, c);
+    return true;
+}
+
+/**
+ * A landed ship leaves the surface when its drive and RCS push it up harder than the body pulls it down, unless it
+ * is anchored.
+ * @param {BodyDef[]} bodies
+ * @param {BodyState[]} states
+ * @param {Ship} ship
+ * @param {Vec3} push RCS acceleration, inertial
+ */
+function liftsOff(bodies, states, ship, push) {
+    if (ship.anchored || !ship.landed) {
+        return false;
+    }
+    const index = ship.landed.body;
+    const {normal} = feetAltitude(bodies[index], states[index], ship);
+    const nose = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
+    const drive = (availableThrust(ship) * ship.throttle) / massOf(ship);
+    const up =
+        drive * (nose[0] * normal[0] + nose[1] * normal[1] + nose[2] * normal[2]) +
+        push[0] * normal[0] +
+        push[1] * normal[1] +
+        push[2] * normal[2];
+    const pull = [0, 0, 0];
+    accelerationAt(
+        bodies,
+        states,
+        states.map((s) => s.axes),
+        ship.position,
+        pull,
+    );
+    const fromCentre = [0, 0, 0];
+    accelerationAt(
+        bodies,
+        states,
+        states.map((s) => s.axes),
+        states[index].position,
+        fromCentre,
+    );
+    const weight = -((pull[0] - fromCentre[0]) * normal[0] + (pull[1] - fromCentre[1]) * normal[1] + (pull[2] - fromCentre[2]) * normal[2]);
+    return up > weight;
+}
+
+/**
+ * The RCS translation command as an inertial acceleration, spending propellant for it.
+ * @param {Ship} ship
+ * @param {Vec3} translate -1 to 1 per body axis
+ * @param {number} dt
+ */
+function translationAcceleration(ship, translate, dt) {
+    const effort = Math.abs(translate[0]) + Math.abs(translate[1]) + Math.abs(translate[2]);
+    const accel = rcsAcceleration(ship);
+    if (effort === 0 || accel === 0) {
+        return [0, 0, 0];
+    }
+    const cls = SHIP_CLASSES[ship.classId];
+    ship.rcsGas = Math.max(0, ship.rcsGas - ((effort * 2 * cls.rcsForce) / RCS_EXHAUST) * dt);
+    return rotate(
+        [0, 0, 0],
+        ship.attitude,
+        translate.map((x) => x * accel),
+    );
+}
+
+/**
  * Integrates the ship's state relative to body c with the drive and every other body's pull.
  * @param {BodyDef[]} bodies
  * @param {BodyState[]} states
@@ -74,9 +179,10 @@ export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAt
  * @param {number} c
  * @param {number} t
  * @param {number} dt
+ * @param {Vec3} [push] RCS translation acceleration, inertial
  */
-function integrateRelative(bodies, states, ship, c, t, dt) {
-    const poles = states.map((s) => [s.axes[6], s.axes[7], s.axes[8]]);
+function integrateRelative(bodies, states, ship, c, t, dt, push = [0, 0, 0]) {
+    const frameAxes = states.map((s) => s.axes);
     const scratch = createStates(bodies);
     const direction = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
     const thrust = availableThrust(ship) * ship.throttle;
@@ -102,16 +208,16 @@ function integrateRelative(bodies, states, ship, c, t, dt) {
         absolute[0] = centre[0] + s[0];
         absolute[1] = centre[1] + s[1];
         absolute[2] = centre[2] + s[2];
-        accelerationAt(bodies, scratch, poles, absolute, onShip);
-        accelerationAt(bodies, scratch, poles, centre, onCentral);
+        accelerationAt(bodies, scratch, frameAxes, absolute, onShip);
+        accelerationAt(bodies, scratch, frameAxes, centre, onCentral);
         const burning = thrust > 0 && s[6] > dryMass;
-        const push = burning ? thrust / s[6] : 0;
+        const drive = burning ? thrust / s[6] : 0;
         out[0] = s[3];
         out[1] = s[4];
         out[2] = s[5];
-        out[3] = onShip[0] - onCentral[0] + push * direction[0];
-        out[4] = onShip[1] - onCentral[1] + push * direction[1];
-        out[5] = onShip[2] - onCentral[2] + push * direction[2];
+        out[3] = onShip[0] - onCentral[0] + drive * direction[0] + push[0];
+        out[4] = onShip[1] - onCentral[1] + drive * direction[1] + push[1];
+        out[5] = onShip[2] - onCentral[2] + drive * direction[2] + push[2];
         out[6] = burning ? -flow : 0;
     };
     ship.step = integrate(derivative, t, y, dt, ship.step, {tolerance: TOLERANCE, maxStep: Math.max(dt, 1), maxSteps: MAX_STEPS});

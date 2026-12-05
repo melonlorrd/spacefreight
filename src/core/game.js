@@ -1,17 +1,20 @@
 // The game state and its frame step: controls, time warp and its limits, the ship and its systems, the autopilot,
 // the planets and the camera.
 
+import {SOLAR_SYSTEM} from './asteroids.js';
 import {
     ACCEL_CHOICES,
     autopilotFrameLimit,
     createAutopilot,
     disengage,
     engage,
+    engageLanding,
     holdDirection,
     STRETCH_CHOICES,
     stepAutopilot,
+    stepLanding,
 } from './autopilot.js';
-import {BODIES, bodyIndex} from './bodies.js';
+import {bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
 import {updateCrew} from './crew.js';
 import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
@@ -22,7 +25,7 @@ import {elementsFromState, timeToRadius} from './kepler.js';
 import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
 import {createShip, jetPower, thrustAcceleration} from './ship.js';
-import {sameTarget, targetList, targetName} from './targets.js';
+import {sameTarget, selectTarget, targetList, targetName} from './targets.js';
 import {updateHeat} from './thermal.js';
 import {START_DATE, secondsSinceJ2000, WARP_LEVELS} from './time.js';
 import {G0} from './units.js';
@@ -56,7 +59,7 @@ export const SHIP_LOSS_PENALTY = 500;
  * @returns {Game}
  */
 export function createGame({time = secondsSinceJ2000(START_DATE)} = {}) {
-    const bodies = BODIES;
+    const bodies = SOLAR_SYSTEM;
     const states = updateStates(bodies, time, createStates(bodies));
     const ship = createShip(bodies, states, bodyIndex(bodies, 'Earth'));
     return {
@@ -108,11 +111,13 @@ export function stepGame(game, controls, realDt) {
     const dt = Math.min(Math.max(realDt, 0), MAX_FRAME);
     stepPilot(game, controls, dt);
     stepAutopilot(game);
+    const landing = stepLanding(game);
     stepWarp(game, controls);
     const warp = WARP_LEVELS[game.warpIndex];
     const simDt = dt * warp;
     const ship = game.ship;
     const command = ship.blackout ? [0, 0, 0] : [controls.pitch, controls.yaw, controls.roll];
+    const translate = game.autopilot.mode === 'landing' ? landing : ship.blackout ? [0, 0, 0] : controls.translate;
     const intact = !ship.crashed;
     const acceleration = thrustAcceleration(ship);
     const power = jetPower(ship);
@@ -121,6 +126,7 @@ export function stepGame(game, controls, realDt) {
         rails: warp >= RAILS_WARP,
         holdAttitude: warp > ROTATION_WARP,
         aim: holdDirection(game, ship.hold),
+        translate,
     });
     game.time += simDt;
     updateStates(game.bodies, game.time, game.states);
@@ -256,11 +262,11 @@ function stepPilot(game, controls, dt) {
         const at = list.findIndex((t) => sameTarget(t, game.target));
         const next =
             at < 0 ? (controls.targetNext ? 0 : list.length - 1) : (at + (controls.targetNext ? 1 : -1) + list.length) % list.length;
-        game.target = list[next];
+        selectTarget(game, list[next]);
         if (pilot.mode !== 'off') {
             disengage(game);
         }
-        game.events.push(`Target: ${targetName(game, game.target)}`);
+        game.events.push(`Target: ${targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target))}`);
     }
     if (controls.accelNext) {
         const g = pilot.accel / G0;
@@ -288,6 +294,29 @@ function stepPilot(game, controls, dt) {
     if (controls.radiators) {
         ship.radiators = !ship.radiators;
     }
+    if (controls.gear) {
+        ship.gear = !ship.gear;
+    }
+    if (controls.anchor) {
+        if (ship.landed) {
+            ship.anchored = !ship.anchored;
+            game.events.push(ship.anchored ? 'Anchored' : 'Anchors released');
+        } else {
+            game.events.push('Anchors need the ship down on a surface');
+        }
+    }
+    if (controls.land) {
+        if (pilot.mode === 'landing') {
+            pilot.mode = 'off';
+            game.events.push('Landing aborted');
+        } else {
+            if (pilot.mode === 'transfer') {
+                disengage(game);
+            }
+            engageLanding(game);
+            game.events.push(pilot.status);
+        }
+    }
     if (controls.hold) {
         if (pilot.mode === 'transfer') {
             disengage(game);
@@ -302,7 +331,7 @@ function stepPilot(game, controls, dt) {
         ship.hold = 'burn';
     }
     const manualThrottle = controls.throttleFull || controls.throttleCut || controls.throttleUp || controls.throttleDown;
-    if (manualThrottle && pilot.mode === 'transfer') {
+    if (manualThrottle && (pilot.mode === 'transfer' || pilot.mode === 'landing')) {
         disengage(game);
         game.events.push('Autopilot off');
     }

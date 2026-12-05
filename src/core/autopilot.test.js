@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
-import {NAMED_ASTEROIDS} from './asteroids.js';
 import {createGame, stepGame} from './game.js';
 import {command, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
@@ -70,8 +69,7 @@ test('ZEM/ZEV in empty space: rest to rest takes sqrt(6 d / a) and reverses half
 test('a torch ship flies itself from Mars orbit to a stop at Ceres', () => {
     const game = createGame();
     stepGame(game, noControls({start: 'mars'}), 1 / 60);
-    const ceres = NAMED_ASTEROIDS.findIndex((a) => a.name === 'Ceres');
-    game.target = {kind: 'asteroid', index: ceres};
+    game.target = {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Ceres')};
     game.autopilot.accel = 0.3 * G0;
     const dv0 = deltaV(game.ship);
     stepGame(game, noControls({autopilot: true}), 1 / 60);

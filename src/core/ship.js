@@ -70,6 +70,9 @@ export function createShip(bodies, states, home, classId = 'torch') {
         condition: {drive: 1, rcs: 1, radiators: 1, sensors: 1, gear: 1, hull: 1},
         step: 1,
         crashed: null,
+        gear: false,
+        anchored: false,
+        landed: null,
     };
 }
 
@@ -132,4 +135,16 @@ export function jetPower(ship) {
  */
 export function maxAcceleration(ship) {
     return availableThrust(ship) / massOf(ship);
+}
+
+/**
+ * Acceleration the RCS can give along one axis, m/s^2: two thrusters of the class's force, worn by damage, and
+ * nothing with empty tanks.
+ * @param {Ship} ship
+ */
+export function rcsAcceleration(ship) {
+    if (ship.rcsGas <= 0) {
+        return 0;
+    }
+    return (2 * SHIP_CLASSES[ship.classId].rcsForce * ship.condition.rcs) / massOf(ship);
 }

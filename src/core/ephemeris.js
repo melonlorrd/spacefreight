@@ -17,6 +17,8 @@ import {AU, DEG, KM, OBLIQUITY_J2000, SECONDS_PER_CENTURY, SECONDS_PER_DAY} from
 /** ICRF equatorial to ecliptic J2000. */
 const EQUATORIAL_TO_ECLIPTIC = rotX(-OBLIQUITY_J2000);
 const IDENTITY = /** @type {Mat3} */ ([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+/** GM of the Sun, m^3/s^2 (DE440): small bodies orbit it alone in this model. */
+const MU_SUN = 1.32712440041e20;
 /** Half-width of the central difference for planet velocities, s: truncation and rounding errors both stay under 1 mm/s. */
 const VELOCITY_STEP = 3600;
 const SCRATCH_AHEAD = [0, 0, 0];
@@ -56,6 +58,8 @@ export function updateStates(bodies, t, states, {axes = true, velocities = true}
             } else {
                 standishPosition(orbit, centuries, states[i].position);
             }
+        } else if (orbit?.kind === 'kepler') {
+            keplerState(orbit, t, states[i].position, states[i].velocity);
         } else if (orbit === null) {
             states[i].position.fill(0);
             states[i].velocity.fill(0);
@@ -199,6 +203,18 @@ function standishPosition(orbit, T, out) {
     };
     // The velocity this writes is discarded, so any positive mu will do.
     stateFromElements(elements, 1, out, SCRATCH_VELOCITY);
+}
+
+/**
+ * A small body on its osculating heliocentric orbit: the mean anomaly advances at the two-body rate about the Sun.
+ * @param {import('../types.js').KeplerOrbit} orbit
+ * @param {number} t
+ * @param {Vec3} outPosition
+ * @param {Vec3} outVelocity
+ */
+function keplerState(orbit, t, outPosition, outVelocity) {
+    const n = Math.sqrt(MU_SUN / orbit.a ** 3);
+    stateFromElements({...orbit, meanAnomaly: orbit.meanAnomaly + n * (t - orbit.epoch)}, MU_SUN, outPosition, outVelocity);
 }
 
 /**

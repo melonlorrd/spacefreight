@@ -131,7 +131,7 @@ export function buildHud(game) {
         const p = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
         const at = project(pose, view, p);
-        if (at && game.target.kind === 'asteroid') {
+        if (at && game.bodies[game.target.index].kind === 'asteroid') {
             markers.push({
                 x: at.x,
                 y: at.y,
@@ -270,7 +270,7 @@ function mapPaths(game, pose) {
     paths.push(
         screenPath(pose, game.view, orbitPath(centre, r, v, effectiveMu(game.bodies, game.states, c, ship.position), reach), 'ship'),
     );
-    if (game.target && game.target.kind === 'asteroid') {
+    if (game.target && game.bodies[game.target.index]?.kind === 'asteroid') {
         const p = [0, 0, 0];
         const tv = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, tv);

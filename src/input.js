@@ -107,9 +107,14 @@ export function createInput(surface) {
                 targetPrev: once('Backquote'),
                 autopilot: once('KeyB'),
                 accelNext: once('KeyN'),
-                stretchNext: once('KeyJ'),
+                stretchNext: once('KeyY'),
                 map: once('KeyM'),
                 radiators: once('KeyR'),
+                // RCS translation in the body frame: J/L left and right (+x is left), H/N up and down, I/K fore and aft.
+                translate: [axis('KeyJ') - axis('KeyL'), axis('KeyH') - axis('KeyN'), axis('KeyI') - axis('KeyK')],
+                gear: once('KeyG'),
+                anchor: once('KeyU'),
+                land: once('KeyP'),
             };
             pressed.clear();
             dragX = 0;

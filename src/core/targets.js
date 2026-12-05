@@ -1,7 +1,11 @@
 // Everything the ship can fly to, behind one interface: name, size, and where it is at any time.
+// Bodies of the solar system (planets, moons, named asteroids) are targets directly. Charted small bodies are listed
+// by proximity, and selecting one loads it into the game's bodies so gravity, landing and drawing treat it alike.
 
-import {asteroidState, meanRadius, NAMED_ASTEROIDS} from './asteroids.js';
+import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
 import {createStates, updateStates} from './ephemeris.js';
+import {stateFromElements} from './kepler.js';
+import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -9,8 +13,12 @@ import {createStates, updateStates} from './ephemeris.js';
  * @typedef {import('../types.js').Vec3} Vec3
  */
 
+/** How many of the nearest charted bodies the target list offers. */
+const NEAREST = 12;
+const MU_SUN = 1.32712440041e20;
+
 /**
- * All targets in a stable order: planets and moons (not the Sun), then named asteroids.
+ * All targets in a stable order: every body but the Sun, then the nearest charted bodies not yet loaded.
  * @param {Game} game
  * @returns {TargetRef[]}
  */
@@ -20,10 +28,29 @@ export function targetList(game) {
     for (let i = 1; i < game.bodies.length; i++) {
         list.push({kind: 'body', index: i});
     }
-    for (let i = 0; i < NAMED_ASTEROIDS.length; i++) {
-        list.push({kind: 'asteroid', index: i});
+    const loaded = new Set(game.bodies.map((b) => b.name));
+    for (const index of nearestCharted(game, NEAREST)) {
+        if (!loaded.has(allCharted()[index].name)) {
+            list.push({kind: 'charted', index});
+        }
     }
     return list;
+}
+
+/**
+ * Makes a target current. A charted body is loaded into the game's bodies first, so the target always ends up a body.
+ * @param {Game} game
+ * @param {TargetRef} ref
+ */
+export function selectTarget(game, ref) {
+    if (ref.kind !== 'charted') {
+        game.target = ref;
+        return;
+    }
+    const def = chartedBody(allCharted()[ref.index]);
+    game.bodies = [...SOLAR_SYSTEM, def];
+    game.states = updateStates(game.bodies, game.time, createStates(game.bodies));
+    game.target = {kind: 'body', index: game.bodies.length - 1};
 }
 
 /**
@@ -31,16 +58,16 @@ export function targetList(game) {
  * @param {TargetRef} ref
  */
 export function targetName(game, ref) {
-    return ref.kind === 'body' ? game.bodies[ref.index].name : NAMED_ASTEROIDS[ref.index].name;
+    return ref.kind === 'charted' ? allCharted()[ref.index].name : game.bodies[ref.index].name;
 }
 
 /**
- * The target's mean radius in m.
+ * The target's bounding radius in m.
  * @param {Game} game
  * @param {TargetRef} ref
  */
 export function targetRadius(game, ref) {
-    return ref.kind === 'body' ? game.bodies[ref.index].radius : meanRadius(NAMED_ASTEROIDS[ref.index]);
+    return ref.kind === 'charted' ? (allCharted()[ref.index].diameter * 1000) / 2 : game.bodies[ref.index].radius;
 }
 
 /**
@@ -49,24 +76,25 @@ export function targetRadius(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetMu(game, ref) {
-    return ref.kind === 'body' ? game.bodies[ref.index].mu : NAMED_ASTEROIDS[ref.index].mu;
+    return ref.kind === 'charted' ? chartedBody(allCharted()[ref.index]).mu : game.bodies[ref.index].mu;
 }
 
 /**
- * A function giving the target's heliocentric position and velocity at any time. For a body it reuses one scratch
- * set of states, so calls are cheap enough for guidance to make dozens per update.
+ * A function giving the target's heliocentric position and velocity at any time. It reuses one scratch set of
+ * states, so calls are cheap enough for guidance to make dozens per update.
  * @param {Game} game
  * @param {TargetRef} ref
  * @returns {(t: number, outPosition: Vec3, outVelocity: Vec3) => void}
  */
 export function targetTrack(game, ref) {
-    if (ref.kind === 'asteroid') {
-        const asteroid = NAMED_ASTEROIDS[ref.index];
-        return (t, outPosition, outVelocity) => asteroidState(asteroid, t, outPosition, outVelocity);
+    if (ref.kind === 'charted') {
+        const el = elementsOf(allCharted()[ref.index]);
+        return (t, outPosition, outVelocity) => chartedState(el, t, outPosition, outVelocity);
     }
-    const scratch = createStates(game.bodies);
+    const bodies = game.bodies;
+    const scratch = createStates(bodies);
     return (t, outPosition, outVelocity) => {
-        updateStates(game.bodies, t, scratch, {axes: false});
+        updateStates(bodies, t, scratch, {axes: false});
         const s = scratch[ref.index];
         for (let k = 0; k < 3; k++) {
             outPosition[k] = s.position[k];
@@ -82,4 +110,32 @@ export function targetTrack(game, ref) {
  */
 export function sameTarget(a, b) {
     return a !== null && b !== null && a.kind === b.kind && a.index === b.index;
+}
+
+/**
+ * Indices into the charted catalogue of the bodies nearest the ship now.
+ * @param {Game} game
+ * @param {number} count
+ */
+export function nearestCharted(game, count) {
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    const ship = game.ship.position;
+    const ranked = allCharted().map((body, index) => {
+        chartedState(elementsOf(body), game.time, p, v);
+        return {index, distance: Math.hypot(p[0] - ship[0], p[1] - ship[1], p[2] - ship[2])};
+    });
+    ranked.sort((x, y) => x.distance - y.distance);
+    return ranked.slice(0, count).map((r) => r.index);
+}
+
+/**
+ * @param {ReturnType<typeof elementsOf>} el
+ * @param {number} t
+ * @param {Vec3} outPosition
+ * @param {Vec3} outVelocity
+ */
+function chartedState(el, t, outPosition, outVelocity) {
+    const n = Math.sqrt(MU_SUN / el.a ** 3);
+    stateFromElements({...el, meanAnomaly: el.meanAnomaly + n * (t - CATALOGUE_EPOCH)}, MU_SUN, outPosition, outVelocity);
 }

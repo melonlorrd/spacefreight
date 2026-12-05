@@ -27,7 +27,12 @@
  * @typedef {{ra: number, raRate?: number, dec: number, decRate?: number, w: number, wRate: number}} Pole
  *
  * How a body is drawn. style picks the shader family; colors are linear RGB.
- * @typedef {'sun' | 'rocky' | 'venus' | 'earth' | 'mars' | 'gas' | 'ice-giant' | 'io' | 'icy' | 'titan'} SurfaceStyle
+ * @typedef {'sun' | 'rocky' | 'venus' | 'earth' | 'mars' | 'gas' | 'ice-giant' | 'io' | 'icy' | 'titan' | 'asteroid'} SurfaceStyle
+ *
+ * A procedural small-body shape: semi-axes in m, the form it takes, and whether a fast spin raised an equatorial
+ * ridge. Spectral class sets colour, albedo, density and ore.
+ * @typedef {{seed: number, extent: Vec3, form: 'rubble' | 'monolith' | 'binary' | 'spheroid', topShaped: boolean,
+ *   spectral: string}} Shape
  *
  * @typedef {{height: number, scaleHeight: number, rayleigh: Vec3, mie: number, mieColor?: Vec3}} Atmosphere
  *
@@ -35,12 +40,16 @@
  * @typedef {{inner: number, outer: number}} Rings
  *
  * @typedef {{style: SurfaceStyle, albedo: number, base: Vec3, accent: Vec3, seed: number,
- *   atmosphere?: Atmosphere, rings?: Rings}} Look
+ *   atmosphere?: Atmosphere, rings?: Rings, shape?: Shape}} Look
+ *
+ * Heliocentric osculating elements at an epoch (s since J2000): a in m, angles in rad.
+ * @typedef {{kind: 'kepler', a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number,
+ *   epoch: number}} KeplerOrbit
  *
  * A body of the solar system: physics, orbit and look. mu is the body alone; muSystem adds its moons, used when the
  * moons are too far away to count one by one.
- * @typedef {{name: string, kind: 'star' | 'planet' | 'dwarf' | 'moon', parent: string | null, mu: number,
- *   muSystem: number, radius: number, polarRadius: number, j2: number, orbit: StandishOrbit | MeanOrbit | null,
+ * @typedef {{name: string, kind: 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid', parent: string | null, mu: number,
+ *   muSystem: number, radius: number, polarRadius: number, j2: number, orbit: StandishOrbit | MeanOrbit | KeplerOrbit | null,
  *   pole: Pole | null, locked: boolean, look: Look}} BodyDef
  *
  * Where a body is at one instant: heliocentric ecliptic J2000 position and velocity, and its body-fixed axes as the
@@ -53,7 +62,7 @@
  *   focusPrev: boolean, toggleView: boolean, pause: boolean, respawn: boolean, orbitDx: number, orbitDy: number,
  *   zoom: number, start: Home | null, cycleClass: boolean, hold: HoldMode | null, flip: boolean, targetNext: boolean,
  *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
- *   radiators: boolean}} Controls
+ *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
@@ -88,15 +97,17 @@
  *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, thrust: number,
  *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
  *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
- *   lifeSupport: number, condition: Condition, step: number, crashed: string | null}} Ship
+ *   lifeSupport: number, condition: Condition, step: number, crashed: string | null, gear: boolean, anchored: boolean,
+ *   landed: {body: number, offset: Vec3, attitude: Quat} | null}} Ship
  *
- * Something the ship can fly to: a body of the solar system, a named or charted asteroid, or a station.
- * @typedef {{kind: 'body' | 'asteroid' | 'station', index: number}} TargetRef
+ * Something the ship can fly to: a body of the game (planet, moon, named or loaded charted asteroid), a charted body
+ * not yet loaded (an index into the charted catalogue), or a station.
+ * @typedef {{kind: 'body' | 'charted' | 'station', index: number}} TargetRef
  *
  * The transfer autopilot. accel is the most it may push, m/s^2; stretch trades time for Δv (1 = fastest); tgo is
  * the time to go and eta the arrival time, both from the last guidance update.
  * side and along fix the arrival point at engagement: the parking-orbit position offset and its velocity direction.
- * @typedef {{mode: 'off' | 'transfer' | 'arrived', accel: number, stretch: number, tgo: number, eta: number,
+ * @typedef {{mode: 'off' | 'transfer' | 'arrived' | 'landing', accel: number, stretch: number, tgo: number, eta: number,
  *   deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3, status: string}} Autopilot
  *
  * Camera: orbit angles around the focus, distance, and which body (or the ship, -1) it looks at.
