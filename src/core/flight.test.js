@@ -98,15 +98,19 @@ test('a burn follows the rocket equation', () => {
     ship.attitude = between([0, 0, 1], [1, 0, 0]);
     const v0 = [...ship.velocity];
     const m0 = massOf(ship);
-    const dv0 = deltaV(ship);
+    const reaction0 = ship.reactionMass;
+    const fuel0 = ship.fusionFuel;
     ship.throttle = 1;
     fly(world, ship, 60, 1 / 60, {command: [0, 0, 0], rails: false, holdAttitude: false});
-    const m1 = massOf(ship);
-    const want = ship.exhaustVelocity * Math.log(m0 / m1);
+    const expelled = reaction0 - ship.reactionMass;
+    const want = ship.exhaustVelocity * Math.log(m0 / (m0 - expelled));
     const gained = Math.hypot(...ship.velocity.map((v, k) => v - v0[k]));
-    assert.ok(Math.abs(m0 - m1 - (ship.thrust / ship.exhaustVelocity) * 60) < 1e-3, `burned ${m0 - m1} kg`);
-    assert.ok(Math.abs(gained - want) < 1e-3, `gained ${gained} m/s, rocket equation says ${want}`);
-    assert.ok(Math.abs(dv0 - deltaV(ship) - want) < 1e-6);
+    assert.ok(Math.abs(expelled - (ship.thrust / ship.exhaustVelocity) * 60) < 1e-3, `expelled ${expelled} kg`);
+    // Fusion fuel is drawn down after each step rather than within it: a few mm/s in 780 m/s.
+    assert.ok(Math.abs(gained - want) < 1e-2, `gained ${gained} m/s, rocket equation says ${want}`);
+    // The fusion fuel that powered it: ½ v_e² per kilogram expelled, over 3.53e14 J/kg.
+    const fuel = fuel0 - ship.fusionFuel;
+    assert.ok(Math.abs(fuel - (0.5 * ship.exhaustVelocity ** 2 * expelled) / 3.53e14) < 1e-6, `fuel ${fuel} kg`);
 });
 
 test('the drive stops when the tanks run dry', () => {
@@ -123,7 +127,7 @@ test('flying into the ground crashes', () => {
     const world = lonelyEarth();
     const ship = shipAround(world, {speedFactor: 0.5});
     fly(world, ship, 3000, 10);
-    assert.equal(ship.crashed, 'Earth');
+    assert.equal(ship.crashed, 'Impact on Earth');
 });
 
 test('a parking orbit in the real solar system stays put', () => {

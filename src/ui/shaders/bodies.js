@@ -96,38 +96,33 @@ struct Surface {
     regolith: f32,
 };
 
-/** Height of a cratered surface at unit-sphere point p, octaves limited by footprint. */
-fn crateredHeight(p: vec3f, seed: u32, detail: f32, density: f32) -> f32 {
-    var h = fbm(p * 2.0, seed, min(detail, 6.0)) * 0.015;
+/**
+ * Normal of a cratered unit sphere at p: crater octaves (each with its analytic gradient) plus a fine fbm relief, the
+ * gradient projected onto the tangent plane. Octaves finer than the pixel footprint are skipped.
+ */
+fn crateredNormal(p: vec3f, seed: u32, detail: f32, density: f32, strength: f32, footprint: f32) -> vec3f {
+    var gradient = vec3f(0.0);
     var scale = 3.0;
     var amplitude = 0.05;
-    for (var o = 0; o < 7; o++) {
+    for (var o = 0; o < 6; o++) {
         if (f32(o) > detail) {
             break;
         }
-        h += craterField(p * scale, seed + u32(o) * 17u, density) * amplitude / scale * 3.0;
+        let c = craterFieldGradient(p * scale, seed + u32(o) * 17u, density);
+        // Height is amplitude / scale * 3 * h(p * scale), so its gradient is amplitude * 3 * h'(p * scale).
+        gradient += c.xyz * amplitude * 3.0;
         scale *= 2.2;
         amplitude *= 0.75;
     }
-    return h;
-}
-
-fn crateredNormal(p: vec3f, seed: u32, detail: f32, density: f32, strength: f32, footprint: f32) -> vec3f {
-    let e = max(footprint, 2e-4);
-    let helper = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(p.z) > 0.9);
-    let t = normalize(cross(helper, p));
-    let b = cross(p, t);
-    let h0 = crateredHeight(p, seed, detail, density);
-    let hx = crateredHeight(normalize(p + t * e), seed, detail, density);
-    let hy = crateredHeight(normalize(p + b * e), seed, detail, density);
-    return normalize(p - t * (hx - h0) / e * strength - b * (hy - h0) / e * strength);
+    let tangent = gradient - p * dot(gradient, p);
+    return normalize(p - tangent * strength);
 }
 
 fn latitudeOf(p: vec3f) -> f32 {
     return asin(clamp(p.z, -1.0, 1.0));
 }
 
-fn surfaceOf(body: Body, p: vec3f, footprint: f32) -> Surface {
+fn surfaceOf(body: Body, p: vec3f, footprint: f32, night: bool) -> Surface {
     let style = u32(body.accent.w);
     let seed = u32(body.base.w);
     let detail = clamp(log2(0.25 / max(footprint, 1e-7)) - 1.0, 0.0, 9.0);
@@ -176,7 +171,7 @@ fn surfaceOf(body: Body, p: vec3f, footprint: f32) -> Surface {
             s.regolith = 0.4;
         }
         case STYLE_EARTH: {
-            let warp = vec3f(fbm(p * 1.5, seed + 1u, 4.0), fbm(p * 1.5, seed + 2u, 4.0), fbm(p * 1.5, seed + 3u, 4.0)) * 0.45;
+            let warp = p.yzx * fbm(p * 1.5, seed + 1u, 4.0) * 0.9;
             let continent = fbm(p * 1.3 + warp, seed + 4u, min(detail + 2.0, 9.0));
             let mountains = ridged(p * 6.0 + warp, seed + 5u, min(detail, 7.0));
             let land = smoothstep(0.03, 0.06, continent);
@@ -192,7 +187,11 @@ fn surfaceOf(body: Body, p: vec3f, footprint: f32) -> Surface {
             c = mix(c, vec3f(0.85, 0.88, 0.92), polar);
             s.albedo = c;
             s.specular = (1.0 - land) * (1.0 - polar);
-            // Night lights: clusters near coasts and along low ground, physical radiance in W m^-2 sr^-1.
+            // Night lights: clusters near coasts and along low ground, physical radiance in W m^-2 sr^-1. Only the
+            // night side needs them.
+            if (!night) {
+                break;
+            }
             let coast = 1.0 - smoothstep(0.0, 0.08, abs(continent - 0.06));
             let clusters = smoothstep(0.22, 0.45, fbm(p * 18.0, seed + 9u, 4.0) + coast * 0.3);
             let towns = clusters * smoothstep(0.6, 0.85, gnoise(p * 420.0, seed + 8u) * 0.5 + 0.5);
@@ -269,7 +268,7 @@ fn atmosphere(body: Body, o: vec3f, d: vec3f, tEnd: f32, sunDir: vec3f, hitSurfa
     if (t1 <= t0) {
         return vec4f(0.0, 0.0, 0.0, 1.0);
     }
-    let steps = 12;
+    let steps = 8;
     let ds = (t1 - t0) / f32(steps);
     let scaleHeight = body.air.y;
     let betaR = body.rayleigh.rgb;
@@ -374,7 +373,7 @@ fn fragmentMain(in: Varyings) -> Output {
     if (hit) {
         let p = o + d * tHit;
         let footprint = tHit / dLen / frame.pixel.y / radius;
-        let s = surfaceOf(body, normalize(p), footprint);
+        let s = surfaceOf(body, normalize(p), footprint, dot(normalize(p), sunDir) < 0.15);
         // The spheroid's true normal, tilted by the surface detail.
         let geometric = normalize(p * vec3f(1.0, 1.0, radius / polar));
         let n = normalize(s.normal + (geometric - normalize(p)));
@@ -413,8 +412,8 @@ fn fragmentMain(in: Varyings) -> Output {
                 let q = normalize(p);
                 let drift = body.air.w * 0.3;
                 let spinQ = vec3f(q.x * cos(drift) - q.y * sin(drift), q.x * sin(drift) + q.y * cos(drift), q.z);
-                let warp = fbm(spinQ * 2.0, 21u, 4.0);
-                let cover = smoothstep(0.02, 0.3, fbm(spinQ * 3.0 + warp, 22u, min(log2(0.25 / max(footprint, 1e-7)), 8.0)) + 0.12 * cos(latitudeOf(q) * 6.0));
+                let warp = fbm(spinQ * 2.0, 21u, 3.0);
+                let cover = smoothstep(0.02, 0.3, fbm(spinQ * 3.0 + warp, 22u, min(log2(0.25 / max(footprint, 1e-7)), 6.0)) + 0.12 * cos(latitudeOf(q) * 6.0));
                 let cloudLight = max(dot(geometric, sunDir), 0.0);
                 radiance = mix(radiance, vec3f(0.92) * solar / PI * cloudLight, cover * 0.9);
             }

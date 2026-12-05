@@ -14,6 +14,8 @@ const KEPLER_TOLERANCE = 1e-14;
 const MAX_ITERATIONS = 50;
 /** Below this, an orbit counts as circular or equatorial and the undefined angle is set to 0. */
 const SMALL = 1e-11;
+/** Orbits with -r/a beyond this use the hyperbolic Kepler equation, which stays well conditioned at any time. */
+const HYPERBOLIC_LIMIT = 0.05;
 /** Below this |z| the Stumpff functions use their series: the closed forms lose digits to cancellation. */
 const SERIES_LIMIT = 0.1;
 
@@ -134,6 +136,10 @@ export function propagate(r0, v0, dt, mu, outR, outV) {
     const r0Len = Math.hypot(r0[0], r0[1], r0[2]);
     const v0Sq = v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2];
     const alpha = 2 / r0Len - v0Sq / mu;
+    if (alpha * r0Len < -HYPERBOLIC_LIMIT) {
+        propagateHyperbolic(r0, v0, dt, mu, outR, outV);
+        return;
+    }
     let t = dt;
     if (alpha > 0) {
         // A whole number of periods changes nothing, and a short dt keeps the iteration well conditioned.
@@ -271,6 +277,54 @@ function solveUniversal(r0, rv, alpha, sqrtMuT) {
         }
     }
     throw new Error(`universal Kepler equation did not converge (r0=${r0}, alpha=${alpha}, t=${sqrtMuT})`);
+}
+
+/**
+ * Two-body propagation on a clear hyperbola through its own Kepler equation, e sinh H − H = M, which Newton's method
+ * solves from H = asinh(M / e) for any time without overflow. Orientation comes from the eccentricity and angular
+ * momentum vectors, so no angles are involved.
+ * @param {Vec3} r0
+ * @param {Vec3} v0
+ * @param {number} dt
+ * @param {number} mu
+ * @param {Vec3} outR
+ * @param {Vec3} outV
+ */
+function propagateHyperbolic(r0, v0, dt, mu, outR, outV) {
+    const r = Math.hypot(r0[0], r0[1], r0[2]);
+    const v2 = v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2];
+    const rv = r0[0] * v0[0] + r0[1] * v0[1] + r0[2] * v0[2];
+    const h = [r0[1] * v0[2] - r0[2] * v0[1], r0[2] * v0[0] - r0[0] * v0[2], r0[0] * v0[1] - r0[1] * v0[0]];
+    const ev = [0, 1, 2].map((k) => ((v2 - mu / r) * r0[k] - rv * v0[k]) / mu);
+    const e = Math.hypot(ev[0], ev[1], ev[2]);
+    const a = 1 / (2 / r - v2 / mu);
+    const P = ev.map((x) => x / e);
+    const hLen = Math.hypot(h[0], h[1], h[2]);
+    const Q = [(h[1] * P[2] - h[2] * P[1]) / hLen, (h[2] * P[0] - h[0] * P[2]) / hLen, (h[0] * P[1] - h[1] * P[0]) / hLen];
+    // Current hyperbolic anomaly from r = a (1 − e cosh H) and the sign of r·v.
+    const coshH0 = Math.max(1, (1 - r / a) / e);
+    const H0 = Math.sign(rv || 1) * Math.acosh(coshH0);
+    const n = Math.sqrt(mu / (-a) ** 3);
+    const M = e * Math.sinh(H0) - H0 + n * dt;
+    let H = Math.asinh(M / e);
+    for (let i = 0; i < MAX_ITERATIONS; i++) {
+        const delta = (e * Math.sinh(H) - H - M) / (e * Math.cosh(H) - 1);
+        H -= delta;
+        if (Math.abs(delta) < 1e-13 * Math.max(1, Math.abs(H))) {
+            break;
+        }
+    }
+    const absA = -a;
+    const b = absA * Math.sqrt(e * e - 1);
+    const x = absA * (e - Math.cosh(H));
+    const y = b * Math.sinh(H);
+    const scale = Math.sqrt(mu / absA) / (e * Math.cosh(H) - 1);
+    const vx = -scale * Math.sinh(H);
+    const vy = scale * Math.sqrt(e * e - 1) * Math.cosh(H);
+    for (let k = 0; k < 3; k++) {
+        outR[k] = x * P[k] + y * Q[k];
+        outV[k] = vx * P[k] + vy * Q[k];
+    }
 }
 
 /**

@@ -10,6 +10,34 @@ import {createRenderer} from './ui/renderer.js';
 
 /** Highest device pixel ratio rendered, to keep the per-pixel shading affordable on very dense screens. */
 const MAX_PIXEL_RATIO = 2;
+/** The 3D scene renders at this fraction of the canvas resolution, adapting between the limits to hold the frame rate. */
+const START_SCALE = 0.75;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 1;
+/** Frame times that make the scale drop or rise, s. */
+const SLOW_FRAME = 1 / 45;
+const FAST_FRAME = 1 / 75;
+
+let smoothed = 1 / 60;
+
+/**
+ * Nudges the render scale toward a steady frame rate, from a smoothed frame time.
+ * @param {number} scale
+ * @param {number} dt
+ */
+function adaptScale(scale, dt) {
+    if (!(dt > 0 && dt < 0.5)) {
+        return scale;
+    }
+    smoothed += (dt - smoothed) * 0.05;
+    if (smoothed > SLOW_FRAME) {
+        return Math.max(MIN_SCALE, scale * 0.98);
+    }
+    if (smoothed < FAST_FRAME) {
+        return Math.min(MAX_SCALE, scale * 1.005);
+    }
+    return scale;
+}
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('scene'));
 const overlay = /** @type {HTMLCanvasElement} */ (document.getElementById('hud'));
@@ -24,6 +52,7 @@ try {
     const input = createInput(overlay);
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
+    let scale = START_SCALE;
     /**
      * @param {number} dt
      * @param {number} seconds
@@ -42,7 +71,8 @@ try {
         }
         game.view = {width, height};
         stepGame(game, input.read(), dt);
-        renderer.render(game, pixels, seconds, dt);
+        scale = adaptScale(scale, dt);
+        renderer.render(game, pixels, scale, seconds, dt);
         hud.setTransform(ratio, 0, 0, ratio, 0, 0);
         drawHud(hud, buildHud(game), width, height);
     };
@@ -51,6 +81,7 @@ try {
         // paused animation frames (as it does under automation).
         Object.assign(window, {
             __game: game,
+            __device: gpu.device,
             __frame: (/** @type {number} */ count = 1, /** @type {number} */ dt = 1 / 60) => {
                 for (let i = 0; i < count; i++) {
                     frame(dt, clock + dt);

@@ -6,6 +6,8 @@
 
 /** Radians the camera turns per pixel dragged. */
 const DRAG_SPEED = 0.005;
+/** Number keys 1 to 8 pick these attitude holds. */
+const HOLD_KEYS = /** @type {const} */ (['prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'target', 'antitarget']);
 /** Zoom factor per wheel pixel. */
 const WHEEL_ZOOM = 1.0015;
 
@@ -63,6 +65,15 @@ export function createInput(surface) {
     const axis = (code) => (held.has(code) ? 1 : 0);
     /** @param {string} code */
     const once = (code) => pressed.has(code);
+    /** @returns {import('./types.js').HoldMode | null} */
+    const holdKey = () => {
+        for (const [i, mode] of HOLD_KEYS.entries()) {
+            if (once(`Digit${i + 1}`)) {
+                return mode;
+            }
+        }
+        return null;
+    };
 
     return {
         /** @returns {Controls} */
@@ -89,6 +100,16 @@ export function createInput(surface) {
                 orbitDy: dragY * DRAG_SPEED,
                 zoom: WHEEL_ZOOM ** wheel,
                 start: once('Digit1') ? 'earth' : once('Digit2') ? 'mars' : null,
+                cycleClass: once('KeyC'),
+                hold: holdKey(),
+                flip: once('KeyF'),
+                targetNext: once('Tab'),
+                targetPrev: once('Backquote'),
+                autopilot: once('KeyB'),
+                accelNext: once('KeyN'),
+                stretchNext: once('KeyJ'),
+                map: once('KeyM'),
+                radiators: once('KeyR'),
             };
             pressed.clear();
             dragX = 0;

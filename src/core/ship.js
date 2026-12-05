@@ -1,40 +1,35 @@
-// The player's ship: its drive and mass budget, and placing it on a parking orbit.
+// The player's ship: built from its class, placed on a parking orbit, and its mass and drive figures.
 
+import {cylinderInertia, jetPowerOf, rocketDeltaV, SHIP_CLASSES} from './drives.js';
 import {effectiveMu} from './gravity.js';
 import {between} from './math/quat.js';
-import {G0, KM} from './units.js';
+import {G0, KM, SECONDS_PER_DAY} from './units.js';
 
 /**
  * @typedef {import('../types.js').Ship} Ship
+ * @typedef {import('../types.js').ShipClassId} ShipClassId
  * @typedef {import('../types.js').BodyDef} BodyDef
  * @typedef {import('../types.js').BodyState} BodyState
  */
 
-/**
- * The torch ship from docs/ships.md, a 70 m by 10 m cylinder for its inertia. Ship classes arrive in M2.
- */
-const TORCH = {
-    dryMass: 300_000,
-    reactionMass: 300_000,
-    thrust: 8e6,
-    exhaustVelocity: 5e6,
-    length: 70,
-    radius: 5,
-    /** Two 20 kN RCS quads at each end, 35 m from the centre of mass, and 5 m out for roll. */
-    rcsTorque: [2 * 20_000 * 35, 2 * 20_000 * 35, 2 * 20_000 * 5],
-};
-
 /** Parking orbit height above the equator. */
 export const PARKING_ALTITUDE = 400 * KM;
+/** A ship starts at the temperature of a hull in sunlight at 1 AU, K. */
+const START_TEMPERATURE = 290;
 
 /**
- * A full ship on a circular prograde orbit over body's equator, nose along the velocity.
+ * A full, new ship of a class on a circular prograde orbit over body's equator, nose along the velocity.
  * @param {BodyDef[]} bodies
  * @param {BodyState[]} states
  * @param {number} home index of the body to orbit
+ * @param {ShipClassId} [classId]
  * @returns {Ship}
  */
-export function createShip(bodies, states, home) {
+export function createShip(bodies, states, home, classId = 'torch') {
+    const cls = SHIP_CLASSES[classId];
+    if (!cls) {
+        throw new Error(`unknown ship class "${classId}"`);
+    }
     const body = bodies[home];
     const state = states[home];
     const r = body.radius + PARKING_ALTITUDE;
@@ -44,39 +39,75 @@ export function createShip(bodies, states, home) {
     const position = state.position.map((p, k) => p + r * x[k]);
     const speed = Math.sqrt(effectiveMu(bodies, states, home, position) / r);
     const velocity = state.velocity.map((v, k) => v + speed * y[k]);
-    const mass = TORCH.dryMass + TORCH.reactionMass;
-    const {length, radius} = TORCH;
+    const mass = cls.dryMass + cls.reactionMass + cls.fusionFuel + cls.rcsGas;
+    // RCS quads sit near both ends for pitch and yaw, and at the hull radius for roll.
+    const lever = cls.length / 2;
     return {
+        classId,
         position,
         velocity,
         attitude: between([0, 0, 1], y),
         omega: [0, 0, 0],
-        dryMass: TORCH.dryMass,
-        reactionMass: TORCH.reactionMass,
-        thrust: TORCH.thrust,
-        exhaustVelocity: TORCH.exhaustVelocity,
+        dryMass: cls.dryMass,
+        reactionMass: cls.reactionMass,
+        fusionFuel: cls.fusionFuel,
+        rcsGas: cls.rcsGas,
+        cargoMass: 0,
+        thrust: cls.thrust,
+        exhaustVelocity: cls.exhaustVelocity,
         throttle: 0,
         sas: true,
-        inertia: [(mass * (3 * radius ** 2 + length ** 2)) / 12, (mass * (3 * radius ** 2 + length ** 2)) / 12, (mass * radius ** 2) / 2],
-        rcsTorque: [...TORCH.rcsTorque],
-        length,
-        radius,
+        hold: 'kill',
+        inertia: cylinderInertia(mass, cls.length, cls.radius),
+        rcsTorque: [2 * cls.rcsForce * lever, 2 * cls.rcsForce * lever, 2 * cls.rcsForce * cls.radius],
+        length: cls.length,
+        radius: cls.radius,
+        hullTemperature: START_TEMPERATURE,
+        radiators: false,
+        strain: 0,
+        blackout: false,
+        lifeSupport: cls.lifeSupportDays * SECONDS_PER_DAY,
+        condition: {drive: 1, rcs: 1, radiators: 1, sensors: 1, gear: 1, hull: 1},
         step: 1,
         crashed: null,
     };
 }
 
-/** @param {Ship} ship */
+/**
+ * Everything the drive pushes: dry mass, propellants and cargo.
+ * @param {Ship} ship
+ */
 export function massOf(ship) {
-    return ship.dryMass + ship.reactionMass;
+    return ship.dryMass + ship.reactionMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass;
 }
 
 /**
- * Δv left in the tanks: v_e ln(m / m_dry).
+ * The thrust the drive can make now: its rating, worn by damage, and nothing without fuel.
+ * @param {Ship} ship
+ */
+export function availableThrust(ship) {
+    const cls = SHIP_CLASSES[ship.classId];
+    if (ship.reactionMass <= 0 || (cls.drive === 'fusion' && ship.fusionFuel <= 0)) {
+        return 0;
+    }
+    return ship.thrust * ship.condition.drive;
+}
+
+/**
+ * Δv left in the tanks: v_e ln(m / m_empty), with everything but reaction mass kept aboard.
  * @param {Ship} ship
  */
 export function deltaV(ship) {
-    return ship.exhaustVelocity * Math.log(massOf(ship) / ship.dryMass);
+    const m = massOf(ship);
+    return rocketDeltaV(ship.exhaustVelocity, m, m - ship.reactionMass);
+}
+
+/**
+ * Current acceleration from the drive, m/s^2.
+ * @param {Ship} ship
+ */
+export function thrustAcceleration(ship) {
+    return (availableThrust(ship) * ship.throttle) / massOf(ship);
 }
 
 /**
@@ -84,7 +115,7 @@ export function deltaV(ship) {
  * @param {Ship} ship
  */
 export function thrustG(ship) {
-    return ship.reactionMass > 0 ? (ship.thrust * ship.throttle) / massOf(ship) / G0 : 0;
+    return thrustAcceleration(ship) / G0;
 }
 
 /**
@@ -92,5 +123,13 @@ export function thrustG(ship) {
  * @param {Ship} ship
  */
 export function jetPower(ship) {
-    return (ship.thrust * ship.throttle * ship.exhaustVelocity) / 2;
+    return jetPowerOf(availableThrust(ship) * ship.throttle, ship.exhaustVelocity);
+}
+
+/**
+ * Most acceleration the drive can give now, m/s^2.
+ * @param {Ship} ship
+ */
+export function maxAcceleration(ship) {
+    return availableThrust(ship) / massOf(ship);
 }

@@ -1,0 +1,335 @@
+// The flight computer: where each attitude hold points, and the transfer autopilot that flies to a target.
+
+import {createStates, updateStates} from './ephemeris.js';
+import {dominantBody, effectiveMu} from './gravity.js';
+import {coaster, command, economyTof, fastestTgo} from './guidance.js';
+import {rotate} from './math/quat.js';
+import {deltaV, maxAcceleration} from './ship.js';
+import {targetMu, targetName, targetRadius, targetTrack} from './targets.js';
+import {WARP_LEVELS} from './time.js';
+import {G0, KM} from './units.js';
+
+/** Above this warp the ship's attitude is set straight onto its aim; matches ROTATION_WARP in game.js. */
+const ROTATION_WARP_LIMIT = 10;
+
+/**
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {import('../types.js').Autopilot} Autopilot
+ * @typedef {import('../types.js').Vec3} Vec3
+ * @typedef {import('../types.js').HoldMode} HoldMode
+ */
+
+/** Acceleration limits the pilot can pick for a transfer, in g. */
+export const ACCEL_CHOICES = [0.1, 0.3, 1, 2];
+/** Time-for-Δv choices: multiples of the fastest trip, and 0 for the trip that needs the least Δv. */
+export const STRETCH_CHOICES = [1, 1.5, 2, 3, 0];
+/** Arrival counts when the ship is this close to its arrival point, as a fraction of the standoff, plus a margin. */
+const ARRIVAL_DISTANCE = 0.01;
+const ARRIVAL_MARGIN = 500;
+/** And its velocity matches to within this, m/s, or this fraction of the parking orbit speed. */
+const ARRIVAL_SPEED = 2;
+/** In the last this many seconds the arrival time is fixed and the guidance counts down to it. */
+const TERMINAL = 900;
+/** The drive fires only when the nose is this close to the commanded direction, rad. */
+const ALIGNMENT = (3 * Math.PI) / 180;
+/** Departure burns on until the ship is unbound and this many radii out. */
+const DEPARTURE_CLEARANCE = 3;
+/** Departure burns tolerate frames this long, s. */
+const DEPARTURE_FRAME = 60;
+/** Longest trip the economy planner looks at, s (about three years). */
+const ECONOMY_HORIZON = 3 * 365.25 * 86_400;
+
+/** @returns {Autopilot} */
+export function createAutopilot() {
+    return {
+        mode: 'off',
+        accel: 0.3 * G0,
+        stretch: 1,
+        tgo: 0,
+        eta: 0,
+        deltaV: 0,
+        lastUpdate: -Infinity,
+        burn: [0, 0, 1],
+        side: [1, 0, 0],
+        along: [0, 1, 0],
+        status: '',
+    };
+}
+
+/**
+ * Inertial direction the nose should point for a hold, or null for 'kill' (no direction, just stop rotating).
+ * Orbit directions are relative to the dominant body; target directions to the target.
+ * @param {Game} game
+ * @param {HoldMode} hold
+ * @returns {Vec3 | null}
+ */
+export function holdDirection(game, hold) {
+    const ship = game.ship;
+    if (hold === 'kill') {
+        return null;
+    }
+    if (hold === 'burn') {
+        return game.autopilot.burn;
+    }
+    if (hold === 'target' || hold === 'antitarget') {
+        if (!game.target) {
+            return null;
+        }
+        const p = [0, 0, 0];
+        targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
+        const d = p.map((x, k) => (x - ship.position[k]) * (hold === 'target' ? 1 : -1));
+        return unit(d);
+    }
+    const c = dominantBody(game.bodies, game.states, ship.position);
+    const r = ship.position.map((x, k) => x - game.states[c].position[k]);
+    const v = ship.velocity.map((x, k) => x - game.states[c].velocity[k]);
+    const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+    switch (hold) {
+        case 'prograde':
+            return unit(v);
+        case 'retrograde':
+            return unit(v.map((x) => -x));
+        case 'normal':
+            return unit(h);
+        case 'antinormal':
+            return unit(h.map((x) => -x));
+        case 'radial':
+            return unit(r);
+        default:
+            return unit(r.map((x) => -x));
+    }
+}
+
+/**
+ * Starts a transfer to the current target with the chosen acceleration and stretch, or explains why not.
+ * @param {Game} game
+ */
+export function engage(game) {
+    const pilot = game.autopilot;
+    if (!game.target) {
+        pilot.status = 'No target selected';
+        return;
+    }
+    const most = maxAcceleration(game.ship);
+    if (most <= 0) {
+        pilot.status = 'No thrust available';
+        return;
+    }
+    pilot.mode = 'transfer';
+    pilot.lastUpdate = -Infinity;
+    pilot.eta = 0;
+    // Arrive on the side the ship comes from, circling in the ecliptic's sense of rotation.
+    const now = [0, 0, 0];
+    targetTrack(game, game.target)(game.time, now, [0, 0, 0]);
+    pilot.side = unit(game.ship.position.map((x, k) => x - now[k]));
+    const around = cross([0, 0, 1], pilot.side);
+    pilot.along = Math.hypot(...around) > 0.1 ? unit(around) : unit(cross([1, 0, 0], pilot.side));
+    const plan = planFrom(game);
+    if (pilot.stretch === 0) {
+        const helio = economyTof(game.ship.position, game.ship.velocity, game.time, plan.arrival, game.bodies[0].mu, ECONOMY_HORIZON);
+        pilot.eta = game.time + helio.tof;
+    } else if (pilot.stretch > 1) {
+        const accel = Math.min(pilot.accel, most);
+        pilot.eta =
+            game.time + pilot.stretch * fastestTgo(plan.coast, plan.arrival, game.ship.position, game.ship.velocity, game.time, accel);
+    }
+    game.ship.hold = 'burn';
+    pilot.status = `Transfer to ${targetName(game, game.target)}`;
+}
+
+/** @param {Game} game */
+export function disengage(game) {
+    game.autopilot.mode = 'off';
+    game.ship.throttle = 0;
+    game.ship.hold = 'kill';
+}
+
+/**
+ * Runs the transfer autopilot before the ship moves this frame: updates the burn direction and the throttle.
+ * @param {Game} game
+ */
+export function stepAutopilot(game) {
+    const pilot = game.autopilot;
+    if (pilot.mode !== 'transfer' || !game.target || game.ship.crashed) {
+        return;
+    }
+    const ship = game.ship;
+    const plan = planFrom(game);
+    const most = maxAcceleration(ship);
+    const accel = Math.min(pilot.accel, most);
+    if (most <= 0) {
+        pilot.status = 'Drive out: no thrust';
+        ship.throttle = 0;
+        return;
+    }
+    if (departing(game, plan)) {
+        return;
+    }
+    if (pilot.eta <= 0) {
+        pilot.tgo = fastestTgo(plan.coast, plan.arrival, ship.position, ship.velocity, game.time, accel);
+        pilot.lastUpdate = game.time;
+        if (pilot.tgo < TERMINAL) {
+            // Re-solving the fastest time near the end only chases the target; fix the arrival time and count down.
+            pilot.eta = game.time + pilot.tgo;
+        }
+    } else {
+        pilot.tgo = pilot.eta - game.time;
+    }
+    const fixed = pilot.eta > 0 && pilot.stretch !== 1;
+    const miss = arrivalError(game, plan);
+    if (pilot.tgo < 2 || (miss.distance < plan.tolerance && miss.speed < plan.speedTolerance)) {
+        finish(game, miss, plan);
+        return;
+    }
+    const a = command(plan.coast, plan.arrival, ship.position, ship.velocity, game.time, pilot.tgo, [0, 0, 0]);
+    const wanted = Math.hypot(a[0], a[1], a[2]);
+    pilot.burn = wanted > 0 ? a.map((x) => x / wanted) : pilot.burn;
+    pilot.deltaV = fixed ? (wanted * pilot.tgo) / 2 : accel * pilot.tgo;
+    const aligned = pointing(game, pilot.burn);
+    ship.hold = 'burn';
+    ship.throttle = aligned ? Math.min(1, Math.min(wanted, accel) / most) : 0;
+    pilot.status = pilot.deltaV > deltaV(ship) ? 'Not enough Δv for this plan' : `Transfer to ${targetName(game, game.target)}`;
+}
+
+/**
+ * Leaving a planet or moon for a target outside its sphere of influence: burn prograde until the orbit is unbound
+ * and the ship is clear, then hand over to guidance. Guidance alone, steering at a far target from deep in a
+ * gravity well, would thrust partly downhill for half of every orbit.
+ * @param {Game} game
+ * @param {ReturnType<typeof planFrom>} plan
+ */
+function departing(game, plan) {
+    const ship = game.ship;
+    const pilot = game.autopilot;
+    const c = dominantBody(game.bodies, game.states, ship.position);
+    if (c === 0) {
+        return false;
+    }
+    const goal = [0, 0, 0];
+    plan.arrival(game.time, goal, [0, 0, 0]);
+    if (dominantBody(game.bodies, game.states, goal) === c) {
+        return false;
+    }
+    const centre = game.states[c];
+    const r = ship.position.map((x, k) => x - centre.position[k]);
+    const v = ship.velocity.map((x, k) => x - centre.velocity[k]);
+    const distance = Math.hypot(r[0], r[1], r[2]);
+    const energy = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / 2 - effectiveMu(game.bodies, game.states, c, ship.position) / distance;
+    if (energy > 0 && distance > DEPARTURE_CLEARANCE * game.bodies[c].radius) {
+        return false;
+    }
+    const most = maxAcceleration(ship);
+    pilot.burn = unit(v);
+    ship.hold = 'burn';
+    const aligned = pointing(game, pilot.burn);
+    ship.throttle = aligned ? Math.min(1, pilot.accel / most) : 0;
+    pilot.tgo = Math.max(pilot.tgo, DEPARTURE_FRAME * 40);
+    pilot.status = `Departing ${game.bodies[c].name}`;
+    return true;
+}
+
+/**
+ * The longest frame the autopilot can tolerate, s: a small fraction of the time to go, so the end is flown finely.
+ * @param {Game} game
+ */
+export function autopilotFrameLimit(game) {
+    return game.autopilot.mode === 'transfer' ? Math.max(0.05, game.autopilot.tgo / 40) : Infinity;
+}
+
+/**
+ * Everything guidance needs: how the ship coasts, where it must arrive, and how close counts.
+ * The arrival point is a circular parking orbit about the target at a standoff distance, fixed at engagement.
+ * @param {Game} game
+ */
+function planFrom(game) {
+    const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const track = targetTrack(game, ref);
+    const radius = targetRadius(game, ref);
+    const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
+    const standoff = radius < 100 * KM ? radius + Math.max(2 * KM, radius) : radius * 1.25 + air;
+    const speed = Math.sqrt(targetMu(game, ref) / standoff);
+    const {side, along} = game.autopilot;
+    const cache = new Map();
+    const statesAt = (/** @type {number} */ t) => {
+        let states = cache.get(t);
+        if (!states) {
+            states = updateStates(game.bodies, t, createStates(game.bodies), {axes: false});
+            if (cache.size > 8) {
+                cache.clear();
+            }
+            cache.set(t, states);
+        }
+        return states;
+    };
+    /** @type {import('./guidance.js').Track} */
+    const arrival = (t, outP, outV) => {
+        track(t, outP, outV);
+        for (let k = 0; k < 3; k++) {
+            outP[k] += side[k] * standoff;
+            outV[k] += along[k] * speed;
+        }
+    };
+    return {
+        coast: coaster(game.bodies, statesAt),
+        arrival,
+        tolerance: ARRIVAL_DISTANCE * standoff + ARRIVAL_MARGIN,
+        speedTolerance: Math.max(ARRIVAL_SPEED, 0.02 * speed),
+    };
+}
+
+/**
+ * @param {Game} game
+ * @param {ReturnType<typeof planFrom>} plan
+ */
+function arrivalError(game, plan) {
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    plan.arrival(game.time, p, v);
+    return {
+        distance: Math.hypot(...p.map((x, k) => x - game.ship.position[k])),
+        speed: Math.hypot(...v.map((x, k) => x - game.ship.velocity[k])),
+    };
+}
+
+/**
+ * @param {Game} game
+ * @param {{distance: number, speed: number}} miss
+ * @param {ReturnType<typeof planFrom>} plan
+ */
+function finish(game, miss, plan) {
+    const name = targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target));
+    const good = miss.distance < plan.tolerance * 20 && miss.speed < plan.speedTolerance * 10;
+    game.autopilot.mode = good ? 'arrived' : 'off';
+    game.autopilot.status = good ? `Arrived at ${name}` : `Missed ${name} by ${(miss.distance / 1000).toFixed(0)} km`;
+    game.events.push(game.autopilot.status);
+    game.ship.throttle = 0;
+    game.ship.hold = 'kill';
+}
+
+/**
+ * Whether the nose is on a direction. Under high warp the attitude is set straight onto the aim each frame
+ * (docs/physics.md), so it counts as on.
+ * @param {Game} game
+ * @param {Vec3} direction
+ */
+function pointing(game, direction) {
+    if (WARP_LEVELS[game.warpIndex] > ROTATION_WARP_LIMIT) {
+        return true;
+    }
+    const nose = rotate([0, 0, 0], game.ship.attitude, [0, 0, 1]);
+    return nose[0] * direction[0] + nose[1] * direction[1] + nose[2] * direction[2] > Math.cos(ALIGNMENT);
+}
+
+/** @param {Vec3} v */
+function unit(v) {
+    const l = Math.hypot(v[0], v[1], v[2]);
+    return l > 0 ? v.map((x) => x / l) : [0, 0, 1];
+}
+
+/**
+ * @param {Vec3} a
+ * @param {Vec3} b
+ */
+function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}

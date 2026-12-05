@@ -147,7 +147,7 @@ test('the HUD has no broken values in any state', async (t) => {
             'crashed and paused',
             () => {
                 const game = started();
-                game.ship.crashed = 'Earth';
+                game.ship.crashed = 'Impact on Earth';
                 game.paused = true;
                 return game;
             },
@@ -196,7 +196,7 @@ test('losing the ship costs points and Enter brings a replacement', () => {
     for (let i = 0; i < 20_000 && !game.ship.crashed; i++) {
         stepGame(game, noControls(), 0.1);
     }
-    assert.equal(game.ship.crashed, 'Mars');
+    assert.equal(game.ship.crashed, 'Impact on Mars');
     assert.equal(game.career.points, -SHIP_LOSS_PENALTY);
     assert.equal(game.career.shipsLost, 1);
     stepGame(game, noControls(), 0.1);

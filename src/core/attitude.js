@@ -14,26 +14,47 @@ const SAS_RESPONSE = 0.5;
 /** Spin rates below this, rad/s, count as stopped. */
 const DEAD_BAND = 1e-5;
 
+/** How fast a hold may slew, as a fraction of the time-optimal rate, so it settles without overshoot. */
+const AIM_MARGIN = 0.6;
+/** Time constant of the rate loop, s. */
+const RATE_RESPONSE = 0.3;
+
 /**
- * Body-frame torque from the pilot's stick and SAS. A commanded axis uses full RCS torque; on the others SAS damps the
- * spin, saturating at the RCS limit.
+ * Body-frame torque from the pilot's stick, an attitude hold and SAS. A commanded axis uses full RCS torque. With an
+ * aim (a unit direction in the body frame) the controller slews the nose (+z) onto it along a time-optimal rate
+ * profile, ω = √(2 α θ), and damps roll; otherwise SAS damps the spin. Torques saturate at the RCS limit.
  * @param {Vec3} command -1 to 1 per axis (pitch about x, yaw about y, roll about z)
  * @param {Vec3} omega body-frame angular velocity
  * @param {Vec3} inertia principal moments of inertia
  * @param {Vec3} rcsTorque largest RCS torque per axis
  * @param {boolean} sas
+ * @param {Vec3 | null} [aim]
  * @returns {Vec3}
  */
-export function controlTorque(command, omega, inertia, rcsTorque, sas) {
+export function controlTorque(command, omega, inertia, rcsTorque, sas, aim = null) {
+    const wanted = [0, 0, 0];
+    if (aim) {
+        // Rotation axis that takes +z onto aim: z × aim = (-aim_y, aim_x, 0).
+        const ex = -aim[1];
+        const ey = aim[0];
+        const sin = Math.hypot(ex, ey);
+        const angle = Math.atan2(sin, aim[2]);
+        const alpha = Math.min(rcsTorque[0] / inertia[0], rcsTorque[1] / inertia[1]);
+        const rate = AIM_MARGIN * Math.sqrt(2 * alpha * angle);
+        const axis = sin > 1e-12 ? [ex / sin, ey / sin] : angle > 1 ? [1, 0] : [0, 0];
+        wanted[0] = axis[0] * rate;
+        wanted[1] = axis[1] * rate;
+    }
     return [0, 1, 2].map((k) => {
         if (command[k] !== 0) {
             return command[k] * rcsTorque[k];
         }
-        if (!sas || Math.abs(omega[k]) < DEAD_BAND) {
+        if (!aim && (!sas || Math.abs(omega[k]) < DEAD_BAND)) {
             return 0;
         }
-        const wanted = (-inertia[k] * omega[k]) / SAS_RESPONSE;
-        return Math.max(-rcsTorque[k], Math.min(rcsTorque[k], wanted));
+        const response = aim ? RATE_RESPONSE : SAS_RESPONSE;
+        const torque = (inertia[k] * (wanted[k] - omega[k])) / response;
+        return Math.max(-rcsTorque[k], Math.min(rcsTorque[k], torque));
     });
 }
 
@@ -43,14 +64,14 @@ export function controlTorque(command, omega, inertia, rcsTorque, sas) {
  * @param {Quat} attitude updated in place
  * @param {Vec3} omega updated in place
  * @param {Vec3} inertia
- * @param {(omega: Vec3) => Vec3} torqueOf torque for the current spin
+ * @param {(omega: Vec3, attitude: Quat) => Vec3} torqueOf torque for the current spin and attitude
  * @param {number} dt
  */
 export function advanceAttitude(attitude, omega, inertia, torqueOf, dt) {
     const steps = Math.max(1, Math.ceil(dt / MAX_SUBSTEP));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
-        rk4(attitude, omega, inertia, torqueOf(omega), h);
+        rk4(attitude, omega, inertia, torqueOf(omega, attitude), h);
         normalize(attitude, attitude);
     }
 }

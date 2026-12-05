@@ -34,6 +34,16 @@ export function noControls(overrides = {}) {
         orbitDy: 0,
         zoom: 1,
         start: null,
+        cycleClass: false,
+        hold: null,
+        flip: false,
+        targetNext: false,
+        targetPrev: false,
+        autopilot: false,
+        accelNext: false,
+        stretchNext: false,
+        map: false,
+        radiators: false,
         ...overrides,
     };
 }

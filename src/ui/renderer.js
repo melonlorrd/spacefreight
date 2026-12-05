@@ -185,13 +185,16 @@ export function createRenderer({device, context, format}, report) {
     let targets = null;
 
     /**
-     * Draws one frame. size is the canvas size in device pixels.
+     * Draws one frame. canvas is the canvas size in device pixels; the scene renders at scale times that and the
+     * tonemap pass upsamples it.
      * @param {Game} game
-     * @param {{width: number, height: number}} size
+     * @param {{width: number, height: number}} canvas
+     * @param {number} scale
      * @param {number} seconds real time
      * @param {number} dt real seconds since the last frame
      */
-    function render(game, size, seconds, dt) {
+    function render(game, canvas, scale, seconds, dt) {
+        const size = {width: Math.max(1, Math.round(canvas.width * scale)), height: Math.max(1, Math.round(canvas.height * scale))};
         if (!targets || targets.width !== size.width || targets.height !== size.height) {
             targets?.destroy();
             targets = createTargets(

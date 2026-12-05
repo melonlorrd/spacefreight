@@ -51,7 +51,9 @@
  * @typedef {{pitch: number, yaw: number, roll: number, throttleUp: boolean, throttleDown: boolean, throttleFull: boolean,
  *   throttleCut: boolean, toggleSas: boolean, warpUp: boolean, warpDown: boolean, focusNext: boolean,
  *   focusPrev: boolean, toggleView: boolean, pause: boolean, respawn: boolean, orbitDx: number, orbitDy: number,
- *   zoom: number, start: Home | null}} Controls
+ *   zoom: number, start: Home | null, cycleClass: boolean, hold: HoldMode | null, flip: boolean, targetNext: boolean,
+ *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
+ *   radiators: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
@@ -59,14 +61,47 @@
  * The pilot's record with the Combine: standing points (the score), ships lost, and the home port.
  * @typedef {{home: Home, points: number, shipsLost: number}} Career
  *
- * The ship: heliocentric state, attitude (body +z is the nose and the thrust direction), mass budget and drive.
- * step is the integrator's next step size.
- * @typedef {{position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number, reactionMass: number,
- *   thrust: number, exhaustVelocity: number, throttle: number, sas: boolean, inertia: Vec3, rcsTorque: Vec3,
- *   length: number, radius: number, step: number, crashed: string | null}} Ship
+ * A named small body: JPL SBDB osculating elements (a in AU, angles in deg) at epoch (JD TDB), with physical data.
+ * @typedef {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number,
+ *   epoch: number, extent: Vec3, mu: number, albedo: number, rotationHours: number, spectral: string,
+ *   group: string}} NamedAsteroid
+ *
+ * @typedef {'tug' | 'hauler' | 'torch'} ShipClassId
+ *
+ * A ship class: its drive and the mass budget and systems it is built with. Masses in kg, power in W, areas in m^2,
+ * heat capacity in J/K. wasteFraction is the share of jet power that ends up as heat in the ship.
+ * @typedef {{id: ShipClassId, name: string, drive: 'chemical' | 'ion' | 'fusion', exhaustVelocity: number,
+ *   thrust: number, dryMass: number, reactionMass: number, fusionFuel: number, rcsGas: number, cargoCapacity: number,
+ *   length: number, radius: number, rcsForce: number, crew: number, lifeSupportDays: number, wasteFraction: number,
+ *   hotelPower: number, hullArea: number, radiatorArea: number, heatCapacity: number}} ShipClass
+ *
+ * How worn each system is, 1 (new) to 0 (dead).
+ * @typedef {{drive: number, rcs: number, radiators: number, sensors: number, gear: number, hull: number}} Condition
+ *
+ * What the attitude controller points the nose at, or 'kill' to just stop rotation.
+ * @typedef {'kill' | 'prograde' | 'retrograde' | 'normal' | 'antinormal' | 'radial' | 'antiradial' | 'target' |
+ *   'antitarget' | 'burn'} HoldMode
+ *
+ * The ship: heliocentric state, attitude (body +z is the nose and the thrust direction), mass budget, drive and the
+ * state of its crew and systems. step is the integrator's next step size; lost is why the ship was lost, if it was.
+ * @typedef {{classId: ShipClassId, position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number,
+ *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, thrust: number,
+ *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
+ *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
+ *   lifeSupport: number, condition: Condition, step: number, crashed: string | null}} Ship
+ *
+ * Something the ship can fly to: a body of the solar system, a named or charted asteroid, or a station.
+ * @typedef {{kind: 'body' | 'asteroid' | 'station', index: number}} TargetRef
+ *
+ * The transfer autopilot. accel is the most it may push, m/s^2; stretch trades time for Δv (1 = fastest); tgo is
+ * the time to go and eta the arrival time, both from the last guidance update.
+ * side and along fix the arrival point at engagement: the parking-orbit position offset and its velocity direction.
+ * @typedef {{mode: 'off' | 'transfer' | 'arrived', accel: number, stretch: number, tgo: number, eta: number,
+ *   deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3, status: string}} Autopilot
  *
  * Camera: orbit angles around the focus, distance, and which body (or the ship, -1) it looks at.
- * @typedef {{focus: number, yaw: number, pitch: number, distance: number, chase: boolean, fovY: number}} CameraRig
+ * @typedef {{focus: number, yaw: number, pitch: number, distance: number, chase: boolean, fovY: number,
+ *   view: 'external' | 'cockpit' | 'map', lookYaw: number, lookPitch: number, shake: number}} CameraRig
  *
  * The camera's resolved pose for one frame: heliocentric eye position and orientation.
  * @typedef {{eye: Vec3, right: Vec3, up: Vec3, forward: Vec3, fovY: number}} CameraPose
@@ -78,8 +113,8 @@
  * @typedef {{lines: {left: string[], right: string[], top: string[], center: string[]}, markers: Marker[]}} Hud
  *
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
- *   started: boolean, ship: Ship, career: Career, camera: CameraRig, events: string[],
- *   view: {width: number, height: number}}} Game
+ *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
+ *   autopilot: Autopilot, events: string[], view: {width: number, height: number}}} Game
  */
 
 export {};

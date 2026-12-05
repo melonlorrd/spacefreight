@@ -18,7 +18,18 @@ const MIN_SHIP_DISTANCE_FACTOR = 0.8;
 
 /** @returns {CameraRig} */
 export function createRig() {
-    return {focus: SHIP_FOCUS, yaw: 0.5, pitch: 0.25, distance: 180, chase: true, fovY: (50 * Math.PI) / 180};
+    return {
+        focus: SHIP_FOCUS,
+        yaw: 0.5,
+        pitch: 0.25,
+        distance: 180,
+        chase: true,
+        fovY: (50 * Math.PI) / 180,
+        view: 'external',
+        lookYaw: 0,
+        lookPitch: 0,
+        shake: 0,
+    };
 }
 
 /**
@@ -64,6 +75,9 @@ export function focusPosition(game) {
  */
 export function cameraPose(game) {
     const rig = game.camera;
+    if (rig.view === 'cockpit') {
+        return cockpitPose(game);
+    }
     const chase = rig.chase && rig.focus === SHIP_FOCUS;
     const q = game.ship.attitude;
     const side = chase ? rotate([0, 0, 0], q, [1, 0, 0]) : [1, 0, 0];
@@ -76,6 +90,43 @@ export function cameraPose(game) {
     const forward = dir.map((x) => -x);
     const right = normalized(cross(forward, up));
     return {eye, right, up: cross(right, forward), forward, fovY: rig.fovY};
+}
+
+/** Field of view from the pilot's seat: wide, as a person sees, not a telephoto chase camera. */
+const COCKPIT_FOV = (75 * Math.PI) / 180;
+
+/**
+ * Where the pilot sits, in body coordinates: high in the nose, a little above the axis.
+ * @param {import('../types.js').Ship} ship
+ */
+export function cockpitOffset(ship) {
+    return [0, ship.radius * 0.25, ship.length * 0.36];
+}
+
+/**
+ * The pilot's eye: in the nose, looking where the pilot turns their head, shaken by a hard burn.
+ * @param {Game} game
+ * @returns {CameraPose}
+ */
+function cockpitPose(game) {
+    const rig = game.camera;
+    const q = game.ship.attitude;
+    const seat = rotate([0, 0, 0], q, cockpitOffset(game.ship));
+    const t = game.time;
+    const jitter = rig.shake * 0.004;
+    const yaw = rig.lookYaw + jitter * Math.sin(t * 31.7) * Math.cos(t * 7.3);
+    const pitch = rig.lookPitch + jitter * Math.sin(t * 27.1 + 1.3);
+    const look = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+    const forward = rotate([0, 0, 0], q, look);
+    const shipUp = rotate([0, 0, 0], q, [0, 1, 0]);
+    const right = normalized(cross(forward, shipUp));
+    return {
+        eye: game.ship.position.map((p, k) => p + seat[k]),
+        right,
+        up: cross(right, forward),
+        forward,
+        fovY: COCKPIT_FOV,
+    };
 }
 
 /**

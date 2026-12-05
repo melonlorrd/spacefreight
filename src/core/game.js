@@ -1,13 +1,31 @@
-// The game state and its frame step: controls, time warp and its limits, the ship, the planets and the camera.
+// The game state and its frame step: controls, time warp and its limits, the ship and its systems, the autopilot,
+// the planets and the camera.
 
+import {
+    ACCEL_CHOICES,
+    autopilotFrameLimit,
+    createAutopilot,
+    disengage,
+    engage,
+    holdDirection,
+    STRETCH_CHOICES,
+    stepAutopilot,
+} from './autopilot.js';
 import {BODIES, bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
+import {updateCrew} from './crew.js';
+import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {advanceShip} from './flight.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {elementsFromState, timeToRadius} from './kepler.js';
-import {createShip} from './ship.js';
+import {sunlight} from './light.js';
+import {rotate} from './math/quat.js';
+import {createShip, jetPower, thrustAcceleration} from './ship.js';
+import {sameTarget, targetList, targetName} from './targets.js';
+import {updateHeat} from './thermal.js';
 import {START_DATE, secondsSinceJ2000, WARP_LEVELS} from './time.js';
+import {G0} from './units.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -20,8 +38,10 @@ const MAX_FRAME = 0.1;
 const THROTTLE_RATE = 0.5;
 /** Coasting at or above this warp runs on rails. */
 export const RAILS_WARP = 1_000;
-/** Highest warp while the drive burns. */
+/** Highest warp while the drive burns under the pilot's hand. */
 export const BURN_WARP = 10_000;
+/** Highest warp for an autopilot burn in interplanetary space. */
+export const CRUISE_WARP = 100_000;
 /** Above this warp the ship holds its attitude, and turning drops warp to it. */
 export const ROTATION_WARP = 10;
 /** A frame at warp may cover at most this fraction of the time to reach the surface. */
@@ -46,9 +66,12 @@ export function createGame({time = secondsSinceJ2000(START_DATE)} = {}) {
         warpIndex: 0,
         paused: false,
         started: false,
+        shipClass: 'torch',
         ship,
         career: {home: 'earth', points: 0, shipsLost: 0},
         camera: createRig(),
+        target: null,
+        autopilot: createAutopilot(),
         events: [],
         view: {width: 1280, height: 800},
     };
@@ -63,6 +86,9 @@ export function createGame({time = secondsSinceJ2000(START_DATE)} = {}) {
 export function stepGame(game, controls, realDt) {
     game.events = [];
     if (!game.started) {
+        if (controls.cycleClass) {
+            game.shipClass = CLASS_ORDER[(CLASS_ORDER.indexOf(game.shipClass) + 1) % CLASS_ORDER.length];
+        }
         if (controls.start) {
             begin(game, controls.start);
         }
@@ -81,25 +107,34 @@ export function stepGame(game, controls, realDt) {
     }
     const dt = Math.min(Math.max(realDt, 0), MAX_FRAME);
     stepPilot(game, controls, dt);
+    stepAutopilot(game);
     stepWarp(game, controls);
     const warp = WARP_LEVELS[game.warpIndex];
     const simDt = dt * warp;
-    const command = [controls.pitch, controls.yaw, controls.roll];
-    const intact = !game.ship.crashed;
-    advanceShip(game.bodies, game.states, game.ship, game.time, simDt, {
+    const ship = game.ship;
+    const command = ship.blackout ? [0, 0, 0] : [controls.pitch, controls.yaw, controls.roll];
+    const intact = !ship.crashed;
+    const acceleration = thrustAcceleration(ship);
+    const power = jetPower(ship);
+    advanceShip(game.bodies, game.states, ship, game.time, simDt, {
         command,
         rails: warp >= RAILS_WARP,
         holdAttitude: warp > ROTATION_WARP,
+        aim: holdDirection(game, ship.hold),
     });
     game.time += simDt;
     updateStates(game.bodies, game.time, game.states);
-    if (intact && game.ship.crashed) {
+    if (!ship.crashed) {
+        stepSystems(game, acceleration, power, simDt);
+    }
+    if (intact && ship.crashed) {
         loseShip(game);
     }
 }
 
 /**
- * The highest warp level the situation allows: burns, low passes over a surface, and crashes all hold it down.
+ * The highest warp level the situation allows: burns, the autopilot's endgame, low passes over a surface, and a lost
+ * ship all hold it down.
  * @param {Game} game
  */
 export function warpLimit(game) {
@@ -108,26 +143,65 @@ export function warpLimit(game) {
         return 0;
     }
     let limit = WARP_LEVELS.length - 1;
-    if (ship.throttle > 0 && ship.reactionMass > 0) {
-        limit = Math.min(limit, WARP_LEVELS.indexOf(BURN_WARP));
-    }
     const central = dominantBody(game.bodies, game.states, ship.position);
+    if (ship.throttle > 0 && ship.reactionMass > 0) {
+        const cruising = game.autopilot.mode === 'transfer' && central === 0;
+        limit = Math.min(limit, WARP_LEVELS.indexOf(cruising ? CRUISE_WARP : BURN_WARP));
+    }
+    limit = Math.min(limit, levelFor(autopilotFrameLimit(game)));
     const body = game.bodies[central];
     const state = game.states[central];
     const r = ship.position.map((p, k) => p - state.position[k]);
     const v = ship.velocity.map((x, k) => x - state.velocity[k]);
-    const orbit = elementsFromState(r, v, effectiveMu(game.bodies, game.states, central, ship.position));
+    const mu = effectiveMu(game.bodies, game.states, central, ship.position);
+    const orbit = elementsFromState(r, v, mu);
     const surface = body.radius + (body.look.atmosphere?.height ?? 0);
-    const timeToSurface = timeToRadius(orbit, surface, effectiveMu(game.bodies, game.states, central, ship.position));
+    const timeToSurface = timeToRadius(orbit, surface, mu);
     if (Number.isFinite(timeToSurface)) {
-        const allowed = (IMPACT_FRACTION * timeToSurface) / NOMINAL_FRAME;
-        let level = 0;
-        while (level + 1 < WARP_LEVELS.length && WARP_LEVELS[level + 1] <= allowed) {
-            level++;
-        }
-        limit = Math.min(limit, level);
+        limit = Math.min(limit, levelFor(IMPACT_FRACTION * timeToSurface));
     }
     return limit;
+}
+
+/**
+ * The highest warp level whose nominal frame lasts no longer than seconds.
+ * @param {number} seconds
+ */
+function levelFor(seconds) {
+    const allowed = seconds / NOMINAL_FRAME;
+    let level = 0;
+    while (level + 1 < WARP_LEVELS.length && WARP_LEVELS[level + 1] <= allowed) {
+        level++;
+    }
+    return level;
+}
+
+/**
+ * Heat, crew and life support after the ship has moved.
+ * @param {Game} game
+ * @param {number} acceleration proper acceleration felt during the frame, m/s^2
+ * @param {number} power jet power during the frame, W
+ * @param {number} dt
+ */
+function stepSystems(game, acceleration, power, dt) {
+    const ship = game.ship;
+    const cls = SHIP_CLASSES[ship.classId];
+    const light = sunlight(game.bodies, game.states, ship.position);
+    if (updateHeat(cls, ship, light.irradiance, power, dt)) {
+        ship.crashed = 'Hull failed from overheating';
+    } else if (updateCrew(ship, acceleration, dt)) {
+        ship.crashed = 'Crew lost to sustained g-load';
+    }
+    ship.lifeSupport = Math.max(0, ship.lifeSupport - dt);
+    if (ship.lifeSupport === 0 && !ship.crashed) {
+        ship.crashed = 'Life support exhausted';
+    }
+    if (ship.crashed) {
+        ship.throttle = 0;
+    }
+    if (ship.blackout && acceleration / G0 > 1) {
+        game.events.push('PILOT BLACKED OUT');
+    }
 }
 
 /**
@@ -148,6 +222,7 @@ function loseShip(game) {
     game.career.points -= SHIP_LOSS_PENALTY;
     game.career.shipsLost += 1;
     game.warpIndex = 0;
+    game.autopilot.mode = 'off';
 }
 
 /**
@@ -162,8 +237,9 @@ function respawn(game) {
 /** @param {Game} game */
 function deliverShip(game) {
     const index = bodyIndex(game.bodies, game.career.home === 'earth' ? 'Earth' : 'Mars');
-    game.ship = createShip(game.bodies, game.states, index);
+    game.ship = createShip(game.bodies, game.states, index, game.shipClass);
     game.camera = createRig();
+    game.autopilot = {...createAutopilot(), accel: game.autopilot.accel, stretch: game.autopilot.stretch};
     game.warpIndex = 0;
 }
 
@@ -174,11 +250,61 @@ function deliverShip(game) {
  */
 function stepPilot(game, controls, dt) {
     const ship = game.ship;
+    const pilot = game.autopilot;
+    if (controls.targetNext || controls.targetPrev) {
+        const list = targetList(game);
+        const at = list.findIndex((t) => sameTarget(t, game.target));
+        const next =
+            at < 0 ? (controls.targetNext ? 0 : list.length - 1) : (at + (controls.targetNext ? 1 : -1) + list.length) % list.length;
+        game.target = list[next];
+        if (pilot.mode !== 'off') {
+            disengage(game);
+        }
+        game.events.push(`Target: ${targetName(game, game.target)}`);
+    }
+    if (controls.accelNext) {
+        const g = pilot.accel / G0;
+        const next = ACCEL_CHOICES[(ACCEL_CHOICES.findIndex((x) => Math.abs(x - g) < 1e-9) + 1) % ACCEL_CHOICES.length];
+        pilot.accel = next * G0;
+    }
+    if (controls.stretchNext) {
+        pilot.stretch = STRETCH_CHOICES[(STRETCH_CHOICES.indexOf(pilot.stretch) + 1) % STRETCH_CHOICES.length];
+    }
+    if (ship.crashed || ship.blackout) {
+        return;
+    }
+    if (controls.autopilot) {
+        if (pilot.mode === 'transfer') {
+            disengage(game);
+            game.events.push('Autopilot off');
+        } else {
+            engage(game);
+            game.events.push(pilot.status);
+        }
+    }
     if (controls.toggleSas) {
         ship.sas = !ship.sas;
     }
-    if (ship.crashed) {
-        return;
+    if (controls.radiators) {
+        ship.radiators = !ship.radiators;
+    }
+    if (controls.hold) {
+        if (pilot.mode === 'transfer') {
+            disengage(game);
+        }
+        ship.hold = controls.hold;
+    }
+    if (controls.flip) {
+        if (pilot.mode === 'transfer') {
+            disengage(game);
+        }
+        pilot.burn = rotate([0, 0, 0], ship.attitude, [0, 0, -1]);
+        ship.hold = 'burn';
+    }
+    const manualThrottle = controls.throttleFull || controls.throttleCut || controls.throttleUp || controls.throttleDown;
+    if (manualThrottle && pilot.mode === 'transfer') {
+        disengage(game);
+        game.events.push('Autopilot off');
     }
     if (controls.throttleFull) {
         ship.throttle = 1;
@@ -193,9 +319,12 @@ function stepPilot(game, controls, dt) {
         ship.throttle = Math.max(0, ship.throttle - THROTTLE_RATE * dt);
     }
     const turning = controls.pitch !== 0 || controls.yaw !== 0 || controls.roll !== 0;
-    if (turning && WARP_LEVELS[game.warpIndex] > ROTATION_WARP) {
-        game.warpIndex = WARP_LEVELS.indexOf(ROTATION_WARP);
-        game.events.push('Warp reduced to turn');
+    if (turning) {
+        ship.hold = 'kill';
+        if (WARP_LEVELS[game.warpIndex] > ROTATION_WARP) {
+            game.warpIndex = WARP_LEVELS.indexOf(ROTATION_WARP);
+            game.events.push('Warp reduced to turn');
+        }
     }
 }
 
@@ -216,7 +345,6 @@ function stepWarp(game, controls) {
     }
     if (game.warpIndex > limit) {
         game.warpIndex = limit;
-        game.events.push('Warp reduced');
     }
 }
 
@@ -226,15 +354,38 @@ function stepWarp(game, controls) {
  */
 function stepCamera(game, controls) {
     const rig = game.camera;
+    if (controls.map) {
+        rig.view = rig.view === 'map' ? 'external' : 'map';
+        if (rig.view === 'map') {
+            rig.focus = 0;
+            rig.distance = 4e11;
+            rig.pitch = 1.1;
+        } else {
+            Object.assign(rig, {...createRig(), view: 'external'});
+        }
+    }
+    if (controls.toggleView && rig.view !== 'map') {
+        rig.view = rig.view === 'cockpit' ? 'external' : 'cockpit';
+        rig.focus = SHIP_FOCUS;
+    }
     if (controls.focusNext || controls.focusPrev) {
         const order = [SHIP_FOCUS, ...game.bodies.keys()];
         const at = order.indexOf(rig.focus);
         const next = order[(at + (controls.focusNext ? 1 : -1) + order.length) % order.length];
         rig.focus = next;
-        rig.distance = next === SHIP_FOCUS ? 180 : game.bodies[next].radius * 4;
+        if (rig.view === 'cockpit') {
+            rig.view = 'external';
+        }
+        if (rig.view !== 'map') {
+            rig.distance = next === SHIP_FOCUS ? 180 : game.bodies[next].radius * 4;
+        }
     }
-    if (controls.toggleView && rig.focus === SHIP_FOCUS) {
-        rig.chase = !rig.chase;
+    if (rig.view === 'cockpit') {
+        rig.lookYaw = Math.max(-1.8, Math.min(1.8, rig.lookYaw + controls.orbitDx));
+        rig.lookPitch = Math.max(-1.2, Math.min(1.2, rig.lookPitch - controls.orbitDy));
+        rig.shake = Math.min(1, thrustAcceleration(game.ship) / (3 * G0));
+        return;
     }
+    rig.shake = 0;
     moveRig(rig, controls.orbitDx, controls.orbitDy, controls.zoom, minDistance(game));
 }

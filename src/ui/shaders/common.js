@@ -145,6 +145,42 @@ fn craterField(p: vec3f, seed: u32, density: f32) -> f32 {
     return h;
 }
 
+/**
+ * The crater field's height and its gradient in one pass (xyz gradient, w height). Each crater's profile is a bowl
+ * 0.55 (d² − 1) inside the rim and a Gaussian rim 0.22 exp(−((d − 1) / 0.22)²), scaled by its radius.
+ */
+fn craterFieldGradient(p: vec3f, seed: u32, density: f32) -> vec4f {
+    let base = vec3i(floor(p - 0.5));
+    var out = vec4f(0.0);
+    for (var k = 0; k < 8; k++) {
+        let cell = base + vec3i(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        let r = hash33(cell, seed);
+        if (r.x > density) {
+            continue;
+        }
+        let centre = vec3f(cell) + 0.25 + 0.5 * hash33(cell, seed + 7u);
+        let radius = 0.12 + 0.33 * r.y * r.y;
+        let offset = p - centre;
+        let distance = length(offset);
+        let d = distance / radius;
+        if (d < 1.6 && distance > 1e-6) {
+            let fresh = 0.4 + 0.6 * r.z;
+            let s = (d - 1.0) / 0.22;
+            let rim = exp(-s * s);
+            var h = rim * 0.22;
+            var dh = rim * 0.22 * (-2.0 * s / 0.22);
+            if (d < 1.0) {
+                h += (d * d - 1.0) * 0.55;
+                dh += 1.1 * d;
+            }
+            out.w += h * radius * fresh;
+            // d(h * radius)/dp = h'(d) * radius * (offset / distance) / radius.
+            out = vec4f(out.xyz + dh * fresh * offset / distance, out.w);
+        }
+    }
+    return out;
+}
+
 /** Approximate linear-RGB colour of a blackbody at kelvin, normalised to unit luminance. */
 fn blackbody(kelvin: f32) -> vec3f {
     let lambda = vec3f(610e-9, 550e-9, 465e-9);

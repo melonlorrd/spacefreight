@@ -212,3 +212,30 @@ test('timeToRadius finds the next inbound crossing', async (t) => {
         });
     }
 });
+
+test('propagate handles fast hyperbolas over very long times', async (t) => {
+    const MU_SUN = 1.32712440041e20;
+    const cases = [
+        ['torch-ship speed, 20 years', [2.2e11, 0, 0], [0, 1.5e6, 2e5], 6.3e8],
+        ['modest escape, a week back', [7e6, 0, 0], [0, 15_000, 500], -6e5],
+    ];
+    for (const [name, r0, v0, dt] of cases) {
+        await t.test(String(name), () => {
+            const mu = Number(dt) > 0 ? MU_SUN : MU_EARTH;
+            const r = [.../** @type {number[]} */ (r0)];
+            const v = [.../** @type {number[]} */ (v0)];
+            const before = elementsFromState(r, v, mu);
+            propagate(r, v, Number(dt), mu, r, v);
+            const after = elementsFromState(r, v, mu);
+            near(after.e, before.e, 1e-9 * before.e, 'e');
+            near(after.a, before.a, 1e-9 * Math.abs(before.a), 'a');
+            propagate(r, v, -Number(dt), mu, r, v);
+            near(
+                Math.hypot(...r.map((x, k) => x - /** @type {number[]} */ (r0)[k])),
+                0,
+                1e-6 * Math.hypot(.../** @type {number[]} */ (r0)),
+                'round trip',
+            );
+        });
+    }
+});

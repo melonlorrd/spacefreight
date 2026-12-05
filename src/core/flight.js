@@ -7,11 +7,13 @@
 // planets: a pull that moves the ship and its planet alike has no effect on the orbit between them.
 
 import {advanceAttitude, controlTorque} from './attitude.js';
-import {createStates, updateStates} from './ephemeris.js';
-import {accelerationAt, bodyContaining, dominantBody, effectiveMu} from './gravity.js';
+import {FUSION_ENERGY, RCS_EXHAUST, SHIP_CLASSES} from './drives.js';
+import {createStates, treeOf, updateStates} from './ephemeris.js';
+import {accelerationAt, bodyContaining, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
 import {integrate} from './integrator.js';
-import {propagate} from './kepler.js';
-import {rotate} from './math/quat.js';
+import {elementsFromState, propagate} from './kepler.js';
+import {between, rotate, rotateInverse} from './math/quat.js';
+import {availableThrust} from './ship.js';
 
 /**
  * @typedef {import('../types.js').BodyDef} BodyDef
@@ -30,32 +32,24 @@ const MAX_STEPS = 20_000;
 const RAILS_ORBIT_FRACTION = 1 / 64;
 
 /**
- * Moves the ship from t over dt. command is the pilot's rotation stick. With rails set the ship coasts on an exact
- * conic about its dominant body, ignoring other bodies' pull. Returns the index of the body it hit, or -1.
+ * Moves the ship from t over dt. command is the pilot's rotation stick and aim an inertial direction for the nose to
+ * hold, or null. With rails set the ship coasts on an exact conic about its dominant body, ignoring other bodies'
+ * pull. With holdAttitude (high warp) the ship does not spin: it points straight at its aim, if any.
+ * Returns the index of the body it hit, or -1.
  * @param {BodyDef[]} bodies
  * @param {BodyState[]} states states at t, with axes
  * @param {Ship} ship
  * @param {number} t
  * @param {number} dt
- * @param {{command: Vec3, rails: boolean, holdAttitude: boolean}} options
+ * @param {{command: Vec3, rails: boolean, holdAttitude: boolean, aim?: Vec3 | null}} options
  */
-export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAttitude}) {
+export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAttitude, aim = null}) {
     if (ship.crashed || dt <= 0) {
         return -1;
     }
-    if (holdAttitude) {
-        ship.omega.fill(0);
-    } else {
-        advanceAttitude(
-            ship.attitude,
-            ship.omega,
-            ship.inertia,
-            (w) => controlTorque(command, w, ship.inertia, ship.rcsTorque, ship.sas),
-            dt,
-        );
-    }
+    steer(ship, command, aim, holdAttitude, dt);
     const central = dominantBody(bodies, states, ship.position);
-    const thrusting = ship.throttle > 0 && ship.reactionMass > 0;
+    const thrusting = ship.throttle > 0 && availableThrust(ship) > 0;
     if (rails && !thrusting) {
         coastOnRails(bodies, ship, central, t, dt);
     } else {
@@ -64,7 +58,7 @@ export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAt
     const scratch = updateStates(bodies, t + dt, createStates(bodies));
     const hit = bodyContaining(bodies, scratch, ship.position);
     if (hit >= 0) {
-        ship.crashed = bodies[hit].name;
+        ship.crashed = `Impact on ${bodies[hit].name}`;
         ship.throttle = 0;
         ship.omega.fill(0);
         ship.velocity = [...scratch[hit].velocity];
@@ -85,8 +79,9 @@ function integrateRelative(bodies, states, ship, c, t, dt) {
     const poles = states.map((s) => [s.axes[6], s.axes[7], s.axes[8]]);
     const scratch = createStates(bodies);
     const direction = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
-    const thrust = ship.thrust * ship.throttle;
-    const dryMass = ship.dryMass;
+    const thrust = availableThrust(ship) * ship.throttle;
+    // Everything but reaction mass stays aboard; fusion fuel is under 4% of it and is drawn down after the step.
+    const dryMass = ship.dryMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass;
     const flow = thrust / ship.exhaustVelocity;
     const absolute = [0, 0, 0];
     const onShip = [0, 0, 0];
@@ -125,10 +120,56 @@ function integrateRelative(bodies, states, ship, c, t, dt) {
         ship.position[k] = scratch[c].position[k] + y[k];
         ship.velocity[k] = scratch[c].velocity[k] + y[k + 3];
     }
+    const burned = ship.reactionMass - Math.max(0, y[6] - dryMass);
     ship.reactionMass = Math.max(0, y[6] - dryMass);
-    if (ship.reactionMass === 0) {
+    if (SHIP_CLASSES[ship.classId].drive === 'fusion' && burned > 0) {
+        // The fuel that powered the jet: ½ v_e² of energy per kilogram of reaction mass expelled.
+        ship.fusionFuel = Math.max(0, ship.fusionFuel - (0.5 * ship.exhaustVelocity ** 2 * burned) / FUSION_ENERGY);
+    }
+    if (availableThrust(ship) === 0) {
         ship.throttle = 0;
     }
+}
+
+/**
+ * Turns the ship for dt: the stick, then the hold, then SAS. RCS gas is spent in proportion to the torque used; an
+ * empty tank or dead thrusters give no torque. At high warp the ship simply points at its aim (Bend: a slew that
+ * takes under a minute fits inside one warped frame).
+ * @param {Ship} ship
+ * @param {Vec3} command
+ * @param {Vec3 | null} aim
+ * @param {boolean} holdAttitude
+ * @param {number} dt
+ */
+function steer(ship, command, aim, holdAttitude, dt) {
+    if (holdAttitude) {
+        ship.omega.fill(0);
+        if (aim) {
+            const q = between([0, 0, 1], aim);
+            for (let k = 0; k < 4; k++) {
+                ship.attitude[k] = q[k];
+            }
+        }
+        return;
+    }
+    const scale = ship.rcsGas > 0 ? ship.condition.rcs : 0;
+    const rcs = ship.rcsTorque.map((x) => x * scale);
+    const body = [0, 0, 0];
+    let effort = 0;
+    advanceAttitude(
+        ship.attitude,
+        ship.omega,
+        ship.inertia,
+        (w, q) => {
+            const torque = controlTorque(command, w, ship.inertia, rcs, ship.sas, aim ? rotateInverse(body, q, aim) : null);
+            effort = Math.max(effort, ...torque.map((x, k) => (rcs[k] > 0 ? Math.abs(x) / rcs[k] : 0)));
+            return torque;
+        },
+        dt,
+    );
+    // Each axis couple fires two thrusters of the class's RCS force.
+    const cls = SHIP_CLASSES[ship.classId];
+    ship.rcsGas = Math.max(0, ship.rcsGas - ((effort * 2 * cls.rcsForce) / RCS_EXHAUST) * dt);
 }
 
 /**
@@ -147,26 +188,50 @@ function coastOnRails(bodies, ship, c, t, dt) {
     const end = t + dt;
     const r = [0, 0, 0];
     const v = [0, 0, 0];
+    updateStates(bodies, time, scratch, {axes: false});
     while (time < end) {
-        updateStates(bodies, time, scratch, {axes: false});
         for (let k = 0; k < 3; k++) {
             r[k] = ship.position[k] - scratch[central].position[k];
             v[k] = ship.velocity[k] - scratch[central].velocity[k];
         }
         const mu = effectiveMu(bodies, scratch, central, ship.position);
-        const chunk = Math.min(end - time, railsChunk(r, v, mu));
+        // A closed orbit well inside the sphere of influence and above the surface cannot change hands or hit
+        // anything (warp limits stop impacts), so it goes in one exact step; anything else in short chunks.
+        const contained = closedWithin(bodies, scratch, central, r, v, mu);
+        const chunk = contained ? end - time : Math.min(end - time, railsChunk(r, v, mu));
         propagate(r, v, chunk, mu, r, v);
         time += chunk;
-        updateStates(bodies, time, scratch, {axes: false});
+        updateStates(bodies, time, scratch, {axes: contained});
         for (let k = 0; k < 3; k++) {
             ship.position[k] = scratch[central].position[k] + r[k];
             ship.velocity[k] = scratch[central].velocity[k] + v[k];
+        }
+        if (contained) {
+            return;
         }
         if (bodyContaining(bodies, updateStates(bodies, time, scratch), ship.position) >= 0) {
             return;
         }
         central = dominantBody(bodies, scratch, ship.position);
     }
+}
+
+/**
+ * Whether an orbit about body c is closed, clear of its surface and stays inside 90% of its sphere of influence.
+ * @param {BodyDef[]} bodies
+ * @param {BodyState[]} states
+ * @param {number} c
+ * @param {Vec3} r
+ * @param {Vec3} v
+ * @param {number} mu
+ */
+function closedWithin(bodies, states, c, r, v, mu) {
+    const orbit = elementsFromState(r, v, mu);
+    if (orbit.e >= 1 || orbit.periapsis <= bodies[c].radius) {
+        return false;
+    }
+    const parent = treeOf(bodies).parent[c];
+    return parent < 0 || orbit.apoapsis < 0.9 * sphereOfInfluence(bodies, states, c, parent);
 }
 
 /**
