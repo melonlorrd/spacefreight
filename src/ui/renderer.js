@@ -16,10 +16,12 @@ import {
     MAX_TRAFFIC,
     MAX_WRECKS,
     plumeUniforms,
+    raiderUniforms,
     rcsUniforms,
     rockUniforms,
     shadowUniforms,
     shipUniforms,
+    sparkUniforms,
     stationUniforms,
     trafficUniforms,
     wreckUniforms,
@@ -35,6 +37,7 @@ import {ROCK_FLOATS, ROCK_WGSL} from './shaders/rock.js';
 import {SHADOW_BYTES, SHADOW_CASTER_WGSL, SHADOW_SIZE} from './shaders/shadow.js';
 import {SHIP_WGSL} from './shaders/ship.js';
 import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
+import {MAX_SPARKS, SPARK_FLOATS, SPARKS_WGSL} from './shaders/sparks.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -414,6 +417,42 @@ export function createRenderer({device, context, format}, report) {
         }
         return entry;
     };
+    const sparkModule = shader(SPARKS_WGSL, 'sparks');
+    const sparkPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: sparkModule, entryPoint: 'vertexMain'},
+        fragment: {
+            module: sparkModule,
+            entryPoint: 'fragmentMain',
+            targets: [
+                {format: HDR_FORMAT, blend: {color: {srcFactor: 'one', dstFactor: 'one'}, alpha: {srcFactor: 'zero', dstFactor: 'one'}}},
+            ],
+        },
+        primitive: {topology: 'triangle-strip'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
+        label: 'sparks',
+    });
+    const sparkBuffer = device.createBuffer({
+        size: MAX_SPARKS * SPARK_FLOATS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        label: 'sparks',
+    });
+    const sparkFrame = frameGroup(sparkPipeline);
+    const sparkData = device.createBindGroup({
+        layout: sparkPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: sparkBuffer}}],
+    });
+    const raiderBuffer = uniform(128, 'raider');
+    const raiderPlumeBuffer = uniform(PLUME_FLOATS * 4, 'raider plume');
+    const raiderGroup = device.createBindGroup({
+        layout: shipPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: raiderBuffer}}],
+    });
+    const raiderPlumeGroup = device.createBindGroup({
+        layout: plumePipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: raiderPlumeBuffer}}],
+    });
     const trafficMeshes = Object.fromEntries(
         /** @type {const} */ (['tug', 'hauler', 'torch']).map((id) => [id, uploadMesh(device, shipMesh(id))]),
     );
@@ -492,6 +531,17 @@ export function createRenderer({device, context, format}, report) {
                 device.queue.writeBuffer(trafficPlumeBuffers[k], 0, t.plume);
             }
         }
+        const raider = raiderUniforms(game, pose, seconds);
+        if (raider) {
+            device.queue.writeBuffer(raiderBuffer, 0, raider.ship);
+            if (raider.plume) {
+                device.queue.writeBuffer(raiderPlumeBuffer, 0, raider.plume);
+            }
+        }
+        const sparks = sparkUniforms(game, pose);
+        if (sparks.count > 0) {
+            device.queue.writeBuffer(sparkBuffer, 0, sparks.data.subarray(0, sparks.count * SPARK_FLOATS));
+        }
         const plume = plumeUniforms(game, pose, seconds);
         if (plume) {
             device.queue.writeBuffer(plumeBuffer, 0, plume);
@@ -559,6 +609,30 @@ export function createRenderer({device, context, format}, report) {
                 scene.setBindGroup(1, wreckGroups[k]);
                 scene.drawIndexed(hulkMesh.count);
             }
+        }
+        if (raider) {
+            const mesh = trafficMeshes.torch;
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
+            scene.setBindGroup(1, raiderGroup);
+            scene.setVertexBuffer(0, mesh.positions);
+            scene.setVertexBuffer(1, mesh.normals);
+            scene.setVertexBuffer(2, mesh.materials);
+            scene.setIndexBuffer(mesh.indices, 'uint32');
+            scene.drawIndexed(mesh.count);
+            if (raider.plume) {
+                scene.setPipeline(plumePipeline);
+                scene.setBindGroup(0, plumeFrame);
+                scene.setBindGroup(1, raiderPlumeGroup);
+                scene.draw(36);
+            }
+        }
+        if (sparks.count > 0) {
+            scene.setPipeline(sparkPipeline);
+            scene.setBindGroup(0, sparkFrame);
+            scene.setBindGroup(1, sparkData);
+            scene.draw(4, sparks.count);
         }
         if (traffic.length > 0) {
             scene.setPipeline(shipPipeline);

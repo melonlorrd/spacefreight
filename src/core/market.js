@@ -1,6 +1,6 @@
 // Station markets: drifting, saturating prices; refuelling, repairs, upgrades and the shipyard. Money is integer credits.
 
-import {SHIP_CLASSES} from './drives.js';
+import {PD_ROUNDS, SHIP_CLASSES, WEAPONS} from './drives.js';
 import {cargoTotal} from './mining.js';
 import {random} from './rng.js';
 import {BASE_PRICE, ORES, STATIONS} from './stations.js';
@@ -38,7 +38,32 @@ export const UPGRADES = [
     {id: 'couch', name: 'Crash couches: +0.5 g tolerance', price: 1_000_000, apply: (s) => (s.kit.couch += 0.5)},
     {id: 'drill', name: 'Drill and processor: +50% rate', price: 2_500_000, apply: (s) => (s.kit.drill *= 1.5)},
     {id: 'sensor', name: 'Spectrometer: double range', price: 800_000, apply: (s) => (s.kit.sensor *= 2)},
+    {
+        id: 'coilgun',
+        name: 'Coilgun: a spinal mass driver, 60 slugs',
+        price: 6_000_000,
+        apply: (s) => (s.weapons.slugs = Math.max(s.weapons.slugs, COILGUN_SLUGS)),
+    },
 ];
+
+/** Slugs a fitted coilgun holds, and what rearming costs: a missile, a slug, a defence round, cr. */
+const COILGUN_SLUGS = 60;
+const MISSILE_PRICE = 150_000;
+const SLUG_PRICE = 2_000;
+const ROUND_PRICE = 5;
+
+/**
+ * The full weapons load of a ship: its class's, with a fitted coilgun's slugs.
+ * @param {import('../types.js').Ship} ship
+ */
+export function fullLoad(ship) {
+    const load = WEAPONS[ship.classId];
+    return {
+        missiles: load.missiles,
+        slugs: ship.upgrades.includes('coilgun') ? Math.max(load.slugs, COILGUN_SLUGS) : load.slugs,
+        rounds: PD_ROUNDS,
+    };
+}
 
 /** Ships the shipyard sells once the lease is paid off. */
 export const SHIP_PRICES = {tug: 15_000_000, hauler: 40_000_000, torch: 120_000_000};
@@ -119,13 +144,22 @@ export function refuelQuote(game) {
     const fuel = Math.max(0, cls.fusionFuel - ship.fusionFuel);
     const rcs = Math.max(0, cls.rcsGas - ship.rcsGas);
     const life = Math.max(0, cls.lifeSupportDays * SECONDS_PER_DAY - ship.lifeSupport);
+    const load = fullLoad(ship);
+    const arms = {
+        missiles: Math.max(0, load.missiles - ship.weapons.missiles),
+        slugs: Math.max(0, load.slugs - ship.weapons.slugs),
+        rounds: Math.max(0, Math.round(load.rounds - ship.weapons.rounds)),
+    };
     const cost = Math.round(
         reaction * PROPELLANT_PRICE[cls.drive] * station.fuel +
             fuel * HELIUM_PRICE * station.helium +
             rcs * RCS_PRICE +
-            (life / SECONDS_PER_DAY) * cls.crew * LIFE_PRICE,
+            (life / SECONDS_PER_DAY) * cls.crew * LIFE_PRICE +
+            arms.missiles * MISSILE_PRICE +
+            arms.slugs * SLUG_PRICE +
+            arms.rounds * ROUND_PRICE,
     );
-    return {cost, reaction, fuel, rcs, life};
+    return {cost, reaction, fuel, rcs, life, arms};
 }
 
 /**
@@ -143,6 +177,9 @@ export function refuel(game) {
     ship.fusionFuel += quote.fuel;
     ship.rcsGas += quote.rcs;
     ship.lifeSupport += quote.life;
+    ship.weapons.missiles += quote.arms.missiles;
+    ship.weapons.slugs += quote.arms.slugs;
+    ship.weapons.rounds += quote.arms.rounds;
     return true;
 }
 

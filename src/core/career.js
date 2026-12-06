@@ -5,7 +5,7 @@ import {feetPosition} from './contact.js';
 import {acceptOffer, boardWreck, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
 import {SHIP_CLASSES} from './drives.js';
 import {stepGuide} from './guide.js';
-import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
+import {buyUpgrade, createMarket, fullLoad, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
 import {between} from './math/quat.js';
 import {compositionOf, dig, RIG_HEAT, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
@@ -476,6 +476,7 @@ function refill(game) {
     ship.fusionFuel = fresh.fusionFuel;
     ship.rcsGas = fresh.rcsGas;
     ship.lifeSupport = fresh.lifeSupport;
+    ship.weapons = fullLoad(ship);
     for (const key of /** @type {(keyof typeof ship.condition)[]} */ (Object.keys(ship.condition))) {
         ship.condition[key] = 1;
     }

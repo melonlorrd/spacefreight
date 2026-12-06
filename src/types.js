@@ -168,7 +168,7 @@
  * @typedef {{eye: Vec3, right: Vec3, up: Vec3, forward: Vec3, fovY: number}} CameraPose
  *
  * A HUD marker at a screen position.
- * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde' | 'thrust' | 'traffic'}} Marker
+ * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde' | 'thrust' | 'traffic' | 'hostile' | 'missile' | 'own-missile' | 'lead'}} Marker
  *
  * A polyline on screen in CSS pixels, already split where it passes behind the camera.
  * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target'}} ScreenPath

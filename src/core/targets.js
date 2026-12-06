@@ -17,6 +17,8 @@ import {wreckTrack} from './wrecks.js';
 
 /** A station's size for ranges, m: its ring. */
 const STATION_RADIUS = 200;
+/** A raider's size for ranges, m. */
+const RAIDER_SIZE = 25;
 /** A disabled ship's size for ranges, m. */
 const WRECK_RADIUS = 60;
 /** How many of the nearest charted bodies the target list offers. */
@@ -31,6 +33,11 @@ const MU_SUN = 1.32712440041e20;
 export function targetList(game) {
     /** @type {TargetRef[]} */
     const list = [];
+    const raider = game.combat.raider;
+    // A raider in a fight comes first: it is what needs pointing at.
+    if (raider && raider.stance !== 'destroyed') {
+        list.push({kind: 'raider', index: 0});
+    }
     for (let i = 0; i < STATIONS.length; i++) {
         list.push({kind: 'station', index: i});
     }
@@ -80,6 +87,9 @@ export function selectTarget(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetName(game, ref) {
+    if (ref.kind === 'raider') {
+        return 'Raider';
+    }
     if (ref.kind === 'wreck') {
         return wreckOf(game, ref).name;
     }
@@ -95,6 +105,9 @@ export function targetName(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetRadius(game, ref) {
+    if (ref.kind === 'raider') {
+        return RAIDER_SIZE;
+    }
     if (ref.kind === 'wreck') {
         return WRECK_RADIUS;
     }
@@ -110,7 +123,7 @@ export function targetRadius(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetMu(game, ref) {
-    if (ref.kind === 'station' || ref.kind === 'wreck') {
+    if (ref.kind === 'station' || ref.kind === 'wreck' || ref.kind === 'raider') {
         return 0;
     }
     return ref.kind === 'charted' ? chartedBody(allCharted()[ref.index]).mu : game.bodies[ref.index].mu;
@@ -129,6 +142,20 @@ export function targetTrack(game, ref) {
     }
     if (ref.kind === 'wreck') {
         return wreckTrack(game.bodies, wreckOf(game, ref));
+    }
+    if (ref.kind === 'raider') {
+        // The raider is flown relative to the ship; extrapolate both in straight lines from now.
+        const now = game.time;
+        const ship = {p: [...game.ship.position], v: [...game.ship.velocity]};
+        const raider = game.combat.raider;
+        const rp = raider ? [...raider.position] : [0, 0, 0];
+        const rv = raider ? [...raider.velocity] : [0, 0, 0];
+        return (t, outPosition, outVelocity) => {
+            for (let k = 0; k < 3; k++) {
+                outPosition[k] = ship.p[k] + rp[k] + (ship.v[k] + rv[k]) * (t - now);
+                outVelocity[k] = ship.v[k] + rv[k];
+            }
+        };
     }
     if (ref.kind === 'charted') {
         const el = elementsOf(allCharted()[ref.index]);

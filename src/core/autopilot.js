@@ -1,5 +1,6 @@
 // The flight computer: where each attitude hold points, and the transfer autopilot that flies to a target.
 
+import {leadPoint} from './combat.js';
 import {feetAltitude, spinVector, surfaceVelocity} from './contact.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {dominantBody, effectiveMu} from './gravity.js';
@@ -101,7 +102,9 @@ export function holdDirection(game, hold) {
         }
         const p = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
-        const d = p.map((x, k) => (x - ship.position[k]) * (hold === 'target' ? 1 : -1));
+        // At a raider, point where a coilgun slug would meet it, not where it is.
+        const lead = game.target.kind === 'raider' ? leadPoint(game) : null;
+        const d = (lead ?? p.map((x, k) => x - ship.position[k])).map((x) => x * (hold === 'target' ? 1 : -1));
         return unit(d);
     }
     const c = dominantBody(game.bodies, game.states, ship.position);

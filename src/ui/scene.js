@@ -7,7 +7,7 @@ import {SHIP_CLASSES} from '../core/drives.js';
 import {dominantBody} from '../core/gravity.js';
 import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
-import {fromAxisAngle, toMat3} from '../core/math/quat.js';
+import {between, fromAxisAngle, toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {thrustAcceleration} from '../core/ship.js';
 import {firingJets} from '../core/shipgen.js';
@@ -22,6 +22,7 @@ import {PLUME_FLOATS} from './shaders/plume.js';
 import {MAX_JETS, RCS_FLOATS} from './shaders/rcs.js';
 import {ROCK_FLOATS} from './shaders/rock.js';
 import {SHADOW_SIZE} from './shaders/shadow.js';
+import {MAX_SPARKS, SPARK_FLOATS} from './shaders/sparks.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -515,4 +516,73 @@ export function trafficUniforms(game, pose, seconds) {
         data.set([...COMPANIES[t.company].livery, 1], 28);
         return {classId: t.classId, ship: data, plume: t.throttle > 0 ? plumeFor(t, pose, seconds) : null};
     });
+}
+
+/** The raider's livery: dark red. */
+const RAIDER_LIVERY = [0.16, 0.03, 0.03];
+
+/**
+ * The raider as a ship to draw (torch hull, dark livery) with its plume, or null without one in sight.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ */
+export function raiderUniforms(game, pose, seconds) {
+    const raider = game.combat.raider;
+    if (!raider || raider.stance === 'destroyed' || !game.started) {
+        return null;
+    }
+    const position = game.ship.position.map((x, k) => x + raider.position[k]);
+    if (Math.hypot(...position.map((x, k) => x - pose.eye[k])) > TRAFFIC_DRAW_RANGE) {
+        return null;
+    }
+    const attitude = between([0, 0, 1], raider.heading);
+    const m = toMat3(attitude);
+    const rel = position.map((x, k) => x - pose.eye[k]);
+    const data = new Float32Array(32);
+    data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+    const sun = sunlight(game.bodies, game.states, position);
+    data.set([...sun.direction, sun.irradiance], 16);
+    const shine = planetshine(game.bodies, game.states, position);
+    data.set([...shine.direction, shine.irradiance], 20);
+    data.set([1, 1, 1, 13], 24);
+    data.set([...RAIDER_LIVERY, 1], 28);
+    const plume = raider.throttle > 0 ? plumeFor({classId: 'torch', attitude, position, throttle: raider.throttle}, pose, seconds) : null;
+    return {ship: data, plume};
+}
+
+/**
+ * The sprites of a fight: missile motors burning, coilgun tracers and the flashes of hits, as SPARK_FLOATS each.
+ * Bend: slugs are drawn as faint tracers; a real 2 kg slug would be invisible.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @returns {{data: Float32Array<ArrayBuffer>, count: number}}
+ */
+export function sparkUniforms(game, pose) {
+    const data = new Float32Array(MAX_SPARKS * SPARK_FLOATS);
+    let count = 0;
+    const put = (
+        /** @type {number[]} */ rel,
+        /** @type {number} */ radius,
+        /** @type {number[]} */ colour,
+        /** @type {number} */ radiance,
+    ) => {
+        if (count >= MAX_SPARKS) {
+            return;
+        }
+        const at = game.ship.position.map((x, k) => x + rel[k] - pose.eye[k]);
+        data.set([...at, radius, ...colour, radiance], count * SPARK_FLOATS);
+        count++;
+    };
+    for (const missile of game.combat.missiles) {
+        put(missile.position, 3, [1, 0.8, 0.55], missile.deltaV > 0 ? 4e4 : 50);
+    }
+    for (const slug of game.combat.slugs) {
+        put(slug.position, 1.5, [0.75, 0.85, 1], 2e3);
+    }
+    for (const flash of game.combat.flashes) {
+        const fade = Math.max(0, 1 - flash.age / 3);
+        put(flash.position, flash.size * (0.4 + flash.age), [1, 0.7, 0.4], 2e5 * fade * fade);
+    }
+    return {data, count};
 }

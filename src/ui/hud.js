@@ -592,6 +592,32 @@ function drawMarker(ctx, marker, labelled, flip) {
         }
         return;
     }
+    if (marker.kind === 'missile' || marker.kind === 'own-missile') {
+        // A small filled diamond: red for theirs, amber for yours.
+        ctx.fillStyle = marker.kind === 'missile' ? FLIGHT.warning : FLIGHT.caution;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 4);
+        ctx.lineTo(x + 4, y);
+        ctx.lineTo(x, y + 4);
+        ctx.lineTo(x - 4, y);
+        ctx.closePath();
+        ctx.fill();
+        return;
+    }
+    if (marker.kind === 'lead') {
+        // Where to aim the coilgun: a ring with a dot.
+        ctx.strokeStyle = FLIGHT.warning;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = FLIGHT.warning;
+        ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+        ctx.font = MARKER_FONT;
+        ctx.textAlign = 'left';
+        ctx.fillText('LEAD', x + 13, y + 4);
+        return;
+    }
     if (marker.kind === 'traffic') {
         // A small diamond: another ship's drive, seen from afar.
         ctx.strokeStyle = 'rgba(150, 200, 230, 0.55)';
@@ -613,7 +639,7 @@ function drawMarker(ctx, marker, labelled, flip) {
         }
         return;
     }
-    const colour = marker.kind === 'ship' ? FLIGHT.title : FLIGHT.dim;
+    const colour = marker.kind === 'hostile' ? FLIGHT.warning : marker.kind === 'ship' ? FLIGHT.title : FLIGHT.dim;
     ctx.strokeStyle = colour;
     const s = 6;
     const k = 3;

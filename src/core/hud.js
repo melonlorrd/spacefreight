@@ -3,10 +3,11 @@
 import {alarms} from './alarms.js';
 import {SOLAR_SYSTEM} from './asteroids.js';
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
+import {leadPoint} from './combat.js';
 import {feetAltitude, surfaceVelocity} from './contact.js';
 import {describe} from './contracts.js';
 import {BLACKOUT_STRAIN} from './crew.js';
-import {SHIP_CLASSES} from './drives.js';
+import {PD_ROUNDS, SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY, warpLimit} from './game.js';
 import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
@@ -78,6 +79,14 @@ const CONTROLS = [
         ],
     ],
     [
+        'COMBAT',
+        [
+            ['J', 'fire a missile at the raider'],
+            ['I', 'fire the coilgun along the nose'],
+            ['Tab  7', 'target the raider, hold on its lead'],
+        ],
+    ],
+    [
         'WORK',
         [
             ['Space', 'dock, undock, or come alongside a disabled ship'],
@@ -140,11 +149,12 @@ export function buildHud(game) {
                   },
               ]
             : []),
+        ...combatPanel(game),
         ...targetPanels(game),
         ...surfacePanel(game),
         ...(explore ? logbookPanel(game) : contractsPanel(game)),
     ];
-    const markers = [...bodyMarkers(game, pose), ...trafficMarkers(game, pose), ...shipMarkers(game, pose)];
+    const markers = [...bodyMarkers(game, pose), ...trafficMarkers(game, pose), ...combatMarkers(game, pose), ...shipMarkers(game, pose)];
     const career = game.career;
     return {
         status: {
@@ -561,6 +571,22 @@ function screenOf(game) {
             footer: 'H or Enter close',
         };
     }
+    if (game.overlay === 'hail' && game.combat.raider?.stance === 'hail') {
+        const raider = game.combat.raider;
+        const held = game.ship.cargoMass - game.ship.cargo.freight;
+        return {
+            title: 'HAIL  ·  RAIDER',
+            subtitle: '"Cut your drive and hand over your cargo."',
+            rows: [
+                {key: '1', text: 'Comply: jettison the hold', detail: formatMass(held)},
+                {key: '2', text: 'Pay them off', detail: `${Math.floor(career.credits / 5).toLocaleString('en-US')} cr`},
+                {key: '3', text: 'Refuse', detail: 'they attack'},
+                {gap: true},
+                {text: `Burning away counts as refusing · ${formatDuration(Math.max(0, raider.hailed))} to answer`, tone: 'caution'},
+            ],
+            footer: 'A number to answer',
+        };
+    }
     if (game.overlay === 'comms') {
         const heard = career.offers.filter((o) => o.arrives <= game.time);
         const coming = career.offers.length - heard.length;
@@ -642,7 +668,7 @@ function screenOf(game) {
             },
             {section: 'SERVICES'},
             {key: '1', text: 'Sell the hold', detail: formatMass(game.ship.cargoMass - game.ship.cargo.freight)},
-            {key: '2', text: 'Refuel and resupply', detail: `${refuel.cost.toLocaleString('en-US')} cr`},
+            {key: '2', text: 'Refuel, resupply and rearm', detail: `${refuel.cost.toLocaleString('en-US')} cr`},
             {key: '3', text: 'Repair everything', detail: `${repairQuote(game).toLocaleString('en-US')} cr`},
             {key: '4', text: 'Upgrades'},
             ...(s.shipyard ? [{key: '5', text: 'Shipyard'}] : []),
@@ -650,6 +676,132 @@ function screenOf(game) {
         ],
         footer: 'Space undock · C comms board · Enter close',
     };
+}
+
+/** What a raider is doing, in words. */
+const STANCES = {
+    approach: 'CLOSING TO HAIL',
+    hail: 'HAILING',
+    hostile: 'ATTACKING',
+    leaving: 'LEAVING',
+    broken: 'BREAKING OFF',
+    surrendered: 'SURRENDERED',
+    destroyed: 'DESTROYED',
+};
+
+/**
+ * The fight, when there is one: the raider's range, closing speed and what it is doing, the damage it shows,
+ * missiles coming in, and your own weapons.
+ * @param {Game} game
+ * @returns {Panel[]}
+ */
+function combatPanel(game) {
+    const combat = game.combat;
+    const raider = combat.raider;
+    const incoming = combat.missiles.filter((m) => m.owner === 'raider');
+    if (!raider && incoming.length === 0) {
+        return [];
+    }
+    /** @type {Row[]} */
+    const rows = [];
+    if (raider) {
+        const range = Math.hypot(...raider.position);
+        const closing =
+            -(raider.position[0] * raider.velocity[0] + raider.position[1] * raider.velocity[1] + raider.position[2] * raider.velocity[2]) /
+            Math.max(range, 1);
+        rows.push(
+            {
+                label: 'STANCE',
+                value: STANCES[raider.stance],
+                tone:
+                    raider.stance === 'hostile'
+                        ? 'warning'
+                        : raider.stance === 'surrendered' || raider.stance === 'destroyed'
+                          ? 'good'
+                          : 'caution',
+            },
+            measure('RANGE', formatDistance(range)),
+            {...measure('CLOSING', formatSpeed(closing)), tone: closing > 0 ? 'caution' : 'normal'},
+            {label: 'ITS HULL', value: String(Math.round(raider.hull * 100)), unit: '%', gauge: raider.hull},
+            {label: 'ITS DRIVE', value: String(Math.round(raider.drive * 100)), unit: '%', gauge: raider.drive},
+        );
+    }
+    if (incoming.length > 0) {
+        const eta = Math.min(
+            ...incoming.map((m) => {
+                const d = Math.hypot(...m.position);
+                const closing =
+                    -(m.position[0] * m.velocity[0] + m.position[1] * m.velocity[1] + m.position[2] * m.velocity[2]) / Math.max(d, 1);
+                return closing > 0 ? d / closing : Infinity;
+            }),
+        );
+        rows.push({
+            label: 'INCOMING',
+            value: `${incoming.length} missile${incoming.length > 1 ? 's' : ''}${Number.isFinite(eta) ? ` · ${formatDuration(eta)}` : ''}`,
+            tone: 'warning',
+        });
+    }
+    const ship = game.ship;
+    rows.push(
+        {section: 'WEAPONS'},
+        {label: 'MISSILES (J)', value: String(ship.weapons.missiles), tone: ship.weapons.missiles > 0 ? 'normal' : 'dim'},
+        {
+            label: 'COILGUN (I)',
+            value: ship.weapons.slugs > 0 ? `${ship.weapons.slugs}${combat.cooldown > 0 ? ' · charging' : ' · ready'}` : 'none',
+            tone: ship.weapons.slugs > 0 && combat.cooldown === 0 ? 'good' : 'dim',
+        },
+        {
+            label: 'DEFENCE GUNS',
+            value: Math.round(ship.weapons.rounds).toLocaleString('en-US'),
+            unit: 'rds',
+            gauge: ship.weapons.rounds / PD_ROUNDS,
+        },
+    );
+    const hostile = raider?.stance === 'hostile' || incoming.length > 0;
+    return [{title: 'CONTACT  ·  RAIDER', tone: hostile ? 'warning' : 'caution', rows}];
+}
+
+/**
+ * Markers for a fight: the raider in red, missiles (theirs red, yours amber), and where to aim the coilgun.
+ * @param {Game} game
+ * @param {import('../types.js').CameraPose} pose
+ * @returns {Marker[]}
+ */
+function combatMarkers(game, pose) {
+    const combat = game.combat;
+    const ship = game.ship;
+    /** @type {Marker[]} */
+    const markers = [];
+    const place = (/** @type {number[]} */ rel) =>
+        project(
+            pose,
+            game.view,
+            ship.position.map((x, k) => x + rel[k]),
+        );
+    if (combat.raider && combat.raider.stance !== 'destroyed') {
+        const at = place(combat.raider.position);
+        if (at) {
+            markers.push({
+                x: at.x,
+                y: at.y,
+                label: 'RAIDER',
+                detail: formatDistance(Math.hypot(...combat.raider.position)),
+                kind: 'hostile',
+            });
+        }
+        const lead = leadPoint(game);
+        const leadAt = lead && game.target?.kind === 'raider' ? place(lead) : null;
+        if (leadAt && game.camera.view !== 'map') {
+            markers.push({x: leadAt.x, y: leadAt.y, label: '', detail: '', kind: 'lead'});
+        }
+    }
+    for (const missile of combat.missiles) {
+        const at = place(missile.position);
+        if (at) {
+            markers.push({x: at.x, y: at.y, label: '', detail: '', kind: missile.owner === 'raider' ? 'missile' : 'own-missile'});
+        }
+    }
+    return markers;
 }
 
 /** Traffic closer than this is seen directly and not marked, m. */

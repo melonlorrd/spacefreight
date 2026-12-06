@@ -103,6 +103,9 @@ export function stepCombat(game, dt) {
             combat.raider.stance === 'surrendered' ? 'The disabled raider is left behind' : 'The raider is out of sensor range',
         );
         combat.raider = null;
+        if (game.target?.kind === 'raider') {
+            game.target = null;
+        }
     }
     return 0;
 }

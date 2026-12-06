@@ -40,6 +40,13 @@ export function alarms(game) {
     if (impact < IMPACT_WARNING && !game.bodies[c].look.shape) {
         list.push({level: 'warning', text: `IMPACT ${game.bodies[c].name.toUpperCase()} IN ${Math.round(impact)} S`});
     }
+    const incoming = game.combat.missiles.filter((m) => m.owner === 'raider').length;
+    if (incoming > 0) {
+        list.push({level: 'warning', text: `MISSILE INBOUND${incoming > 1 ? ` x${incoming}` : ''}`});
+    }
+    if (game.combat.raider?.stance === 'hostile') {
+        list.push({level: 'warning', text: 'UNDER ATTACK'});
+    }
     if (ship.hullTemperature > DAMAGE_TEMPERATURE) {
         list.push({level: 'warning', text: `HULL OVERHEAT ${ship.hullTemperature.toFixed(0)} K`});
     }
