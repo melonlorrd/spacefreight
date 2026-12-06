@@ -343,12 +343,17 @@ fn fragmentMain(in: Varyings) -> Output {
     let along = -dot(o, d);
     let closest = o + d * along;
     let miss2 = dot(closest, closest);
-    let hit = miss2 < 1.0 && along > 0.0;
+    // How much of this pixel the disc covers, from how far inside the limb the ray passes in pixels: the limb is
+    // smooth however the hit is sampled, which MSAA cannot give a shape found in the fragment shader.
+    let pixelAtLimb = max(along, 0.0) / dLen / frame.pixel.y / radius;
+    let coverage = clamp(0.5 + (1.0 - sqrt(miss2)) / max(pixelAtLimb, 1e-9), 0.0, 1.0);
+    let hit = coverage > 0.0 && along > 0.0;
     var tHit = 1e30;
     if (hit) {
-        tHit = along - sqrt(1.0 - miss2);
+        let half = sqrt(max(1.0 - miss2, 0.0));
+        tHit = along - half;
         if (tHit < 0.0) {
-            tHit = along + sqrt(1.0 - miss2);
+            tHit = along + half;
         }
     }
     let hasAir = body.air.x > 0.0;
@@ -365,7 +370,7 @@ fn fragmentMain(in: Varyings) -> Output {
         let mu = sqrt(max(1.0 - miss2, 0.0));
         let limb = 1.0 - 0.6 * (1.0 - mu) - 0.2 * (1.0 - mu) * (1.0 - mu);
         let granules = 1.0 + 0.04 * gnoise(normalize(closest + d * (along - tHit)) * 220.0, 77u);
-        radiance = vec3f(1.0, 0.96, 0.9) * SUN_RADIANCE * limb * granules;
+        radiance = vec3f(1.0, 0.96, 0.9) * SUN_RADIANCE * limb * granules * coverage;
         out.color = vec4f(preExpose(radiance), 0.0);
         out.depth = depthAt(ray, tHit / dLen);
         return out;
@@ -405,6 +410,7 @@ fn fragmentMain(in: Varyings) -> Output {
         if (mu0 < 0.1) {
             radiance += s.emission * smoothstep(0.1, -0.1, mu0);
         }
+
         if (style == STYLE_EARTH || style == STYLE_VENUS || style == STYLE_TITAN || style == STYLE_GAS) {
             // A cloud deck: a second noise layer, lit like the ground.
             let cloudy = style == STYLE_EARTH;
@@ -418,6 +424,8 @@ fn fragmentMain(in: Varyings) -> Output {
                 radiance = mix(radiance, vec3f(0.92) * solar / PI * cloudLight, cover * 0.9);
             }
         }
+        radiance *= coverage;
+        subject = coverage;
     } else {
         subject = 0.0;
     }
@@ -440,6 +448,7 @@ fn fragmentMain(in: Varyings) -> Output {
 
 /** Saturn's rings: a quad in the ring plane, each pixel finds its radius, optical depth and scattered light. */
 export const RING_WGSL = /* wgsl */ `
+const RING_TAPS = 6;
 ${FRAME_WGSL}
 ${NOISE_WGSL}
 ${BODY_STRUCT}
@@ -493,10 +502,18 @@ fn fragmentMain(in: Varyings) -> Output {
     }
     let p = ray * t - centre;
     let r = length(p);
-    if (r < body.rings.x || r > body.rings.y) {
+    // A pixel spans many kilometres of ring: average the optical depth across its radial footprint, so ringlets,
+    // gaps and the edges blend instead of shimmering.
+    let span = max(fwidth(r), 1.0);
+    if (r < body.rings.x - span || r > body.rings.y + span) {
         discard;
     }
-    let tau = ringTau(r, 6u);
+    var tau = 0.0;
+    for (var k = 0; k < RING_TAPS; k++) {
+        let rk = r + span * ((f32(k) + 0.5) / f32(RING_TAPS) - 0.5);
+        tau += select(0.0, ringTau(rk, 6u), rk >= body.rings.x && rk <= body.rings.y);
+    }
+    tau /= f32(RING_TAPS);
     if (tau < 1e-4) {
         discard;
     }
@@ -531,8 +548,9 @@ fn fragmentMain(in: Varyings) -> Output {
     let ls = normalize((toBody * sun) * squash);
     let along = -dot(ps, ls);
     let closest = ps + ls * along;
-    if (along > 0.0 && dot(closest, closest) < 1.0) {
-        radiance = vec3f(0.0);
+    if (along > 0.0) {
+        let edge = span / radius;
+        radiance *= smoothstep(1.0 - edge, 1.0 + edge, length(closest));
     }
     let alpha = 1.0 - exp(-tau / mu);
     var out: Output;

@@ -133,10 +133,18 @@ fn bump(n: vec3f, world: vec3f, height: f32) -> vec3f {
     return normalize(abs(det) * n - gradient);
 }
 
-fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
+/**
+ * Octaves of noise at base frequency f (per m) that a pixel covering footprint m can show: each octave doubles the
+ * frequency, and those finer than two pixels would only sparkle.
+ */
+fn octaves(f: f32, footprint: f32, most: f32) -> f32 {
+    return clamp(log2(0.5 / max(f * footprint, 1e-6)), 0.0, most);
+}
+
+fn materialOf(id: u32, p: vec3f, n: vec3f, detail: f32, footprint: f32) -> Material {
     let seed = u32(ship.shineColor.w);
-    let wear = fbm(p * 0.35, seed + 3u, 4.0);
-    let grime = smoothstep(-0.1, 0.6, fbm(p * 1.3, seed + 4u, 5.0));
+    let wear = fbm(p * 0.35, seed + 3u, octaves(0.35, footprint, 4.0));
+    let grime = smoothstep(-0.1, 0.6, fbm(p * 1.3, seed + 4u, octaves(1.3, footprint, 5.0)));
     let soot = smoothstep(-8.0, -32.0, p.z);
     var m: Material;
     m.emission = vec3f(0.0);
@@ -171,7 +179,7 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
         }
         case 7u: {
             // Multilayer insulation: crinkled gold foil, bright and patchy in sunlight.
-            let crinkle = fbm(p * 3.0, seed + 9u, 4.0);
+            let crinkle = fbm(p * 3.0, seed + 9u, octaves(3.0, footprint, 4.0));
             m.albedo = vec3f(0.88, 0.66, 0.30) * (0.72 + 0.28 * crinkle);
             // Crinkles face every way, so the foil scatters broadly: part diffuse, rough, rather than a mirror.
             m.metallic = 0.55;
@@ -193,9 +201,10 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
         }
     }
     if (id == 0u || id == 5u) {
-        let plates = plating(p, n);
+        // Seams, hatch outlines and rivets are fine lines: faded by detail as a pixel grows past them.
+        let plates = plating(p, n) * vec4f(detail, 1.0, detail, detail);
         // Seams and hatch outlines dark; each plate a shade of its own; grime streaked along the thrust axis.
-        let streak = smoothstep(0.1, 0.7, fbm(vec3f(p.x * 3.0, p.y * 3.0, p.z * 0.25), seed + 6u, 4.0));
+        let streak = smoothstep(0.1, 0.7, fbm(vec3f(p.x * 3.0, p.y * 3.0, p.z * 0.25), seed + 6u, octaves(3.0, footprint, 4.0)));
         m.albedo *= (1.0 - 0.45 * plates.x) * (1.0 - 0.5 * plates.w) * (1.0 + 0.05 * plates.y) * (1.0 - 0.18 * streak);
         m.roughness = clamp(m.roughness + 0.08 * plates.y - 0.15 * plates.z, 0.05, 1.0);
         m.metallic = mix(m.metallic, 0.9, plates.z);
@@ -236,11 +245,16 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     let plates = plating(in.local, in.localNormal);
     let id = in.material % INTERIOR;
     let footprint = length(fwidth(in.world));
-    let plated = select(0.0, 1.0, id == 0u || id == 5u) * smoothstep(DETAIL_FADE.y, DETAIL_FADE.x, footprint);
+    let detail = smoothstep(DETAIL_FADE.y, DETAIL_FADE.x, footprint);
+    let plated = select(0.0, 1.0, id == 0u || id == 5u) * detail;
     let height = plated * (0.004 * (1.0 - plates.x) * (1.0 + 0.5 * plates.y) - 0.004 * plates.w + 0.006 * plates.z);
     n = bump(n, in.world, height);
     let v = normalize(-in.world);
-    let m = materialOf(in.material % INTERIOR, in.local, in.localNormal);
+    var m = materialOf(in.material % INTERIOR, in.local, in.localNormal, detail, footprint);
+    // Specular AA (Tokuyoshi and Kaplanyan 2019): where the normal turns fast across a pixel, widen the highlight
+    // so curved metal shows a smooth sheen instead of sparkling.
+    let variance = 0.25 * (dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n)));
+    m.roughness = sqrt(sqrt(min(pow(m.roughness, 4.0) + min(2.0 * variance, 0.18), 1.0)));
     var sunlit = ship.sun.w;
     if (in.material >= INTERIOR) {
         // Sunlight reaches the cabin only through the canopy, which opens ahead and above.

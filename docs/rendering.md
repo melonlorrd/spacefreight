@@ -166,7 +166,7 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 - Casters: a depth-only pass draws the hull, any station near enough to see and any disabled ship from the Sun's direction into a 2048² shadow map.
 - The light's box: orthographic, centred on the ship, 0.85 of its length to each side (at least 30 m), or 450 m near a station so its ring and hub shadow too. That is about 4 to 6 cm a texel on a ship.
-- Receivers: ships, stations and rocks sample the map with a 3x3 filter, offset two texels along the normal so nothing shadows itself. A ship casts its shadow on the asteroid below it.
+- Receivers: ships, stations and rocks sample the map with a 4x4 bilinear filter 1.5 texels apart, a soft edge about six texels wide, offset 3.5 texels along the normal so nothing shadows itself. A ship casts its shadow on the asteroid below it.
 - The cockpit keeps its canopy approximation and is not shadow-mapped.
 
 ### Hull detail
@@ -195,12 +195,16 @@ The height of plates, seams and rivets bends the lighting through screen-space b
 
 ### Anti-aliasing
 
-The 3D scene renders with 4x MSAA, and four further measures keep thin and bright detail clean.
+The 3D scene renders with 4x MSAA, and further measures keep thin, bright and ray-traced detail clean.
 
 - Resolve: a pass of its own averages the four samples weighted by 1 / (1 + luma) (Karis 2014) into the HDR target that metering, bloom and the tonemap read. A bright rim against black space then blends as it will look after the tonemap; a plain average would leave it stepped.
 - Thin wires: every tube vertex carries its radius. A strut, antenna or truss rod thinner than 0.7 px is drawn 0.7 px wide, and its alpha is scaled by true width over drawn width. Alpha-to-coverage turns that into partial MSAA coverage (Persson's phone-wire AA, 2013), so wires fade with distance instead of breaking into dots.
-- Plate detail: the plating bump fades out once a pixel covers more than 1.5 to 5 cm of hull (far off, or at a grazing view). Seams and rivets that small cannot be resolved, and each plate would otherwise light on its own, breaking edges into dashes.
+- Plate detail: seams, rivets and hatch outlines, in both the bump and the colour, fade out once a pixel covers more than 1.5 to 5 cm of hull (far off, or at a grazing view). They cannot be resolved at that size; drawn anyway they speckle, and each plate lights on its own, breaking edges into dashes.
+- Surface noise: wear, grime, streaks and foil crinkle drop the noise octaves a pixel cannot resolve, as the planets do.
+- Highlights: where the normal turns fast across a pixel, the roughness is widened to match (Tokuyoshi and Kaplanyan 2019), so curved metal shows a sheen instead of sparkling.
 - Terminator: sunlight is gated softly by the true surface normal, so a bumped normal never lights a surface that faces away from the Sun.
+- Planets, moons and the Sun: their discs are found by ray tracing in the fragment shader, which MSAA cannot smooth. Each pixel works out how much of it the disc covers from how far inside the limb its ray passes, and blends by that.
+- Saturn's rings: a pixel spans many kilometres of ring, so the optical depth is averaged over six taps across its radial footprint. Ringlets, gaps, the ring edges and the planet's shadow blend instead of shimmering.
 
 The HUD is drawn by Canvas2D, which anti-aliases its own text and lines.
 

@@ -40,19 +40,22 @@ fn sunVisible(world: vec3f, normal: vec3f) -> f32 {
     if (shadow.params.z < 0.5) {
         return 1.0;
     }
-    // Offset along the normal by a couple of texels so a surface does not shadow itself.
-    let p = shadow.matrix * vec4f(world + normal * shadow.params.x * 2.0, 1.0);
+    // Offset along the normal past the filter's reach (taps up to 2.25 texels out) so a surface does not shadow itself.
+    let p = shadow.matrix * vec4f(world + normal * shadow.params.x * 3.5, 1.0);
     let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || p.z > 1.0) {
         return 1.0;
     }
     let texel = 1.0 / ${SHADOW_SIZE}.0;
+    // 4x4 bilinear PCF taps 1.5 texels apart: a soft edge about six texels wide, so the map's texels never show as
+    // steps, even across a station where one texel is half a metre.
     var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            lit += textureSampleCompareLevel(shadowMap, shadowSampler, uv + vec2f(f32(x), f32(y)) * texel, p.z - shadow.params.y);
+    for (var y = 0; y < 4; y++) {
+        for (var x = 0; x < 4; x++) {
+            let offset = (vec2f(f32(x), f32(y)) - 1.5) * 1.5 * texel;
+            lit += textureSampleCompareLevel(shadowMap, shadowSampler, uv + offset, p.z - shadow.params.y);
         }
     }
-    return lit / 9.0;
+    return lit / 16.0;
 }
 `;
