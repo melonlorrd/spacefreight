@@ -96,7 +96,18 @@
  * @typedef {{home: Home, points: number, shipsLost: number, credits: number, debt: number, nextPayment: number,
  *   reputation: number[], contracts: Contract[], offers: Contract[], nextOffers: number, nextId: number,
  *   market: Market, mining: Mining, guide: {done: number[], hidden: boolean}, mode: GameMode, base: number,
- *   visited: string[], rivals: {next: number}}} Career
+ *   visited: string[], rivals: {next: number}, fleet: FleetShip[], berthDue: number}} Career
+ *
+ * A place on a job's way: a station, a body by name (charted or not), or a hulk.
+ * @typedef {{kind: 'station', index: number} | {kind: 'body', name: string} | {kind: 'wreck', wreck: Wreck}} Stop
+ *
+ * A fleet ship's job, scheduled from its estimate (docs/career.md, Fleet): the contract, the station it set out
+ * from, when it left, when it reaches each stop (the last is home), and when the contract is done there (paid once).
+ * @typedef {{contract: Contract, home: number, left: number, arrivals: number[], done: number, paid: boolean,
+ *   propellant: number}} FleetJob
+ *
+ * A ship the company owns but the pilot does not fly: berthed at a station, or away on a job.
+ * @typedef {{ship: Ship, berth: number, job: FleetJob | null}} FleetShip
  *
  * Career: contracts, money and the lease. Explore: free flight from any station, with a logbook of bodies visited.
  * @typedef {'career' | 'explore'} GameMode
@@ -169,10 +180,10 @@
  * @typedef {{eye: Vec3, right: Vec3, up: Vec3, forward: Vec3, fovY: number}} CameraPose
  *
  * A HUD marker at a screen position.
- * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde' | 'thrust' | 'traffic' | 'hostile' | 'missile' | 'own-missile' | 'lead'}} Marker
+ * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde' | 'thrust' | 'traffic' | 'hostile' | 'missile' | 'own-missile' | 'lead' | 'fleet'}} Marker
  *
  * A polyline on screen in CSS pixels, already split where it passes behind the camera.
- * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target'}} ScreenPath
+ * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target' | 'fleet'}} ScreenPath
  *
  * How a HUD element reads: plain, dimmed, good, needing care, or wrong.
  * @typedef {'normal' | 'dim' | 'good' | 'caution' | 'warning'} Tone
@@ -203,7 +214,7 @@
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
- *   overlay: 'comms' | 'market' | 'help' | 'hail' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
+ *   overlay: 'comms' | 'market' | 'help' | 'hail' | null, page: 'main' | 'upgrades' | 'ships' | 'fleet' | 'fleet-ship', fleetPick: number, saveRequested: boolean,
  *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat}} Game
  *
  * A raider, a missile and a coilgun slug in a fight, all relative to the player in the player's free-fall frame.

@@ -98,7 +98,7 @@ export function expireContracts(game) {
     const career = game.career;
     for (const contract of [...career.contracts]) {
         if (game.time > contract.deadline) {
-            fail(game, contract);
+            failContract(game, contract);
             game.events.push(`Contract failed: ${describe(contract)}`);
         }
     }
@@ -127,18 +127,18 @@ export function dockedAt(game, station) {
         } else if (contract.kind === 'haul' && contract.loaded && contract.destination === station) {
             ship.cargo.freight = Math.max(0, ship.cargo.freight - contract.mass);
             ship.cargoMass = cargoTotal(ship);
-            messages.push(complete(game, contract));
+            messages.push(completeContract(game, contract));
         } else if (contract.kind === 'rescue' && contract.loaded && contract.client === station) {
-            messages.push(complete(game, contract));
+            messages.push(completeContract(game, contract));
         } else if (contract.kind === 'tow' && contract.loaded && contract.client === station) {
             ship.towMass = Math.max(0, ship.towMass - contract.mass);
-            messages.push(complete(game, contract));
+            messages.push(completeContract(game, contract));
         } else if (contract.kind === 'extract' && contract.client === station) {
             const ore = /** @type {Ore} */ (contract.ore);
             if (ship.cargo[ore] >= contract.mass) {
                 ship.cargo[ore] -= contract.mass;
                 ship.cargoMass = cargoTotal(ship);
-                messages.push(complete(game, contract));
+                messages.push(completeContract(game, contract));
             }
         }
     }
@@ -151,7 +151,7 @@ export function dockedAt(game, station) {
  * @param {string} body
  */
 export function sampledBody(game, body) {
-    return game.career.contracts.filter((c) => c.kind === 'survey' && c.body === body).map((c) => complete(game, c));
+    return game.career.contracts.filter((c) => c.kind === 'survey' && c.body === body).map((c) => completeContract(game, c));
 }
 
 /**
@@ -265,10 +265,11 @@ function forgetWreck(game, contract) {
 }
 
 /**
+ * Pays a contract out and drops it. Returns the message.
  * @param {Game} game
  * @param {Contract} contract
  */
-function complete(game, contract) {
+export function completeContract(game, contract) {
     const career = game.career;
     const standing = 1 + Math.min(0.5, 0.05 * Math.max(0, career.reputation[contract.client]));
     const pay = Math.round(contract.pay * standing);
@@ -281,10 +282,11 @@ function complete(game, contract) {
 }
 
 /**
+ * Fails a contract: points and reputation lost, freight or a tow aboard given up.
  * @param {Game} game
  * @param {Contract} contract
  */
-function fail(game, contract) {
+export function failContract(game, contract) {
     const career = game.career;
     career.points -= FAIL_POINTS;
     career.reputation[contract.client] -= 2;

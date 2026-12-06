@@ -14,6 +14,7 @@ import {wreckTrack} from './wrecks.js';
  * @typedef {import('../types.js').Ship} Ship
  * @typedef {import('../types.js').Contract} Contract
  * @typedef {import('../types.js').Vec3} Vec3
+ * @typedef {import('../types.js').Stop} Stop
  */
 
 /** The torch flies its fastest plan at this acceleration. */
@@ -47,39 +48,86 @@ const WELL_RADII = 300;
  * @param {Pick<Contract, 'kind' | 'client' | 'body' | 'destination' | 'mass' | 'ore' | 'wreck'>} job
  */
 export function voyage(game, ship, job) {
-    const start = placeOfShip(game, ship);
-    const client = placeOfStation(game, job.client);
-    /** @type {{from: Place, to: Place, cargo: number}[]} */
-    const legs = [];
-    if (job.kind === 'haul') {
-        legs.push({from: start, to: client, cargo: 0}, {from: client, to: placeOfStation(game, job.destination ?? 0), cargo: job.mass});
-    } else if (job.kind === 'rescue' || job.kind === 'tow') {
-        const site = job.wreck ? placeOfWreck(game, job.wreck) : client;
-        legs.push({from: start, to: site, cargo: 0}, {from: site, to: client, cargo: job.kind === 'tow' ? job.mass : 0});
-    } else {
-        const site = placeOfBody(game, job.body ?? '');
-        legs.push({from: start, to: site, cargo: 0});
-        if (job.kind === 'extract') {
-            legs.push({from: site, to: client, cargo: job.mass});
-        }
-    }
+    const stops = jobStops(job);
+    const places = [placeOfShip(game, ship), ...stops.map((stop) => placeOfStop(game, stop))];
+    const cargo = job.kind === 'haul' || job.kind === 'extract' || job.kind === 'tow' ? job.mass : 0;
     const cls = SHIP_CLASSES[ship.classId];
     let reaction = ship.kit.reactionCapacity;
     let time = 0;
-    for (const leg of legs) {
-        const mass = ship.dryMass + reaction + cls.fusionFuel + cls.rcsGas + leg.cargo;
-        const longest = (LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY) / legs.length;
-        const {deltaV, seconds} = legOf(game, cls.drive, leg.from, leg.to, ship.thrust / mass, longest, game.time + time);
+    /** @type {number[]} */
+    const legs = [];
+    for (let i = 1; i < places.length; i++) {
+        // The last leg carries the job's mass: freight to its destination, ore or a hulk to the client.
+        const mass = ship.dryMass + reaction + cls.fusionFuel + cls.rcsGas + (i === places.length - 1 && i > 1 ? cargo : 0);
+        const longest = (LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY) / (places.length - 1);
+        const {deltaV, seconds} = legOf(game, cls.drive, places[i - 1], places[i], ship.thrust / mass, longest, game.time + time);
         reaction -= mass * (1 - Math.exp(-deltaV / ship.exhaustVelocity));
         time += seconds;
+        legs.push(seconds);
     }
-    time += job.kind === 'extract' && job.ore !== 'pgm' ? job.mass / (DIG_RATE * ship.kit.drill * ORE_SHARE) : SITE_WORK;
+    const work = job.kind === 'extract' && job.ore !== 'pgm' ? job.mass / (DIG_RATE * ship.kit.drill * ORE_SHARE) : SITE_WORK;
+    time += work;
     const propellant = ship.kit.reactionCapacity - reaction;
     const fits =
         propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity &&
         time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY &&
         !tooFastMoon(game, ship, job.body);
-    return {time, propellant, fits};
+    return {time, propellant, fits, legs, work};
+}
+
+/**
+ * The places a job takes a ship to, in order: the client and the destination for a haul, the hulk and the client for
+ * a rescue or tow, the body for a survey, and the body and the client for an extraction.
+ * @param {Pick<Contract, 'kind' | 'client' | 'body' | 'destination' | 'wreck'>} job
+ * @returns {Stop[]}
+ */
+export function jobStops(job) {
+    const client = {kind: /** @type {const} */ ('station'), index: job.client};
+    if (job.kind === 'haul') {
+        return [client, {kind: 'station', index: job.destination ?? 0}];
+    }
+    if (job.kind === 'rescue' || job.kind === 'tow') {
+        return [job.wreck ? {kind: 'wreck', wreck: job.wreck} : client, client];
+    }
+    const site = {kind: /** @type {const} */ ('body'), name: job.body ?? ''};
+    return job.kind === 'extract' ? [site, client] : [site];
+}
+
+/**
+ * How a stop moves: a station, a body (charted or not) or a hulk.
+ * @param {Game} game
+ * @param {Stop} stop
+ * @returns {Track}
+ */
+export function stopTrack(game, stop) {
+    return placeOfStop(game, stop).track;
+}
+
+/**
+ * The time a ship takes from a stop back to a station, s: the leg home after a fleet job.
+ * @param {Game} game
+ * @param {Ship} ship
+ * @param {Stop} from
+ * @param {number} station
+ * @param {number} start when the leg starts, s since J2000
+ */
+export function legHome(game, ship, from, station, start) {
+    const cls = SHIP_CLASSES[ship.classId];
+    const mass = ship.dryMass + ship.kit.reactionCapacity / 2 + cls.fusionFuel + cls.rcsGas;
+    const longest = LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY;
+    return legOf(game, cls.drive, placeOfStop(game, from), placeOfStation(game, station), ship.thrust / mass, longest, start).seconds;
+}
+
+/**
+ * @param {Game} game
+ * @param {Stop} stop
+ * @returns {Place}
+ */
+function placeOfStop(game, stop) {
+    if (stop.kind === 'station') {
+        return placeOfStation(game, stop.index);
+    }
+    return stop.kind === 'wreck' ? placeOfWreck(game, stop.wreck) : placeOfBody(game, stop.name);
 }
 
 /**

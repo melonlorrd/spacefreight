@@ -22,6 +22,7 @@ import {answerHail, createCombat, fireCoilgun, fireMissile, stepCombat} from './
 import {updateCrew} from './crew.js';
 import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
+import {takeOverAnywhere} from './fleet.js';
 import {advanceShip} from './flight.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {elementsFromState, timeToRadius} from './kepler.js';
@@ -91,6 +92,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         rng: seed >>> 0,
         overlay: null,
         page: 'main',
+        fleetPick: 0,
         saveRequested: false,
         saveAvailable: false,
         notices: [],
@@ -334,13 +336,24 @@ function loseShip(game) {
  * @param {Game} game
  */
 function respawn(game) {
-    deliverShip(game);
-    game.events.push('Replacement ship delivered');
+    // A ship berthed anywhere in the fleet is taken over before the Combine delivers a replacement.
+    const berthed = game.career.mode === 'career' && takeOverAnywhere(game);
+    deliverShip(game, berthed);
+    if (!berthed) {
+        game.events.push('Replacement ship delivered');
+    }
 }
 
-/** @param {Game} game */
-function deliverShip(game) {
-    deliverAtHome(game);
+/**
+ * @param {Game} game
+ * @param {boolean} [ready] the ship to fly is already set and berthed
+ */
+function deliverShip(game, ready = false) {
+    if (ready) {
+        rideStation(game);
+    } else {
+        deliverAtHome(game);
+    }
     game.combat = createCombat(game.time);
     if (game.target?.kind === 'raider') {
         game.target = null;

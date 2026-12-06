@@ -136,8 +136,7 @@ export function sellCargo(game) {
  * What topping up every consumable would cost at the docked station, and the amounts.
  * @param {Game} game
  */
-export function refuelQuote(game) {
-    const ship = game.ship;
+export function refuelQuote(game, ship = game.ship) {
     const cls = SHIP_CLASSES[ship.classId];
     const station = STATIONS[/** @type {number} */ (ship.docked)];
     const reaction = Math.max(0, ship.kit.reactionCapacity - ship.reactionMass);
@@ -171,8 +170,17 @@ export function refuel(game) {
     if (quote.cost > game.career.credits) {
         return false;
     }
-    const ship = game.ship;
     game.career.credits -= quote.cost;
+    topUp(game.ship, quote);
+    return true;
+}
+
+/**
+ * Puts what a quote buys aboard a ship.
+ * @param {import('../types.js').Ship} ship
+ * @param {ReturnType<typeof refuelQuote>} quote
+ */
+export function topUp(ship, quote) {
     ship.reactionMass += quote.reaction;
     ship.fusionFuel += quote.fuel;
     ship.rcsGas += quote.rcs;
@@ -180,7 +188,6 @@ export function refuel(game) {
     ship.weapons.missiles += quote.arms.missiles;
     ship.weapons.slugs += quote.arms.slugs;
     ship.weapons.rounds += quote.arms.rounds;
-    return true;
 }
 
 /**

@@ -60,6 +60,8 @@ sequenceDiagram
 | `core/lambert.js`, `core/guidance.js`                   | Lambert's problem; ZEM/ZEV transfer guidance and its time-to-go search                                                                             |
 | `core/autopilot.js`                                     | Attitude hold directions, the transfer autopilot: departure, the cruise (flip-and-burn, ZEM/ZEV, Lambert), descent, trim and the hold              |
 | `core/arrival.js`                                       | How a transfer ends: hold or orbit, standoffs and L-points, the gate and descent ellipse, the trim, flying an acceleration on drive and RCS        |
+| `core/spiral.js`                                        | Low-thrust spirals inside a planet's system: the weak-drive test and the spiral and phasing command                                                |
+| `core/reach.js`, `core/fleet.js`                        | Voyage estimates per ship class for offers and fleet jobs; the fleet: berths and fees, switching, jobs on schedule                                 |
 | `core/asteroids.js`, `core/targets.js`                  | Named small bodies from SBDB; one interface for everything the ship can fly to                                                                     |
 | `core/map.js`                                           | Orbit paths for the nav map                                                                                                                        |
 | `core/shipgen.js`                                       | Procedural meshes: the three hulls with visible upgrades, the cockpit cabin, stations; the RCS nozzle layout and which nozzles fire                |

@@ -72,6 +72,7 @@ const PATH_COLOURS = {
     moon: 'rgba(150, 170, 190, 0.2)',
     ship: 'rgba(236, 184, 104, 0.85)',
     target: 'rgba(120, 200, 230, 0.7)',
+    fleet: 'rgba(140, 210, 150, 0.6)',
 };
 
 /**
@@ -644,7 +645,14 @@ function drawMarker(ctx, marker, labelled, flip) {
         }
         return;
     }
-    const colour = marker.kind === 'hostile' ? FLIGHT.warning : marker.kind === 'ship' ? FLIGHT.title : FLIGHT.dim;
+    const colour =
+        marker.kind === 'hostile'
+            ? FLIGHT.warning
+            : marker.kind === 'ship'
+              ? FLIGHT.title
+              : marker.kind === 'fleet'
+                ? PATH_COLOURS.fleet
+                : FLIGHT.dim;
     ctx.strokeStyle = colour;
     const s = 6;
     const k = 3;

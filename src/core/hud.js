@@ -9,6 +9,7 @@ import {describe} from './contracts.js';
 import {BLACKOUT_STRAIN} from './crew.js';
 import {PD_ROUNDS, SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
+import {BERTH_FEE, canSend, fleetPosition} from './fleet.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY, warpLimit} from './game.js';
 import {altitude, dominantBody, effectiveMu, smallBodyNear, sphereOfInfluence} from './gravity.js';
 import {nextStep, STEPS} from './guide.js';
@@ -154,7 +155,13 @@ export function buildHud(game) {
         ...surfacePanel(game),
         ...(explore ? logbookPanel(game) : contractsPanel(game)),
     ];
-    const markers = [...bodyMarkers(game, pose), ...trafficMarkers(game, pose), ...combatMarkers(game, pose), ...shipMarkers(game, pose)];
+    const markers = [
+        ...bodyMarkers(game, pose),
+        ...trafficMarkers(game, pose),
+        ...fleetMarkers(game, pose),
+        ...combatMarkers(game, pose),
+        ...shipMarkers(game, pose),
+    ];
     const career = game.career;
     return {
         status: {
@@ -213,7 +220,13 @@ function bannerOf(game) {
     if (ship.crashed) {
         return {
             title: 'SHIP LOST',
-            lines: [ship.crashed, `-${SHIP_LOSS_PENALTY} standing points`, 'Enter: take a replacement ship'],
+            lines: [
+                ship.crashed,
+                `-${SHIP_LOSS_PENALTY} standing points`,
+                game.career.fleet.some((f) => f.job === null)
+                    ? 'Enter: take over a ship berthed in the fleet'
+                    : 'Enter: take a replacement ship',
+            ],
             tone: 'warning',
         };
     }
@@ -690,6 +703,12 @@ function screenOf(game) {
             footer: '0 back',
         };
     }
+    if (game.page === 'fleet') {
+        return fleetScreen(game, station);
+    }
+    if (game.page === 'fleet-ship') {
+        return fleetShipScreen(game);
+    }
     const refuel = refuelQuote(game);
     return {
         title: s.name.toUpperCase(),
@@ -706,8 +725,65 @@ function screenOf(game) {
             {key: '4', text: 'Upgrades'},
             ...(s.shipyard ? [{key: '5', text: 'Shipyard'}] : []),
             {key: '6', text: 'Pay off debt', detail: `${career.debt.toLocaleString('en-US')} cr`},
+            {key: '7', text: 'Fleet', detail: career.fleet.length > 0 ? `${career.fleet.length} more ships` : 'none yet'},
         ],
         footer: 'Space undock · C comms board · Enter close',
+    };
+}
+
+/**
+ * The company's other ships: where each is berthed, or the job it is away on and when it is due back.
+ * @param {Game} game
+ * @param {number} station
+ * @returns {Screen}
+ */
+function fleetScreen(game, station) {
+    const career = game.career;
+    const days = career.fleet.filter((f) => f.job === null).length * BERTH_FEE;
+    return {
+        title: `${STATIONS[station].name.toUpperCase()}  ·  FLEET`,
+        subtitle: `Berth fees ${days.toLocaleString('en-US')} cr a day`,
+        rows:
+            career.fleet.length === 0
+                ? [{text: 'No other ships: buy one at the Tsiolkovsky Yard shipyard once the lease is paid', tone: 'dim'}]
+                : career.fleet.map((f, i) => ({
+                      key: String(i + 1),
+                      text: SHIP_CLASSES[f.ship.classId].name,
+                      detail: f.job
+                          ? `${describe(f.job.contract)} · back ${formatDate(f.job.arrivals[f.job.arrivals.length - 1]).slice(0, 10)}`
+                          : `berthed at ${STATIONS[f.berth].name}`,
+                      tone: /** @type {Tone} */ (f.job ? 'dim' : f.berth === station ? 'good' : 'normal'),
+                  })),
+        footer: 'Number picks a ship berthed here · 0 back',
+    };
+}
+
+/**
+ * A fleet ship berthed here: fly it, or send it on one of the held contracts it can do in time.
+ * @param {Game} game
+ * @returns {Screen}
+ */
+function fleetShipScreen(game) {
+    const entry = game.career.fleet[game.fleetPick];
+    const name = entry ? SHIP_CLASSES[entry.ship.classId].name : '';
+    return {
+        title: `FLEET  ·  ${name.toUpperCase()}`,
+        subtitle: 'Berthed here',
+        rows: [
+            {key: '1', text: 'Fly this ship', detail: `the ${SHIP_CLASSES[game.ship.classId].name} stays berthed here`},
+            {section: 'SEND ON A HELD CONTRACT'},
+            ...(game.career.contracts.length === 0 ? [{text: 'No contracts held', tone: /** @type {Tone} */ ('dim')}] : []),
+            ...game.career.contracts.map((c, i) => {
+                const able = entry ? canSend(game, entry, c) : false;
+                return {
+                    key: String(i + 2),
+                    text: describe(c),
+                    detail: able ? `due ${formatDate(c.deadline).slice(0, 10)}` : 'cannot make it in time',
+                    tone: /** @type {Tone} */ (able ? 'normal' : 'dim'),
+                };
+            }),
+        ],
+        footer: '0 back',
     };
 }
 
@@ -862,6 +938,34 @@ function trafficMarkers(game, pose) {
                 label: COMPANIES[t.company].name.split(' ')[0].toUpperCase(),
                 detail: formatDistance(distance),
                 kind: 'traffic',
+            });
+        }
+    }
+    return markers;
+}
+
+/**
+ * On the nav map, the company's ships away on jobs, labelled by class.
+ * @param {Game} game
+ * @param {import('../types.js').CameraPose} pose
+ * @returns {Marker[]}
+ */
+function fleetMarkers(game, pose) {
+    if (game.camera.view !== 'map') {
+        return [];
+    }
+    /** @type {Marker[]} */
+    const markers = [];
+    for (const entry of game.career.fleet) {
+        const at = fleetPosition(game, entry);
+        const screen = at && project(pose, game.view, at.position);
+        if (screen && entry.job) {
+            markers.push({
+                x: screen.x,
+                y: screen.y,
+                label: SHIP_CLASSES[entry.ship.classId].name.toUpperCase(),
+                detail: `back ${formatDate(entry.job.arrivals[entry.job.arrivals.length - 1]).slice(0, 10)}`,
+                kind: 'fleet',
             });
         }
     }
@@ -1028,6 +1132,12 @@ function mapPaths(game, pose) {
         targetTrack(game, game.target)(game.time, p, tv);
         paths.push(screenPath(pose, game.view, orbitPath([0, 0, 0], p, tv, game.bodies[0].mu, 60 * AU), 'target'));
     }
+    for (const entry of game.career.fleet) {
+        const at = fleetPosition(game, entry);
+        if (at) {
+            paths.push(screenPath(pose, game.view, at.stops, 'fleet'));
+        }
+    }
     return paths;
 }
 
@@ -1145,7 +1255,9 @@ function bodyMarkers(game, pose) {
 export function declutter(markers) {
     /** @type {number[][]} */
     const placed = [];
-    const order = [...markers.keys()].sort((a, b) => Number(markers[b].kind === 'ship') - Number(markers[a].kind === 'ship'));
+    // The ship and target first, then the company's own ships away, then everything else.
+    const rank = (/** @type {number} */ i) => (markers[i].kind === 'ship' ? 2 : markers[i].kind === 'fleet' ? 1 : 0);
+    const order = [...markers.keys()].sort((a, b) => rank(b) - rank(a));
     const out = [...markers];
     for (const i of order) {
         const m = markers[i];

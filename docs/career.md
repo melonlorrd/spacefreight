@@ -97,12 +97,14 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 
 Once the lease is paid off, the company can own more than one ship.
 
-- Buying: the shipyard at Tsiolkovsky Yard sells each class at its price. A new ship is berthed at the Yard, full.
+- Buying: the shipyard at Tsiolkovsky Yard sells each class at its price. A new ship is berthed at the Yard, full; the pilot keeps the ship they fly.
 - Berths: every ship not flying is berthed at a station. Berth fees are 2,000 cr a day per ship berthed, taken daily; the ship the pilot flies and ships out on a job pay none.
-- Switching: docked at a station, the fleet screen (7 on the market screen) lists the company's ships. Any ship berthed at the same station can be taken over; the one left behind stays berthed there.
-- Sending a ship on a job: from the fleet screen, a ship berthed where the pilot is can be given one of the pilot's held contracts it can fly (the offer fit, above, for that ship). It leaves, and the contract moves to it.
+- Switching: docked at a station, the fleet screen (7 on the market screen) lists the company's ships, where each is berthed or the job it is away on and when it is due back. A number picks a ship berthed at the same station: 1 flies it, and the one left behind stays berthed there. A switch waits until freight, a rescued crew or a tow aboard is delivered.
+- Sending a ship on a job: from the fleet screen, a ship berthed where the pilot is can be given one of the pilot's held contracts it can fly (2 to 4, the offer fit, above, for that ship, by the deadline). It leaves, and the contract moves to it.
     - Bend: a ship on a job is not flown step by step. Its voyage is scheduled from the planner's estimate for its class (Δv, time, propellant, life support). It shows on the nav map along a straight path between its stops. Flying every fleet ship through the full physics at once would multiply the cost of a frame by the fleet's size.
     - At the estimated time it completes the contract and is paid as the pilot would be, then returns to the station it set out from and berths. It fails the contract if the estimate overruns the deadline (it never takes one that does). Raiders and rivals do not touch fleet ships.
+- Coming home: a fleet ship back from a job has used its estimated propellant and the days of stores; it is topped up at its berth at that station's prices, charged at once.
+- Running costs (berth fees, a returning ship's resupply) the credits cannot cover go on the debt, and lease payments resume until it is paid.
 - Losing the ship flown: the pilot takes over any ship berthed anywhere in the fleet, and the replacement lease applies only when there is none.
 
 ## Docking
@@ -115,16 +117,16 @@ Standing points with the Combine are the game's score ([design.md](design.md)): 
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 5). It holds:
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 6). It holds:
 
 - the game time, the random state, the ship class and the loaded charted body
-- the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining, the logbook and the rivals' clock
+- the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining, the logbook, the rivals' clock, and the fleet with its jobs and the next berth fee
 - the ship (with its weapons), the target and the autopilot
 
 Validation and versions:
 
 - Validated on load: the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- Older versions are upgraded by defined migrations, step by step. A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load. A version-4 autopilot (before arrival phases) resumes a transfer in its cruise.
+- Older versions are upgraded by defined migrations, step by step. A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load. A version-4 autopilot (before arrival phases) resumes a transfer in its cruise. A version-5 career (before the fleet) gets an empty fleet, its first berth fees due a day after its time.
 - Old storage keys still load: the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
 
 The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.

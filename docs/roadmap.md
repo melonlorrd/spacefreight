@@ -140,19 +140,19 @@ Found by a headless play-test of every route: the autopilot hovers short of the 
     - no arrival is ever reported on a collision course (a test drives a ship straight at a rock)
     - Safari shows an arrival at the Moon and at a rock with no errors
 
-## M10: Every ship, every route, a fleet
+## M10: Every ship, every route, a fleet (done)
 
 Everything left open after M9.
 
 - Saturn's rings: confirm or fix a dark fringe where a planet's limb crosses the rings.
 - Contracts that fit the ship: offers are drawn and timed for what the ship can do, with its class's plan ([career.md](career.md#contracts)).
 - Bodies in the way: the cruise steers round a planet or moon that lies on its path ([physics.md](physics.md#arrival)).
-- Low-thrust spirals: the hauler manoeuvres inside a planet's well by tangential thrust and phasing, and captures into a planet's system the same way, instead of being declined ([physics.md](physics.md#arrival)).
+- Low-thrust spirals: the hauler manoeuvres inside a planet's well by tangential thrust and phasing instead of being declined ([physics.md](physics.md#arrival)). It is still declined between planets and at Phobos, with the reason: crossing needs low-thrust trajectory optimisation, and Phobos orbits too fast for its drive.
 - A fleet: once the lease is paid, ships can be bought and kept, berthed at stations, switched between when docked together, and sent on contracts on their own ([career.md](career.md#fleet)). Saves move to version 6.
 - Done when:
     - tests: every offer made to a tug, hauler or torch is one its estimate says it can fly in time with Δv to spare
     - tests: the Yard-to-rock trip that hit the Moon arrives; a path drawn through a moon steers clear of it
-    - tests: the hauler reaches Phobos and Deimos from Hall Dock, and Mars orbit from Earth
+    - tests: the hauler reaches Mars orbit and Deimos from Hall Dock, and is declined with the reason at Phobos and from Earth to Mars
     - tests: a fleet ship sent on a contract completes it and is paid, or fails it, on schedule; berth fees are charged; a save round-trips a fleet; version 5 saves migrate
     - Safari shows the fleet screen, a switch between ships, and a hauler spiral, with no errors
 

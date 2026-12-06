@@ -232,7 +232,7 @@ Every element has its own zone, and no two overlap.
 | Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                                                                                                          |
 | Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS (career) or LOGBOOK (exploration)                                                                                         |
 | Middle            | A banner for a lost ship, a blackout or a pause                                                                                                                                                                          |
-| Modal             | Start menu (career or exploration), comms board, market or berth, upgrades, shipyard and the controls card (H), over a dimmed view with only the status strip behind                                                     |
+| Modal             | Start menu (career or exploration), comms board, market or berth, upgrades, shipyard, fleet and the controls card (H), over a dimmed view with only the status strip behind                                              |
 | Corner            | "H CONTROLS"                                                                                                                                                                                                             |
 
 ### Panels

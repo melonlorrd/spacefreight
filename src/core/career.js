@@ -2,8 +2,9 @@
 // and mining (survey, core samples, drilling).
 
 import {feetPosition} from './contact.js';
-import {acceptOffer, boardWreck, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
+import {acceptOffer, boardWreck, describe, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
 import {SHIP_CLASSES} from './drives.js';
+import {sendOnJob, stepFleet, takeOver} from './fleet.js';
 import {stepGuide} from './guide.js';
 import {buyUpgrade, createMarket, fullLoad, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
@@ -59,6 +60,8 @@ export function createCareer(home, time, mode = 'career', base = homeStation(hom
         market: createMarket(),
         mining: {surveyed: [], survey: null, sample: null, drilling: false},
         guide: {done: [], hidden: false},
+        fleet: [],
+        berthDue: time + SECONDS_PER_DAY,
     };
 }
 
@@ -79,6 +82,7 @@ export function stepCareer(game, dt) {
     postOffers(game);
     expireContracts(game);
     payLease(game);
+    stepFleet(game);
     stepSurvey(game, dt);
     return stepDrill(game, dt);
 }
@@ -253,6 +257,18 @@ export function screenChoice(game, digit) {
         }
         return buyShip(game, digit - 1);
     }
+    if (game.page === 'fleet') {
+        return fleetChoice(game, digit);
+    }
+    if (game.page === 'fleet-ship') {
+        if (digit === 0) {
+            game.page = 'fleet';
+            return 'Fleet';
+        }
+        const message = digit === 1 ? takeOver(game, game.fleetPick) : sendOnJob(game, game.fleetPick, digit - 2);
+        game.page = 'fleet';
+        return message;
+    }
     switch (digit) {
         case 1: {
             const earned = sellCargo(game);
@@ -277,6 +293,9 @@ export function screenChoice(game, digit) {
             return 'Shipyard';
         case 6:
             return payDebt(game);
+        case 7:
+            game.page = 'fleet';
+            return 'Fleet';
         default:
             return null;
     }
@@ -310,7 +329,33 @@ function payDebt(game) {
 }
 
 /**
- * Buys a ship at the yard, once the lease is paid. The new ship is delivered docked; the old one is sold to the yard.
+ * The fleet page: a number picks a ship berthed here, to fly or to send on a job. Returns a message.
+ * @param {Game} game
+ * @param {number} digit
+ */
+function fleetChoice(game, digit) {
+    if (digit === 0) {
+        game.page = 'main';
+        return 'Back';
+    }
+    const entry = game.career.fleet[digit - 1];
+    if (!entry) {
+        return 'No such ship';
+    }
+    if (entry.job !== null) {
+        return `Away on a job: ${describe(entry.job.contract)}`;
+    }
+    if (entry.berth !== game.ship.docked) {
+        return `Berthed at ${STATIONS[entry.berth].name}: only a ship berthed here can be flown or sent`;
+    }
+    game.fleetPick = digit - 1;
+    game.page = 'fleet-ship';
+    return SHIP_CLASSES[entry.ship.classId].name;
+}
+
+/**
+ * Buys a ship at the yard, once the lease is paid. The new ship is berthed there, full; the pilot keeps flying the
+ * ship they have.
  * @param {Game} game
  * @param {number} index
  */
@@ -327,14 +372,12 @@ function buyShip(game, index) {
         return `${SHIP_CLASSES[classId].name}: not enough credits`;
     }
     game.career.credits -= price;
-    game.shipClass = classId;
     const station = /** @type {number} */ (game.ship.docked);
-    const cargo = game.ship.cargo;
-    deliverAtHome(game);
-    game.ship.docked = station;
-    game.ship.cargo = cargo;
-    rideStation(game);
-    return `${SHIP_CLASSES[classId].name} delivered`;
+    const host = game.bodies.findIndex((b) => b.name === STATIONS[station].host);
+    const ship = createShip(game.bodies, game.states, host, classId);
+    ship.docked = station;
+    game.career.fleet.push({ship, berth: station, job: null});
+    return `${SHIP_CLASSES[classId].name} delivered and berthed here (7 on the main page: fleet)`;
 }
 
 /**

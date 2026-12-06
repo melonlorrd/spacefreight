@@ -13,7 +13,7 @@ import {homeStation, STATIONS} from './stations.js';
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * The save document for a game: plain data only.
@@ -58,6 +58,9 @@ export function restoreGame(doc) {
     }
     if (save.version === 4) {
         migrateFromVersion4(save);
+    }
+    if (save.version === 5) {
+        migrateFromVersion5(save);
     }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
@@ -104,6 +107,7 @@ export function restoreGame(doc) {
     if (!Array.isArray(save.career.visited)) {
         throw new Error('save has a malformed logbook');
     }
+    checkFleet(save.career);
     const game = createGame({time: save.time});
     if (save.loaded !== null) {
         const charted = allCharted().find((b) => b.name === save.loaded);
@@ -125,6 +129,34 @@ export function restoreGame(doc) {
     game.autopilot = save.autopilot;
     game.started = true;
     return game;
+}
+
+/**
+ * Throws unless the fleet is a list of ships, each berthed at a station or away on a scheduled job.
+ * @param {Record<string, any>} career
+ */
+function checkFleet(career) {
+    if (!Array.isArray(career.fleet) || typeof career.berthDue !== 'number' || !Number.isFinite(career.berthDue)) {
+        throw new Error(`save has a malformed fleet ${JSON.stringify(career.fleet)}`);
+    }
+    for (const entry of career.fleet) {
+        const ship = entry?.ship;
+        const berthed = Number.isInteger(entry?.berth) && entry.berth >= 0 && entry.berth < STATIONS.length;
+        const shipOk = ship && ['tug', 'hauler', 'torch'].includes(ship.classId) && Array.isArray(ship.position);
+        const job = entry?.job;
+        const jobOk =
+            job === null ||
+            (job?.contract &&
+                typeof job.contract === 'object' &&
+                Array.isArray(job.arrivals) &&
+                job.arrivals.length > 0 &&
+                job.arrivals.every(Number.isFinite) &&
+                ['left', 'done', 'propellant', 'home'].every((k) => Number.isFinite(job[k])) &&
+                typeof job.paid === 'boolean');
+        if (!berthed || !shipOk || !jobOk) {
+            throw new Error(`save has a malformed fleet ship ${JSON.stringify(entry)}`);
+        }
+    }
 }
 
 /**
@@ -194,4 +226,16 @@ function migrateFromVersion4(save) {
         save.autopilot.depart = 0;
     }
     save.version = 5;
+}
+
+/**
+ * Version 5 careers had no fleet: none, and the first berth fees fall due a day after the save's time.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion5(save) {
+    if (save.career && typeof save.career === 'object') {
+        save.career.fleet = [];
+        save.career.berthDue = (typeof save.time === 'number' ? save.time : 0) + 86_400;
+    }
+    save.version = 6;
 }

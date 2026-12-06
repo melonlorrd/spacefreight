@@ -289,9 +289,11 @@ Low-thrust spirals (the ion hauler):
 - Close to a moon, what moves a ship relative to it grows as n²·L (n the moon's orbital rate, L the distance): the tide and the coupling of the orbit (Clohessy and Wiltshire 1960). A weak drive can only manoeuvre there if it pushes harder than that at the hold distance. Deimos, with a 30-hour orbit, asks 0.14 mm/s² at 64 km, under the hauler's 0.78; Phobos, with 7.6 hours, asks 2.6 mm/s² at 50 km, more than three times it. The autopilot declines a weak drive at such a moon, with the reason, and the contract board does not offer the job.
 - Leaving a planet: the prograde departure burn is already a spiral at low thrust.
 - Between planets: not flown. Leaving one planet's well and entering another's at 0.08 milli-g takes low-thrust trajectory optimisation (thrust shaped over months to arrive matched, as Sims–Flanagan or Q-law methods do). Spiralling, Lambert arcs and straight-line braking were each tried and fail: the ship arrives at a planet's well kilometres per second too fast to shed in the day or two it takes to fall in. The autopilot declines such a trip with the reason, and the board offers the hauler only work inside a planet's system.
-- With 0.08 milli-g, a spiral between Hall Dock and Phobos takes days at 100,000x warp, minutes of real time.
+- With 0.08 milli-g, the spiral from Hall Dock down into Mars orbit takes about 40 days, and out to Deimos about 11, under warp: minutes of real time.
 
 Known limits:
+
+- Bend: fleet ships the pilot does not fly ([career.md](career.md#fleet)) are not integrated. Each job is scheduled from the voyage estimate for its class, and the nav map shows it on straight lines between its stops. The estimate is the same one that times offers, so the schedule is as right as the offers are; full physics for every fleet ship would multiply a frame's cost by the fleet's size.
 
 - A chemical tug cannot reach the Moon from a low equatorial Earth orbit: the plane change alone costs about 6 km/s, more than it carries. From Tsiolkovsky Yard it can.
 
