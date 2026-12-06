@@ -153,7 +153,7 @@
  * the time to go and eta the arrival time, both from the last guidance update.
  * side and along fix the arrival point at engagement: the parking-orbit position offset and its velocity direction.
  * @typedef {{mode: 'off' | 'transfer' | 'arrived' | 'landing', accel: number, stretch: number, tgo: number, eta: number,
- *   deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3, status: string}} Autopilot
+ *   deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3, status: string, resumeWarp: number}} Autopilot
  *
  * Camera: orbit angles around the focus, distance, and which body (or the ship, -1) it looks at.
  * @typedef {{focus: number, yaw: number, pitch: number, distance: number, chase: boolean, fovY: number,

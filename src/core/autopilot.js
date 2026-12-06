@@ -31,6 +31,12 @@ const ARRIVAL_MARGIN = 500;
 const ARRIVAL_SPEED = 2;
 /** In the last this many seconds the arrival time is fixed and the guidance counts down to it. */
 const TERMINAL = 900;
+/** Flip-and-burn brakes at this share of the planned acceleration, leaving the rest to correct with. */
+const BRAKE_SHARE = 0.85;
+/** A burn direction this far from the nose is a flip: warp drops so the turn is flown, and seen, not snapped. */
+const FLIP_ANGLE = (30 * Math.PI) / 180;
+/** Velocity errors are closed over this share of the time to go, so the command neither dithers nor lags. */
+const VELOCITY_RESPONSE = 0.02;
 /** The drive fires only when the nose is this close to the commanded direction, rad. */
 const ALIGNMENT = (3 * Math.PI) / 180;
 /** Landing: touchdown speed, how the descent speed grows with height, its cap, and loop response times, s. */
@@ -70,6 +76,7 @@ export function createAutopilot() {
         side: [1, 0, 0],
         along: [0, 1, 0],
         status: '',
+        resumeWarp: -1,
     };
 }
 
@@ -198,6 +205,10 @@ export function stepAutopilot(game) {
         finish(game, miss, plan);
         return;
     }
+    if (pilot.stretch === 1 && pilot.eta <= 0) {
+        flipAndBurn(game, plan, accel, most);
+        return;
+    }
     const a = command(plan.coast, plan.arrival, ship.position, ship.velocity, game.time, pilot.tgo, [0, 0, 0]);
     const wanted = Math.hypot(a[0], a[1], a[2]);
     pilot.burn = wanted > 0 ? a.map((x) => x / wanted) : pilot.burn;
@@ -207,6 +218,66 @@ export function stepAutopilot(game) {
     ship.throttle = aligned ? Math.min(1, Math.min(wanted, accel) / most) : 0;
     pilot.status = pilot.deltaV > deltaV(ship) ? 'Not enough Δv for this plan' : `Transfer to ${targetName(game, game.target)}`;
 }
+
+/**
+ * The fastest plan, far from the target: a brachistochrone. Thrust at the planned acceleration toward the velocity
+ * the ship should have, aimed at the target at the speed it can still brake from, √(2 a d). Early that is straight
+ * at the target; once the ship is faster than it can stop, it points back: the ship flips once and brakes
+ * retrograde at full thrust. Sideways drift is cancelled along the way. Inside the last TERMINAL seconds the
+ * fixed-time ZEM/ZEV phase takes over for a precise arrival.
+ * @param {Game} game
+ * @param {ReturnType<typeof planFrom>} plan
+ * @param {number} accel planned acceleration, m/s²
+ * @param {number} most the drive's acceleration at full throttle, m/s²
+ */
+function flipAndBurn(game, plan, accel, most) {
+    const ship = game.ship;
+    const pilot = game.autopilot;
+    const goal = [0, 0, 0];
+    const goalVelocity = [0, 0, 0];
+    plan.arrival(game.time, goal, goalVelocity);
+    const r = goal.map((x, k) => x - ship.position[k]);
+    const v = ship.velocity.map((x, k) => x - goalVelocity[k]);
+    const d = Math.hypot(r[0], r[1], r[2]);
+    const speed = Math.sqrt(2 * accel * BRAKE_SHARE * d);
+    const error = r.map((x, k) => (x / d) * speed - v[k]);
+    const size = Math.hypot(error[0], error[1], error[2]);
+    if (size > 0) {
+        pilot.burn = error.map((x) => x / size);
+    }
+    const wanted = Math.min(accel, size / Math.max(1, VELOCITY_RESPONSE * pilot.tgo));
+    const nose = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
+    const facing = nose[0] * pilot.burn[0] + nose[1] * pilot.burn[1] + nose[2] * pilot.burn[2];
+    if (facing < Math.cos(FLIP_ANGLE) && WARP_LEVELS[game.warpIndex] > ROTATION_WARP_LIMIT) {
+        pilot.resumeWarp = game.warpIndex;
+        game.warpIndex = WARP_LEVELS.indexOf(ROTATION_WARP_LIMIT);
+        game.events.push('Flipping for the braking burn: warp reduced');
+    }
+    // Δv still to spend: speed up from the closing speed v0 to the peak, then brake from it to rest. The peak comes
+    // from the burn and brake distances adding to d: vp² = (2ad + v0²)·b/(a + b), with b the braking acceleration.
+    // Any sideways drift has to be cancelled too.
+    const closing = (r[0] * v[0] + r[1] * v[1] + r[2] * v[2]) / d;
+    const sideways = Math.sqrt(Math.max(0, v[0] * v[0] + v[1] * v[1] + v[2] * v[2] - closing * closing));
+    const brake = accel * BRAKE_SHARE;
+    const peak = Math.sqrt(Math.max(0, (2 * accel * d + closing * Math.abs(closing)) * (brake / (accel + brake))));
+    pilot.deltaV = (closing < peak ? 2 * peak - closing : Math.abs(closing)) + sideways;
+    ship.hold = 'burn';
+    const aligned = pointing(game, pilot.burn);
+    ship.throttle = aligned ? Math.min(1, wanted / most) : 0;
+    if (aligned && pilot.resumeWarp >= 0) {
+        game.warpIndex = pilot.resumeWarp;
+        pilot.resumeWarp = -1;
+    }
+    const braking = pilot.burn[0] * v[0] + pilot.burn[1] * v[1] + pilot.burn[2] * v[2] < 0;
+    const phase = !aligned ? 'flip' : braking ? 'brake' : 'burn';
+    pilot.status =
+        pilot.deltaV > deltaV(ship)
+            ? 'Not enough Δv for this plan'
+            : `${PHASE_NAMES[phase]} · ${targetName(game, game.target ?? {kind: 'body', index: 0})}`;
+}
+
+/** What the flip-and-burn is doing, for the status line. */
+const PHASE_NAMES = {burn: 'Burning toward', flip: 'Turning to', brake: 'Braking for'};
 
 /**
  * Leaving a planet or moon for a target outside its sphere of influence: burn prograde until the orbit is unbound

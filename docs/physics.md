@@ -175,10 +175,15 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 
     - This is the energy-optimal command; it varies linearly in time between the two ends. Gravity enters through the coasting paths: two-body about the dominant body, or about the Sun once the ship is unbound.
     - Re-solving every frame closes the loop on all errors, including the n-body pull the coast leaves out.
-    - **Fastest:** t_go is the shortest for which both ends fit within the chosen acceleration. The plan always leaves room to brake, so the command reverses partway: the flip.
+    - **Fastest: flip-and-burn.** Away from the target the fastest plan flies a true brachistochrone.
+        - **Velocity-to-be-gained guidance:** the wanted velocity points at the arrival point, at the speed the ship can still brake from, √(2·0.85·a·d). The drive thrusts at the chosen acceleration a toward the difference between that and the actual relative velocity.
+        - **The flight:** the ship burns straight at the target, flips once when it is going faster than it can stop, and brakes retrograde at full thrust. Sideways drift is cancelled along the way.
+        - **The flip on screen:** a burn direction more than 30° off the nose is a flip. Warp drops to 10x while the ship turns, then returns, so the 180° slew is flown and seen rather than snapped.
+        - **Δv still needed:** with v₀ the closing speed and b = 0.85·a, it is (2·v_p − v₀) plus any sideways speed, where v_p² = (2·a·d + v₀²)·b/(a + b) is the peak speed.
+        - **Hand-over:** inside the last 15 minutes, ZEM/ZEV takes over for a precise arrival. t_go there is the shortest for which both ends fit within the chosen acceleration.
     - **Longer plans** (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
     - **Terminal phase:** in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
-    - **Bend:** the energy-optimal profile ramps thrust rather than holding it full. Flying fastest takes about a fifth longer than a strict bang-bang brachistochrone, and spends less Δv doing it.
+    - The longer plans' energy-optimal profile ramps thrust down to zero at the midpoint and up again, spending less Δv than flip-and-burn.
 - **Departure:** leaving a planet or moon for a target outside its sphere of influence, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. Guidance steering at a far target from deep in a gravity well would otherwise thrust partly downhill for half of every orbit.
 - **Arrival:** at a circular parking orbit about the target, at a standoff of 1.25 radii (plus atmosphere), or one radius above a small body. It is placed on the side the ship came from.
 - **Kepler propagation** uses universal variables (Laguerre iteration on χ), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.

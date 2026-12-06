@@ -77,11 +77,17 @@ test('a torch ship flies itself from Mars orbit to a stop at Ceres', () => {
     assert.equal(game.autopilot.mode, 'transfer', game.autopilot.status);
     const t0 = game.time;
     let frames = 0;
+    const phases = new Set();
     while (game.autopilot.mode === 'transfer' && frames < 20_000 && !game.ship.crashed) {
         stepGame(game, noControls({warpUp: true}), 0.1);
         frames++;
+        phases.add(game.autopilot.status.split(' ·')[0]);
     }
     const days = (game.time - t0) / 86_400;
+    // A real flip-and-burn: burning toward the target, a turn, then braking retrograde.
+    for (const phase of ['Burning toward', 'Turning to', 'Braking for']) {
+        assert.ok(phases.has(phase), `no "${phase}" phase in ${[...phases].join(', ')}`);
+    }
     assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
     assert.equal(game.autopilot.mode, 'arrived', `${game.autopilot.status} after ${days.toFixed(2)} days, ${frames} frames`);
     // Mars to Ceres in 2210 at 0.3 g: a few days, as the brachistochrone formula suggests.
