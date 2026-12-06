@@ -43,7 +43,7 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - **Location factors:** each station multiplies the base prices by its own factors ([world.md](world.md)). Water is worth 3x at Tsiolkovsky Yard (lifting it from Earth is costly) and 0.5x to 0.6x in the Belt and outer system. PGM is highest at Earth.
 - **Market drift:** each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
 - **Gluts:** selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
-- **Refuelling** (2) tops up everything:
+- **Refuelling** (2) tops up everything, and rearms ([combat.md](combat.md)):
     - reaction mass at 0.4 cr/kg (methalox), 2 cr/kg (argon) or 0.12 cr/kg (water), times the station's fuel factor
     - helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations)
     - RCS bipropellant at 10 cr/kg
@@ -51,15 +51,16 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - **Repairs** (3) cost 20,000 cr per percentage point per system.
 - **Upgrades** (4) are fitted once each, at any station. Pods, radiators and tanks show on the hull.
 
-    | Upgrade             | Effect              | Price        |
-    | ------------------- | ------------------- | ------------ |
-    | Drive tuning        | +15% thrust         | 3,000,000 cr |
-    | Extra tanks         | +25% reaction mass  | 2,000,000 cr |
-    | Radiator panels     | +50% radiator area  | 1,500,000 cr |
-    | Cargo pods          | +50% hold           | 2,000,000 cr |
-    | Crash couches       | +0.5 g tolerance    | 1,000,000 cr |
-    | Drill and processor | +50% rate           | 2,500,000 cr |
-    | Spectrometer        | double survey range | 800,000 cr   |
+    | Upgrade             | Effect                                                  | Price        |
+    | ------------------- | ------------------------------------------------------- | ------------ |
+    | Drive tuning        | +15% thrust                                             | 3,000,000 cr |
+    | Extra tanks         | +25% reaction mass                                      | 2,000,000 cr |
+    | Radiator panels     | +50% radiator area                                      | 1,500,000 cr |
+    | Cargo pods          | +50% hold                                               | 2,000,000 cr |
+    | Crash couches       | +0.5 g tolerance                                        | 1,000,000 cr |
+    | Drill and processor | +50% rate                                               | 2,500,000 cr |
+    | Spectrometer        | double survey range                                     | 800,000 cr   |
+    | Coilgun             | a spinal mass driver, 60 slugs ([combat.md](combat.md)) | 6,000,000 cr |
 
 - A lost ship takes its upgrades and cargo with it; the replacement is delivered new.
 
@@ -96,16 +97,16 @@ Standing points with the Combine are the game's score ([design.md](design.md)): 
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 3). It holds:
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 4). It holds:
 
 - the game time, the random state, the ship class and the loaded charted body
 - the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining, the logbook and the rivals' clock
-- the ship, the target and the autopilot
+- the ship (with its weapons), the target and the autopilot
 
 Validation and versions:
 
 - **Validated on load:** the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- **Older versions are upgraded by defined migrations, step by step.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time.
+- **Older versions are upgraded by defined migrations, step by step.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load.
 - **Old storage keys still load:** the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
 
 The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.

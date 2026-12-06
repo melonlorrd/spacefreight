@@ -23,6 +23,12 @@ Play it at **[melonlorrd.github.io/spacefreight](https://melonlorrd.github.io/sp
     - gold-foil insulated tanks
     - radiators turned edge-on to the drive
     - RCS thrusters at the ends for leverage, which you can see firing as you turn
+- **You are not alone.** Other companies' ships berth and come and go at every station, and their drives streak along the lanes. Rival outfits snipe your contract offers, jump your claims and flood your markets.
+- **Space combat, done properly.** Past Mars, raiders can find you.
+    - You see their drive light up tens of thousands of kilometres away, and have time to decide: pay, comply, run or fight.
+    - Missiles are small spacecraft you can outrun or shoot down.
+    - Coilgun slugs take seconds to arrive, so you have to aim at where the raider will be.
+    - Hits break your drive, radiators or hull, not a health bar.
 - **The journey is the game.** Plan the transfer, burn, flip and brake, match speed with a tumbling rock, set down gently, anchor, drill. Run out of reaction mass on the wrong path and the company writes off the ship.
 
 |                                                                                           |                                                                                                   |

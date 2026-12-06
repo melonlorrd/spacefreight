@@ -98,7 +98,7 @@ This is the only place where plans live. The other docs describe what has been d
 - **Exploration mode:** start from any station in any ship, free berths, no penalty for losses, and a logbook. Saves move to version 2, with a migration from version 1.
 - **Docs:** a README for players, with screenshots.
 
-## M8: A shared sky
+## M8: A shared sky (done)
 
 - **Look:**
     - sun shadows on ships, stations and rocks

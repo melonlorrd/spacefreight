@@ -181,6 +181,12 @@ The hull plating is drawn in the shader, with no textures and no extra triangles
 
 The height of plates, seams and rivets bends the lighting through screen-space bump mapping (Mikkelsen 2010). Lathed parts use 72 segments round and tubes 12 sides, so curves stay smooth up close.
 
+### Traffic and fights
+
+- **Traffic:** traffic within 3,000 km is drawn with the class hulls in its company's livery colour, with drive plumes when lit, up to 12 at a time, nearest first.
+- **The raider:** drawn with the torch hull in dark red, with its plume.
+- **Sprites:** missile motors, coilgun tracers and hit flashes are soft additive sprites, never smaller than about two pixels, so a far missile still shows as a point. Up to 64 at a time.
+
 ### RCS jets
 
 - **Which nozzles fire:** every RCS quad has four nozzles: two round the hull, one fore and one aft (`rcsNozzles`). Each frame, the flight records the torque and translation the thrusters gave. A nozzle fires if its push helps the translation, or if its moment carries at least half the best share of the torque asked for.

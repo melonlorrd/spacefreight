@@ -97,3 +97,21 @@ Ships are always around: berthed and holding at every station, and passing throu
 - **Motion:** worked out from the time alone, with nothing to integrate. Traffic does not interact and cannot be hit; only raiders fight.
     - **Bend:** lanes are straight lines in the Sun's frame and ignore gravity. Each lane keeps a fixed schedule from the stations' mean distances from the Sun, and the ship covers the current span along a brachistochrone profile.
 - **Markers:** a ship with its drive lit is marked with a small diamond and its company's name wherever it is, as a real drive would be visible. Ships closer than 50 km are seen directly and left unmarked.
+
+## In play
+
+- **Warp:** a fight runs at 100x at most, 10x inside 5,000 km, and 10x while any missile is in flight.
+- **Keys:**
+    - J fires a missile at the raider. I fires the coilgun along the nose.
+    - Tab targets the raider. 7 then holds the nose on the lead point, where a slug would meet the raider if it coasts.
+    - A HUD ring marks the lead point.
+- **What the HUD shows:**
+    - a CONTACT panel: the raider's stance, range, closing speed and the damage it shows, missiles coming in with time to impact, and your missiles, slugs and defence rounds
+    - the raider and its missiles in red, yours in amber
+    - MISSILE INBOUND and UNDER ATTACK warnings
+- **Rearming:** refuelling at a station also rearms, at 150,000 cr a missile, 2,000 cr a slug and 5 cr a defence round. The tug and the hauler can have a coilgun fitted (6,000,000 cr, 60 slugs). In exploration, rearming is free like everything else.
+- **Encounters are not saved.** A raider still about when the game saves is gone on reload.
+- **Looks:**
+    - the raider is drawn with the torch hull in dark red
+    - missile motors burn as bright points and hits flash
+    - **Bend:** coilgun slugs are drawn as faint tracers so a fight can be read. A real 2 kg slug would be invisible.

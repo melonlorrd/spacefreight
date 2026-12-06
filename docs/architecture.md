@@ -43,42 +43,43 @@ sequenceDiagram
 
 ## Modules
 
-| Module                                                  | Responsibility                                                                                                                      |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `core/math/vec3.js`, `quat.js`, `mat.js`                | float64 vectors, quaternions, rotations and the reversed-Z projection                                                               |
-| `core/units.js`                                         | Physical constants, each with its source                                                                                            |
-| `core/bodies.js`                                        | The solar system's data: GM, radii, orbits, poles and looks, each with its source                                                   |
-| `core/time.js`                                          | Julian dates, calendar, warp levels                                                                                                 |
-| `core/kepler.js`                                        | Kepler's equation, elements and state vectors, universal-variable and hyperbolic propagation, time to a radius                      |
-| `core/ephemeris.js`                                     | Planets (Standish tables), moons, IAU rotation                                                                                      |
-| `core/gravity.js`                                       | n-body plus J₂, spheres of influence, altitude, impacts                                                                             |
-| `core/integrator.js`                                    | Dormand–Prince RK5(4) with error control                                                                                            |
-| `core/flight.js`                                        | Moving the ship: relative to its dominant body with third-body pulls, or on rails; steering and RCS use; impacts                    |
-| `core/attitude.js`                                      | Rigid-body rotation, RCS torque, SAS and attitude holds                                                                             |
-| `core/drives.js`, `core/ship.js`                        | Ship classes, rocket equation, mass budget, fusion fuel                                                                             |
-| `core/thermal.js`, `core/crew.js`                       | Hull heat and damage, crew g-load and blackout                                                                                      |
-| `core/lambert.js`, `core/guidance.js`                   | Lambert's problem; ZEM/ZEV transfer guidance and its time-to-go search                                                              |
-| `core/autopilot.js`                                     | Attitude hold directions, the transfer autopilot: departure, guidance, terminal phase, arrival                                      |
-| `core/asteroids.js`, `core/targets.js`                  | Named small bodies from SBDB; one interface for everything the ship can fly to                                                      |
-| `core/map.js`                                           | Orbit paths for the nav map                                                                                                         |
-| `core/shipgen.js`                                       | Procedural meshes: the three hulls with visible upgrades, the cockpit cabin, stations; the RCS nozzle layout and which nozzles fire |
-| `core/light.js`, `core/sky.js`                          | Sunlight with eclipses, planetshine; the galactic frame                                                                             |
-| `core/camera.js`                                        | Chase, orbit, cockpit and map cameras; projection to the screen                                                                     |
-| `core/hud.js`                                           | The strings, panels, markers and paths the HUD draws                                                                                |
-| `core/game.js`                                          | `createGame`, `stepGame`: controls, warp limits, systems, loss and respawn                                                          |
-| `core/stations.js`                                      | Stations: placement, motion, ring sizes, market factors                                                                             |
-| `core/career.js`                                        | Money and the lease, docking, the comms, market and berth screens, survey and drill, the exploration logbook                        |
-| `core/contracts.js`, `core/market.js`, `core/mining.js` | Offers and contracts; prices, refuelling, repairs, upgrades, shipyard; composition, grade and digging                               |
-| `core/save.js`, `core/rng.js`                           | Save documents, validation and version migrations; the seeded random state                                                          |
-| `core/alarms.js`, `core/guide.js`                       | The master caution list and the sound levels; the first-journey checklist                                                           |
-| `ui/renderer.js`                                        | Pipelines, render targets, per-frame passes                                                                                         |
-| `ui/scene.js`                                           | Packs camera-relative float32 frame, body, ship, station, plume, rock, belt and dust data                                           |
-| `ui/shaders/*.js`                                       | WGSL as exported template strings: sky, bodies and rings, ship and stations, plume, RCS jets, rock, belt, dust, post                |
-| `ui/hud.js`                                             | Canvas2D overlay: panels, MFDs in the cockpit, map paths, markers                                                                   |
-| `platform/gpu.js`, `platform/frame.js`                  | WebGPU setup and shader diagnostics; the animation loop                                                                             |
-| `platform/storage.js`                                   | The save in `localStorage`, every access guarded                                                                                    |
-| `platform/audio.js`                                     | Synthesised ship sound with Web Audio, woken by the first key or click                                                              |
-| `input.js`, `touch.js`                                  | Keyboard, mouse, gamepad and pinch to controls; on-screen touch controls that send key presses                                      |
+| Module                                                  | Responsibility                                                                                                                                     |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/math/vec3.js`, `quat.js`, `mat.js`                | float64 vectors, quaternions, rotations and the reversed-Z projection                                                                              |
+| `core/units.js`                                         | Physical constants, each with its source                                                                                                           |
+| `core/bodies.js`                                        | The solar system's data: GM, radii, orbits, poles and looks, each with its source                                                                  |
+| `core/time.js`                                          | Julian dates, calendar, warp levels                                                                                                                |
+| `core/kepler.js`                                        | Kepler's equation, elements and state vectors, universal-variable and hyperbolic propagation, time to a radius                                     |
+| `core/ephemeris.js`                                     | Planets (Standish tables), moons, IAU rotation                                                                                                     |
+| `core/gravity.js`                                       | n-body plus J₂, spheres of influence, altitude, impacts                                                                                            |
+| `core/integrator.js`                                    | Dormand–Prince RK5(4) with error control                                                                                                           |
+| `core/flight.js`                                        | Moving the ship: relative to its dominant body with third-body pulls, or on rails; steering and RCS use; impacts                                   |
+| `core/attitude.js`                                      | Rigid-body rotation, RCS torque, SAS and attitude holds                                                                                            |
+| `core/drives.js`, `core/ship.js`                        | Ship classes, rocket equation, mass budget, fusion fuel                                                                                            |
+| `core/thermal.js`, `core/crew.js`                       | Hull heat and damage, crew g-load and blackout                                                                                                     |
+| `core/lambert.js`, `core/guidance.js`                   | Lambert's problem; ZEM/ZEV transfer guidance and its time-to-go search                                                                             |
+| `core/autopilot.js`                                     | Attitude hold directions, the transfer autopilot: departure, guidance, terminal phase, arrival                                                     |
+| `core/asteroids.js`, `core/targets.js`                  | Named small bodies from SBDB; one interface for everything the ship can fly to                                                                     |
+| `core/map.js`                                           | Orbit paths for the nav map                                                                                                                        |
+| `core/shipgen.js`                                       | Procedural meshes: the three hulls with visible upgrades, the cockpit cabin, stations; the RCS nozzle layout and which nozzles fire                |
+| `core/light.js`, `core/sky.js`                          | Sunlight with eclipses, planetshine; the galactic frame                                                                                            |
+| `core/camera.js`                                        | Chase, orbit, cockpit and map cameras; projection to the screen                                                                                    |
+| `core/hud.js`                                           | The strings, panels, markers and paths the HUD draws                                                                                               |
+| `core/game.js`                                          | `createGame`, `stepGame`: controls, warp limits, systems, loss and respawn                                                                         |
+| `core/stations.js`                                      | Stations: placement, motion, ring sizes, market factors                                                                                            |
+| `core/career.js`                                        | Money and the lease, docking, the comms, market and berth screens, survey and drill, the exploration logbook                                       |
+| `core/contracts.js`, `core/market.js`, `core/mining.js` | Offers and contracts; prices, refuelling, repairs, upgrades, shipyard; composition, grade and digging                                              |
+| `core/save.js`, `core/rng.js`                           | Save documents, validation and version migrations; the seeded random state                                                                         |
+| `core/traffic.js`, `core/rivals.js`, `core/combat.js`   | Traffic at stations and in the lanes, from the time alone; rival companies; raiders, missiles, slugs, defence guns and damage in the combat bubble |
+| `core/alarms.js`, `core/guide.js`                       | The master caution list and the sound levels; the first-journey checklist                                                                          |
+| `ui/renderer.js`                                        | Pipelines, render targets, per-frame passes                                                                                                        |
+| `ui/scene.js`                                           | Packs camera-relative float32 frame, body, ship, station, plume, rock, belt and dust data                                                          |
+| `ui/shaders/*.js`                                       | WGSL as exported template strings: sky, bodies and rings, ship and stations, plume, RCS jets, rock, belt, dust, post                               |
+| `ui/hud.js`                                             | Canvas2D overlay: panels, MFDs in the cockpit, map paths, markers                                                                                  |
+| `platform/gpu.js`, `platform/frame.js`                  | WebGPU setup and shader diagnostics; the animation loop                                                                                            |
+| `platform/storage.js`                                   | The save in `localStorage`, every access guarded                                                                                                   |
+| `platform/audio.js`                                     | Synthesised ship sound with Web Audio, woken by the first key or click                                                                             |
+| `input.js`, `touch.js`                                  | Keyboard, mouse, gamepad and pinch to controls; on-screen touch controls that send key presses                                                     |
 
 Modules are added when a milestone needs them ([roadmap.md](roadmap.md)), not ahead of time.
 

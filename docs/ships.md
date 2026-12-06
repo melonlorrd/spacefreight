@@ -125,6 +125,15 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     | Hauler | r 3.2 m, z −46.2 m              | r 2.85 m, z 56.2 m |
     | Torch  | r 4.9 m, z −20.4 m (shield rim) | r 4.0 m, z 27.6 m  |
 
+- **Weapons** ([combat.md](combat.md)):
+
+    | Class  | Missiles | Coilgun slugs      | Defence turrets |
+    | ------ | -------- | ------------------ | --------------- |
+    | Tug    | 2        | none (upgrade: 60) | 1               |
+    | Hauler | none     | none (upgrade: 60) | 2               |
+    | Torch  | 8        | 60                 | 2               |
+
+    Every ship carries 6,000 defence rounds.
 - **Upgrades that show:** cargo pods clamped outboard, a second pair of radiator panels square to the first, and foiled drop tanks.
 
 Attitude dynamics use the inertia of a uniform cylinder of the class's length and radius (`cylinderInertia` in `core/drives.js`), not the parts drawn. That is close enough for a long, slender stack.
