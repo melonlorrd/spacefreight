@@ -43,7 +43,7 @@ flowchart TD
     planets[Planets, moons, Sun, rings: ray-traced impostors] --> hdr
     rocks[Asteroids: near meshes and far point sprites] --> hdr
     ship[Ship meshes: PBR] --> hdr
-    fx[Plumes, RCS puffs, dust, mining debris: additive] --> hdr
+    fx[Plumes, RCS jets, dust, mining debris: additive] --> hdr
     hdr --> histo[Luminance histogram: compute]
     histo --> exposure[Exposure adaptation]
     hdr --> bloom[Bloom mip chain and lens flare]
@@ -150,17 +150,27 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 ### Cockpit
 
-- **Geometry:** a procedural interior (`cockpitMesh`):
-    - the canopy frame
+- **Geometry:** a procedural interior (`cockpitMesh`), an enclosed pressure cabin rather than an open canopy:
+    - a curved bulkhead 1.75 m from the pilot's eye wraps round the seat from floor to roof
+    - it is pierced by small windows, each in a heavy two-layer frame: a row of five trapezoidal panes ahead, two overhead and one each side
+    - ribs and handholds on the walls, and switch panels with lit indicators
     - a slanted main console with three glowing displays under a glare shield
-    - side consoles with a sidestick and a throttle
-    - a crash couch, an overhead switch panel, ribbed bulkheads and handholds
+    - side consoles with a sidestick and a throttle, a crash couch, and an overhead switch panel
 
     The hull is not drawn from the seat.
 - **Cabin light:** interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. Auto-exposure treats the cabin like any other subject, so a sunlit scene outside leaves the cabin dark, as it would for a camera.
 - **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
-- **Canopy:** faint reflections of the interior and a subtle dirt and scratch layer from noise.
 - **g-load:** the view sinks and shakes under g.
+
+### RCS jets
+
+- **Which nozzles fire:** every RCS quad has four nozzles: two round the hull, one fore and one aft (`rcsNozzles`). Each frame, the flight records the torque and translation the thrusters gave. A nozzle fires if its push helps the translation, or if its moment carries at least half the best share of the torque asked for.
+- **How a jet looks:** a short cone of six soft sprites along the exhaust. It glows faintly near the mouth, scatters sunlight and flickers as the thrusters pulse.
+- **Where they draw:** additive, after the hull, and not from the cockpit.
+
+### Anti-aliasing
+
+The 3D scene renders with 4x MSAA. Every scene pipeline samples four times a pixel, and the pass resolves into the HDR target that metering, bloom and the tonemap read. Edges of hulls, stations, rocks and the cockpit are smooth. The HUD is drawn by Canvas2D, which anti-aliases its own text and lines.
 
 ### Dust and tailings
 
@@ -177,15 +187,15 @@ A Canvas2D canvas sits over the WebGPU canvas. It draws only what `core/hud.js` 
 
 Every element has its own zone, and no two overlap.
 
-| Zone              | Holds                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status strip, top | Date and warp on the left; credits, debt, points, ships lost and camera on the right. Each item is a small label over a value, on glass.                          |
-| Top centre        | The next step of the first journey (a "NEXT" pill), then up to four notices, in pills of one width (560 px or the room between the columns) with the text centred |
-| Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                                                   |
-| Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS                                                                    |
-| Middle            | A banner for a lost ship, a blackout or a pause                                                                                                                   |
-| Modal             | Start menu, comms board, market, upgrades, shipyard and the controls card (F1), over a dimmed view with only the status strip behind                              |
-| Corner            | "F1 CONTROLS"                                                                                                                                                     |
+| Zone              | Holds                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status strip, top | Date and warp with the warp range allowed here on the left; credits, debt, points, ships lost and camera on the right (in exploration: mode, bodies visited, camera). Each item is a small label over a value, on glass. |
+| Top centre        | One box, as wide as its longest line up to 560 px: the next step of the first journey (career), then up to four notices under a hairline                                                                                 |
+| Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                                                                                                          |
+| Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS (career) or LOGBOOK (exploration)                                                                                         |
+| Middle            | A banner for a lost ship, a blackout or a pause                                                                                                                                                                          |
+| Modal             | Start menu (career or exploration), comms board, market or berth, upgrades, shipyard and the controls card (H), over a dimmed view with only the status strip behind                                                     |
+| Corner            | "H CONTROLS"                                                                                                                                                                                                             |
 
 ### Panels
 
@@ -200,7 +210,7 @@ Every element has its own zone, and no two overlap.
 
 ### Markers and paths
 
-- **Markers:** brackets and labels mark bodies, the ship and the target; prograde and retrograde markers show velocity. Distances are from the ship.
+- **Markers:** brackets and labels mark bodies, the ship and the target. Prograde and retrograde markers show velocity, and a THRUST chevron shows where the drive pushes. Distances are from the ship.
 - **Placement:**
     - Labels that would overlap each other are thinned, with the ship and the target placed first.
     - A marker under any panel or pill is not drawn, and a label that would run under one is dropped.

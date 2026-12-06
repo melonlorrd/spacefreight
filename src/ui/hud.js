@@ -638,7 +638,7 @@ function drawScreen(ctx, screen, width, height, top, bottom) {
     const chip = Math.max(22, ...screen.rows.map((row) => ('key' in row ? ctx.measureText(row.key).width + 14 : 0)));
     const keyWidth = chip + 10;
     ctx.font = VALUE_FONT;
-    let columnWidth = 340;
+    let columnWidth = Math.max(340, screen.subtitle ? ctx.measureText(screen.subtitle).width : 0);
     for (const row of screen.rows) {
         if ('text' in row) {
             const detail = 'detail' in row && row.detail ? ctx.measureText(row.detail).width + 24 : 0;
@@ -653,7 +653,9 @@ function drawScreen(ctx, screen, width, height, top, bottom) {
     const gutter = 3 * PAD;
     // Too tall for one column and wide enough for two: split at the section heading nearest the middle.
     let split = screen.rows.length;
-    if (total > room && 2 * columnWidth + gutter + 4 * PAD <= width - 2 * EDGE) {
+    const available = width - 2 * EDGE - 4 * PAD;
+    if (total > room && available >= 2 * 360 + gutter) {
+        columnWidth = Math.min(columnWidth, (available - gutter) / 2);
         let best = Infinity;
         let run = 0;
         for (const [i, row] of screen.rows.entries()) {

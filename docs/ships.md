@@ -117,6 +117,14 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     - lit ports
     - livery orange
     - crinkled gold multilayer insulation (foil), which scatters sunlight broadly
+- **RCS layout:** two quads per class, one near each end for the longest lever arm, each with four nozzles: two round the hull, one fore and one aft (32 in all). `RCS_QUADS` in `core/shipgen.js` places them, both on the mesh and for the jets drawn when they fire.
+
+    | Class  | Aft quads                       | Forward quads      |
+    | ------ | ------------------------------- | ------------------ |
+    | Tug    | r 3.3 m, z −6.4 m               | r 2.7 m, z 10.2 m  |
+    | Hauler | r 3.2 m, z −46.2 m              | r 2.85 m, z 56.2 m |
+    | Torch  | r 4.9 m, z −20.4 m (shield rim) | r 4.0 m, z 27.6 m  |
+
 - **Upgrades that show:** cargo pods clamped outboard, a second pair of radiator panels square to the first, and foiled drop tanks.
 
 Attitude dynamics use the inertia of a uniform cylinder of the class's length and radius (`cylinderInertia` in `core/drives.js`), not the parts drawn. That is close enough for a long, slender stack.

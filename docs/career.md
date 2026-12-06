@@ -11,7 +11,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 
 ## Contracts
 
-Each station posts two offers a week on the comms board (O). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts.
+Each station posts two offers a week on the comms board (C). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts.
 
 | Type    | Task                                                                                                    | Done when                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -96,7 +96,25 @@ Standing points with the Combine are the game's score ([design.md](design.md)): 
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 1). It holds the game time, the random state, the ship class, the loaded charted body, the career (money, debt, lease, reputation, contracts, offers, markets, mining) and the ship, target and autopilot.
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 2). It holds:
 
-- Saves are validated on load: the version, the times, the ship class, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- The game autosaves on docking and every 10 real minutes, and on F2. On the start screen, 3 continues the saved career.
+- the game time, the random state, the ship class and the loaded charted body
+- the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining and the logbook
+- the ship, the target and the autopilot
+
+Validation and versions:
+
+- **Validated on load:** the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
+- **Older versions are upgraded by defined migrations.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook.
+- **Old storage keys still load:** the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
+
+The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.
+
+## Exploration
+
+Exploration is the second way to play ([design.md](design.md)). Its career record has mode `explore` and a base station chosen at the start (any of the seven).
+
+- **No business:** no lease, money, contracts, offers, markets, mining jobs or points.
+- **Docking:** every dock refuels and repairs at once, for free. The berth screen offers to do it again (1) or to take a different ship (2 tug, 3 hauler, 4 torch).
+- **A lost ship** costs nothing. The replacement is delivered to the base station.
+- **The logbook:** coming within ten radii of a body, or landing on it, logs it once, with a notice. The status strip shows how many of the solar system's 33 bodies are logged, and a LOGBOOK panel lists the latest.

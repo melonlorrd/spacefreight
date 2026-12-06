@@ -105,3 +105,4 @@ All are original. They sit at real places, named after historical astronomers an
     - radiator panels, tanks and lit ports along the ring
 - Ring radii run from 110 m (Tombaugh) to 260 m (the Yard).
 - Ships berth at the despun hub, which resolves the docking question: no spin matching.
+- In exploration, any of the seven can be the base: the start and the place replacement ships are delivered.

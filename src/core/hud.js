@@ -57,9 +57,9 @@ const CONTROLS = [
             ['Q  E', 'roll: left, right'],
             ['R  F', 'throttle up, down (hold)'],
             ['Z  X', 'full throttle, cut'],
-            ['Shift +', 'RCS: W S up down · A D left right · R F fore aft'],
+            ['Shift', '+ W S A D R F: RCS translate'],
             ['T', 'SAS on, off'],
-            ['1 – 8', 'hold prograde, retro, normal, anti-normal, radial out, in, target, away'],
+            ['1 – 8', 'attitude holds (prograde first)'],
             ['9', 'flip: point the drive the other way'],
             ['G', 'landing gear'],
             ['K', 'radiators out, in'],
@@ -74,7 +74,6 @@ const CONTROLS = [
             ['Y', 'autopilot plan: fastest, longer, economy'],
             ['L', 'autoland on the small body below'],
             ['U', 'anchor to the surface, or let go'],
-            [',  .', 'time warp down, up'],
         ],
     ],
     [
@@ -88,14 +87,15 @@ const CONTROLS = [
     [
         'VIEW AND GAME',
         [
+            [',  .', 'time warp down, up'],
             ['V', 'cockpit or outside view'],
             ['M', 'nav map'],
             ['[  ]', 'camera focus: previous, next body'],
             ['Drag', 'turn the camera, or look around the cockpit'],
             ['Scroll', 'zoom the camera'],
             ['P', 'pause'],
-            ['Shift + P', 'save'],
-            ['Shift + M', 'sound on, off'],
+            ['Shift P', 'save'],
+            ['Shift M', 'sound on, off'],
             ['H', 'this card'],
             ['Enter', 'close a screen, or take a replacement ship'],
         ],
@@ -508,7 +508,7 @@ function startScreen(game) {
     if (game.menu === 'explore') {
         return {
             title: 'EXPLORATION',
-            subtitle: 'Free flight from any station: no contracts, no lease, free fuel at every dock',
+            subtitle: 'Free flight: no contracts, free fuel at every dock',
             rows: [
                 {key: 'C', text: 'Ship', detail: SHIP_CLASSES[game.shipClass].name},
                 {section: 'START FROM'},
@@ -550,10 +550,10 @@ function screenOf(game) {
                     .../** @type {string[][]} */ (keys).map(([key, text]) => ({key, text})),
                 ]),
                 {section: 'FIRST JOURNEY'},
-                ...STEPS.map((step, i) => ({
-                    text: `${career.guide.done.includes(i) ? '✓' : '·'}  ${step.text}`,
-                    tone: /** @type {Tone} */ (career.guide.done.includes(i) ? 'good' : 'normal'),
-                })),
+                {
+                    text: `${career.guide.done.length} of ${STEPS.length} steps done${career.guide.done.length === STEPS.length ? ': well flown' : ''}`,
+                    tone: /** @type {Tone} */ (career.guide.done.length === STEPS.length ? 'good' : 'normal'),
+                },
                 {gap: true},
                 {key: '1', text: career.guide.hidden ? 'Show the next-step hint' : 'Hide the next-step hint'},
             ],

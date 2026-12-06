@@ -66,13 +66,19 @@ test('WGSL lives only in ui/shaders', () => {
 });
 
 test('there are no image assets: everything is procedural', () => {
+    // README screenshots in docs/screenshots document the game; the game never loads them and the build leaves them out.
     const images = walk(ROOT).filter(
         (p) =>
             !p.startsWith('node_modules') &&
             !p.startsWith('.git') &&
             !p.startsWith('dist') &&
             !p.startsWith('.direnv') &&
+            !p.startsWith('docs/screenshots/') &&
             /\.(png|jpe?g|gif|webp|avif|ktx2?|dds|hdr|exr)$/i.test(p),
     );
     assert.deepEqual(images, []);
+    const sources = walk(join(ROOT, 'src')).filter((p) => p.endsWith('.js') && !p.endsWith('.test.js'));
+    for (const file of sources) {
+        assert.ok(!/screenshots\//.test(readFileSync(join(ROOT, 'src', file), 'utf8')), `${file} must not load screenshots`);
+    }
 });

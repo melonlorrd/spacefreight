@@ -73,7 +73,7 @@ This is the only place where plans live. The other docs describe what has been d
     - a right column for caution, target, autopilot, surface and contracts
     - modal screens over a dimmed backdrop
 
-    Panels hold labelled rows with aligned values, units and gauges, with rounded corners. Markers are kept off panels. Key help moves to a controls card (F1).
+    Panels hold labelled rows with aligned values, units and gauges, with rounded corners. Markers are kept off panels. Key help moves to a controls card (H).
 - **Ships by engineering:** each hull is laid out the way its drive needs:
     - pressure vessels with domed ends
     - open trusses
@@ -85,6 +85,18 @@ This is the only place where plans live. The other docs describe what has been d
 
     Rounded and bevelled parts replace sharp boxes, and there is more detail: hatches, antennas, lights and lettering-free markings.
 - **Done when:** no two HUD elements overlap at 1280x720 through 3024x1690, nor with touch controls; stars are visible in every view; `check` passes and Safari shows no errors.
+
+## M7: Second pass (done)
+
+- **Name:** SpaceFreight (package and repository `spacefreight`).
+- **Keys:** a key map with no function keys, Esc or Ctrl, which the browser would take. Shift turns the rotation keys into RCS translation. The controls card has one action per row, in two columns.
+- **HUD:** one notice box with a maximum width, and the warp range allowed here shown in the status strip.
+- **Autopilot:** the fastest plan flies a true flip-and-burn, with warp dropped while the ship turns.
+- **Thrust you can see:** RCS jets on the hull from the real torque and translation, a THRUST marker, and RCS FIRING in the DRIVE panel.
+- **Anti-aliasing:** 4x MSAA on the 3D scene.
+- **Cockpit:** an enclosed cabin with small framed windows.
+- **Exploration mode:** start from any station in any ship, free berths, no penalty for losses, and a logbook. Saves move to version 2, with a migration from version 1.
+- **Docs:** a README for players, with screenshots.
 
 ## Open questions
 
