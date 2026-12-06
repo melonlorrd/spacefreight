@@ -20,6 +20,7 @@ import {DUST_FLOATS} from './shaders/dust.js';
 import {PLUME_FLOATS} from './shaders/plume.js';
 import {MAX_JETS, RCS_FLOATS} from './shaders/rcs.js';
 import {ROCK_FLOATS} from './shaders/rock.js';
+import {SHADOW_SIZE} from './shaders/shadow.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -413,4 +414,57 @@ export function rcsUniforms(game, pose, seconds) {
         data.set([...jet.position, jet.strength, ...jet.exhaust, length * (0.5 + 0.5 * jet.strength)], 24 + i * 8);
     }
     return {data, count: jets.length};
+}
+
+/** The shadow box's half-width round the ship, as a share of its length, and near a station, m. */
+const SHADOW_REACH = 0.85;
+const STATION_SHADOW_REACH = 450;
+
+/**
+ * The sun's shadow camera: an orthographic box round the ship, looking along the sunlight, as a Shadow uniform block
+ * (view-projection matrix, then texel size, depth bias and whether shadows are on). Camera-relative, like everything.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {boolean} nearStation
+ */
+export function shadowUniforms(game, pose, nearStation) {
+    const data = new Float32Array(20);
+    const ship = game.ship;
+    if (!game.started || game.camera.view === 'cockpit') {
+        return data;
+    }
+    const sun = sunlight(game.bodies, game.states, ship.position).direction;
+    const reach = nearStation ? STATION_SHADOW_REACH : Math.max(30, ship.length * SHADOW_REACH);
+    const centre = ship.position.map((p, k) => p - pose.eye[k]);
+    // Light axes: z toward the Sun, x and y across the beam.
+    const z = sun;
+    const helper = Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const x = unit3(cross3(helper, z));
+    const y = cross3(z, x);
+    const dot = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // Orthographic: x and y to [-1, 1] over ±reach about the centre; depth 0 nearest the Sun, 1 at 4·reach.
+    const s = 1 / reach;
+    const depth = 1 / (4 * reach);
+    const toward = 2 * reach;
+    const m = [
+        x[0] * s,
+        y[0] * s,
+        -z[0] * depth,
+        0,
+        x[1] * s,
+        y[1] * s,
+        -z[1] * depth,
+        0,
+        x[2] * s,
+        y[2] * s,
+        -z[2] * depth,
+        0,
+        -dot(x, centre) * s,
+        -dot(y, centre) * s,
+        (dot(z, centre) + toward) * depth,
+        1,
+    ];
+    data.set(m, 0);
+    data.set([(2 * reach) / SHADOW_SIZE, 0.0015, 1, 0], 16);
+    return data;
 }

@@ -2,6 +2,7 @@
 // with crater detail finer than the mesh added per pixel.
 
 import {FRAME_WGSL, NOISE_WGSL} from './common.js';
+import {SHADOW_WGSL} from './shadow.js';
 
 /** Floats in the Rock uniform block; must match ROCK_WGSL. */
 export const ROCK_FLOATS = 36;
@@ -9,6 +10,7 @@ export const ROCK_FLOATS = 36;
 export const ROCK_WGSL = /* wgsl */ `
 ${FRAME_WGSL}
 ${NOISE_WGSL}
+${SHADOW_WGSL}
 
 struct Rock {
     // body to world rotation with camera-relative translation
@@ -78,7 +80,7 @@ fn fragmentMain(in: Varyings) -> @location(0) vec4f {
     let mu = max(dot(n, v), 1e-3);
     let phase = acos(clamp(dot(l, v), -1.0, 1.0));
     let surge = 1.0 + 0.4 * exp(-phase / 0.06);
-    var radiance = albedo / PI * rock.sun.w * (2.0 * mu0 / (mu0 + mu)) * surge;
+    var radiance = albedo / PI * rock.sun.w * (2.0 * mu0 / (mu0 + mu)) * surge * sunVisible(in.world, normalize(in.normal));
     let mus = max(dot(n, rock.shine.xyz), 0.0);
     radiance += albedo / PI * rock.shine.w * 2.0 * mus / (mus + mu);
     return vec4f(preExpose(radiance), 1.0);

@@ -11,7 +11,7 @@ export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, liver
 /** Added to a material id for surfaces inside the cabin, which the cabin lamps light. */
 export const INTERIOR = 8;
 
-const SEGMENTS = 48;
+const SEGMENTS = 72;
 
 /** Where each class's RCS quads sit: radius and height on the hull, pod size and the first quad's angle. */
 const RCS_QUADS = {
@@ -1075,7 +1075,7 @@ function builder() {
                 d[0] * helper[1] - d[1] * helper[0],
             ]);
             const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-            const sides = 10;
+            const sides = 12;
             const start = positions.length / 3;
             for (let k = 0; k <= sides; k++) {
                 const t = (k / sides) * Math.PI * 2;

@@ -4,13 +4,13 @@ Space is shared. Other ships work the same lanes, rival companies compete for th
 
 ## How space combat differs
 
-| On Earth | In space |
-| --- | --- |
-| Terrain to hide behind | Nowhere to hide. A lit drive is visible across the solar system, and a coasting hull still glows at about 300 K against a 3 K sky. |
-| Shots arrive almost at once | Shots take minutes. A 20 km/s slug needs 50 s to cross 1,000 km. A ship accelerating at 0.3 g moves 3.7 km sideways in that time, so long shots miss anything that manoeuvres. |
-| Friction stops you | Nothing stops you but your own drive. Breaking off a fight costs as much Δv as starting it, and the loser is often the one who runs dry. |
-| Armour soaks damage | Hits break systems: the drive, the RCS, radiators, tanks, the hull and the crew. Heat matters, because a ship that cannot shed heat cooks. |
-| Missiles are fast and expendable | Missiles are small spacecraft: high thrust but limited Δv. A ship can outrun one, make it burn dry chasing, or shoot it down at close range. |
+| On Earth                         | In space                                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Terrain to hide behind           | Nowhere to hide. A lit drive is visible across the solar system, and a coasting hull still glows at about 300 K against a 3 K sky.                                             |
+| Shots arrive almost at once      | Shots take minutes. A 20 km/s slug needs 50 s to cross 1,000 km. A ship accelerating at 0.3 g moves 3.7 km sideways in that time, so long shots miss anything that manoeuvres. |
+| Friction stops you               | Nothing stops you but your own drive. Breaking off a fight costs as much Δv as starting it, and the loser is often the one who runs dry.                                       |
+| Armour soaks damage              | Hits break systems: the drive, the RCS, radiators, tanks, the hull and the crew. Heat matters, because a ship that cannot shed heat cooks.                                     |
+| Missiles are fast and expendable | Missiles are small spacecraft: high thrust but limited Δv. A ship can outrun one, make it burn dry chasing, or shoot it down at close range.                                   |
 
 These shape the game:
 
@@ -21,12 +21,12 @@ These shape the game:
 
 ## Sensors
 
-| Contact | Detected out to | Why |
-| --- | --- | --- |
-| A ship with its drive lit | Anywhere in the solar system | Jet power of megawatts to terawatts |
-| A coasting ship | 50,000 km | Thermal glow of a warm hull |
-| A missile under thrust | 20,000 km | A small, hot drive |
-| A coasting missile or slug | 2,000 km | Close-in radar |
+| Contact                    | Detected out to              | Why                                 |
+| -------------------------- | ---------------------------- | ----------------------------------- |
+| A ship with its drive lit  | Anywhere in the solar system | Jet power of megawatts to terawatts |
+| A coasting ship            | 50,000 km                    | Thermal glow of a warm hull         |
+| A missile under thrust     | 20,000 km                    | A small, hot drive                  |
+| A coasting missile or slug | 2,000 km                     | Close-in radar                      |
 
 Contacts appear in a SENSORS panel with range, closing speed and threat, and as markers on screen and on the map.
 
@@ -38,22 +38,22 @@ Within 200,000 km of the player, other ships, missiles and slugs are flown in th
 
 ## Weapons
 
-| Weapon | What it is | Numbers |
-| --- | --- | --- |
-| Defence guns | Two turrets of rapid-firing cannon (one on the tug), automatic. They fire at missiles inside 5 km. | Kill chance 60% a second per turret against a missile closing at 2 km/s, falling as 2 km/s ÷ closing speed. 6,000 rounds. |
-| Missiles | Guided, 400 kg, a solid drive at 15 g with 12 km/s of Δv, proportional navigation (N = 4). They hit inside 30 m and burn out to drift harmlessly. | Torch 8, tug 2, hauler none. |
-| Coilgun | A spinal mass driver firing 2 kg slugs at 20 km/s along the nose. | Every 4 s, 60 slugs; 50 MJ of waste heat a shot; recoil 40 kN·s. Torch only, or fitted as an upgrade. |
+| Weapon       | What it is                                                                                                                                        | Numbers                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Defence guns | Two turrets of rapid-firing cannon (one on the tug), automatic. They fire at missiles inside 5 km.                                                | Kill chance 60% a second per turret against a missile closing at 2 km/s, falling as 2 km/s ÷ closing speed. 6,000 rounds. |
+| Missiles     | Guided, 400 kg, a solid drive at 15 g with 12 km/s of Δv, proportional navigation (N = 4). They hit inside 30 m and burn out to drift harmlessly. | Torch 8, tug 2, hauler none.                                                                                              |
+| Coilgun      | A spinal mass driver firing 2 kg slugs at 20 km/s along the nose.                                                                                 | Every 4 s, 60 slugs; 50 MJ of waste heat a shot; recoil 40 kN·s. Torch only, or fitted as an upgrade.                     |
 
 ## Damage
 
 - **Where a hit lands:** along the hull, weighted by the cross-section the shot sees.
 - **What it breaks:**
 
-    | Hull section | Slug | Missile |
-    | --- | --- | --- |
-    | Aft third (drive) | drive −35% | drive −60%, radiators −30% |
+    | Hull section                    | Slug                                      | Missile                                              |
+    | ------------------------------- | ----------------------------------------- | ---------------------------------------------------- |
+    | Aft third (drive)               | drive −35%                                | drive −60%, radiators −30%                           |
     | Middle third (tanks, radiators) | radiators −30%, 10% of reaction mass lost | radiators −50%, 25% of reaction mass lost, hull −20% |
-    | Forward third (crew) | hull −30%, life support −20% | hull −50%, life support −40% |
+    | Forward third (crew)            | hull −30%, life support −20%              | hull −50%, life support −40%                         |
 
 - **Losing the ship:** a hull at 0% is lost, as in any other loss.
 - **Raiders** take damage the same way. A raider whose drive is gone, or whose hull is under 30%, surrenders.

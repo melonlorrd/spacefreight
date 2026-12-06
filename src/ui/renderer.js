@@ -17,6 +17,7 @@ import {
     plumeUniforms,
     rcsUniforms,
     rockUniforms,
+    shadowUniforms,
     shipUniforms,
     stationUniforms,
     wreckUniforms,
@@ -29,6 +30,7 @@ import {PLUME_FLOATS, PLUME_WGSL} from './shaders/plume.js';
 import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
 import {JET_SPRITES, RCS_FLOATS, RCS_WGSL} from './shaders/rcs.js';
 import {ROCK_FLOATS, ROCK_WGSL} from './shaders/rock.js';
+import {SHADOW_BYTES, SHADOW_CASTER_WGSL, SHADOW_SIZE} from './shaders/shadow.js';
 import {SHIP_WGSL} from './shaders/ship.js';
 import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
 
@@ -244,6 +246,45 @@ export function createRenderer({device, context, format}, report) {
         label: 'rcs',
     });
     const rcsBuffer = uniform(RCS_FLOATS * 4, 'rcs jets');
+    // Sun shadows: a depth-only pass of the hulls from the Sun into a fixed-size map that ships and rocks sample.
+    const casterModule = shader(SHADOW_CASTER_WGSL, 'shadow caster');
+    const casterPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module: casterModule,
+            entryPoint: 'vertexMain',
+            buffers: [{arrayStride: 12, attributes: [{shaderLocation: 0, offset: 0, format: 'float32x3'}]}],
+        },
+        primitive: {topology: 'triangle-list', cullMode: 'none'},
+        depthStencil: {format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less'},
+        label: 'shadow caster',
+    });
+    const shadowMap = device.createTexture({
+        size: [SHADOW_SIZE, SHADOW_SIZE],
+        format: 'depth32float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        label: 'shadow map',
+    });
+    const shadowView = shadowMap.createView();
+    const shadowSampler = device.createSampler({compare: 'less', magFilter: 'linear', minFilter: 'linear', label: 'shadow'});
+    const shadowBuffer = uniform(SHADOW_BYTES, 'shadow');
+    const casterLight = device.createBindGroup({
+        layout: casterPipeline.getBindGroupLayout(0),
+        entries: [{binding: 0, resource: {buffer: shadowBuffer}}],
+    });
+    /** @param {GPUBuffer} buffer */
+    const casterGroup = (buffer) =>
+        device.createBindGroup({layout: casterPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]});
+    /** @param {GPURenderPipeline} pipeline */
+    const receiverGroup = (pipeline) =>
+        device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(2),
+            entries: [
+                {binding: 0, resource: shadowView},
+                {binding: 1, resource: shadowSampler},
+                {binding: 2, resource: {buffer: shadowBuffer}},
+            ],
+        });
     const orbits = beltOrbits();
     const orbitBuffer = device.createBuffer({
         size: orbits.data.byteLength,
@@ -322,6 +363,11 @@ export function createRenderer({device, context, format}, report) {
         entries: [{binding: 0, resource: {buffer: bodyBuffer}}],
     });
     const shipFrame = frameGroup(shipPipeline);
+    const shipShadow = receiverGroup(shipPipeline);
+    const rockShadow = receiverGroup(rockPipeline);
+    const shipCaster = casterGroup(shipBuffer);
+    const stationCasters = stationBuffers.map(casterGroup);
+    const wreckCasters = wreckBuffers.map(casterGroup);
     const shipData = device.createBindGroup({
         layout: shipPipeline.getBindGroupLayout(1),
         entries: [{binding: 0, resource: {buffer: shipBuffer}}],
@@ -404,7 +450,8 @@ export function createRenderer({device, context, format}, report) {
         device.queue.writeBuffer(frameBuffer, 0, frameUniforms(game, pose, size, seconds));
         const bodies = bodyInstances(game, pose, size);
         device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
-        device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
+        const shipBlock = shipUniforms(game, pose);
+        device.queue.writeBuffer(shipBuffer, 0, shipBlock);
         device.queue.writeBuffer(beltBuffer, 0, beltUniforms(game, pose));
         const jets = game.camera.view === 'cockpit' ? null : rcsUniforms(game, pose, seconds);
         if (jets) {
@@ -432,7 +479,34 @@ export function createRenderer({device, context, format}, report) {
         device.queue.writeBuffer(meteringBuffer, 0, Float32Array.of(Math.min(dt, 0.25), SKY_KEY, SUBJECT_WHITE, 0));
         device.queue.writeBuffer(gradeBuffer, 0, Float32Array.of(BLOOM_STRENGTH / BLOOM_LEVELS, GRAIN, seconds % 1000, VIGNETTE));
 
+        const shipAt = [shipBlock[12], shipBlock[13], shipBlock[14]];
+        const nearStation = stations.some(({data}) => Math.hypot(data[12] - shipAt[0], data[13] - shipAt[1], data[14] - shipAt[2]) < 1500);
+        const light = shadowUniforms(game, pose, nearStation);
+        device.queue.writeBuffer(shadowBuffer, 0, light);
         const encoder = device.createCommandEncoder();
+        const caster = encoder.beginRenderPass({
+            colorAttachments: [],
+            depthStencilAttachment: {view: shadowView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1},
+        });
+        if (light[18] > 0) {
+            caster.setPipeline(casterPipeline);
+            caster.setBindGroup(0, casterLight);
+            /** @param {ReturnType<typeof uploadMesh>} mesh @param {GPUBindGroup} group */
+            const cast = (mesh, group) => {
+                caster.setBindGroup(1, group);
+                caster.setVertexBuffer(0, mesh.positions);
+                caster.setIndexBuffer(mesh.indices, 'uint32');
+                caster.drawIndexed(mesh.count);
+            };
+            cast(hullFor(game.ship), shipCaster);
+            for (const {index} of stations) {
+                cast(stationMeshes[index], stationCasters[index]);
+            }
+            for (const k of wrecks.keys()) {
+                cast(hulkMesh, wreckCasters[k]);
+            }
+        }
+        caster.end();
         const scene = encoder.beginRenderPass({
             colorAttachments: [
                 {
@@ -456,6 +530,7 @@ export function createRenderer({device, context, format}, report) {
         if (wrecks.length > 0) {
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
             scene.setVertexBuffer(0, hulkMesh.positions);
             scene.setVertexBuffer(1, hulkMesh.normals);
             scene.setVertexBuffer(2, hulkMesh.materials);
@@ -468,6 +543,7 @@ export function createRenderer({device, context, format}, report) {
         if (stations.length > 0) {
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
             for (const {index} of stations) {
                 const mesh = stationMeshes[index];
                 scene.setBindGroup(1, stationGroups[index]);
@@ -481,6 +557,7 @@ export function createRenderer({device, context, format}, report) {
         if (bodies.rocks.length > 0) {
             scene.setPipeline(rockPipeline);
             scene.setBindGroup(0, rockFrame);
+            scene.setBindGroup(2, rockShadow);
             for (const index of bodies.rocks) {
                 const entry = rockFor(game.bodies[index]);
                 scene.setBindGroup(1, entry.group);
@@ -507,6 +584,7 @@ export function createRenderer({device, context, format}, report) {
             const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hullFor(game.ship);
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
             scene.setBindGroup(1, shipData);
             scene.setVertexBuffer(0, mesh.positions);
             scene.setVertexBuffer(1, mesh.normals);

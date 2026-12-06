@@ -1,10 +1,12 @@
 // WGSL for ships: PBR shading under hard sunlight and planetshine, with procedural panel seams, wear and lit ports.
 
 import {FRAME_WGSL, NOISE_WGSL} from './common.js';
+import {SHADOW_WGSL} from './shadow.js';
 
 export const SHIP_WGSL = /* wgsl */ `
 ${FRAME_WGSL}
 ${NOISE_WGSL}
+${SHADOW_WGSL}
 
 struct Ship {
     // body to world rotation with camera-relative translation
@@ -61,8 +63,12 @@ struct Material {
     emission: vec3f,
 };
 
-/** Panel seams: a grid wrapped around the hull, cut by cellular breaks so plates differ in size. */
-fn seams(p: vec3f, n: vec3f) -> f32 {
+/**
+ * Hull plating, in metres on the hull: plates 2.4 m by 1.6 m wrapped round the axis in staggered rows (flat ends get a
+ * plain grid). Returns the seam (x, 1 on a seam), the plate's own height and tint (y, -1 to 1), a rivet (z, 1 on a
+ * rivet head) and a hatch outline (w, 1 on the outline of the odd plate that is a hatch).
+ */
+fn plating(p: vec3f, n: vec3f) -> vec4f {
     let angle = atan2(p.y, p.x);
     let radius = length(p.xy);
     var uv = vec2f(angle * radius, p.z);
@@ -72,9 +78,35 @@ fn seams(p: vec3f, n: vec3f) -> f32 {
     let plate = vec2f(2.4, 1.6);
     let cell = uv / plate;
     let offset = floor(cell.y) * 0.5;
+    let id = floor(vec2f(cell.x + offset, cell.y));
     let f = fract(vec2f(cell.x + offset, cell.y));
-    let edge = min(min(f.x, 1.0 - f.x) * plate.x, min(f.y, 1.0 - f.y) * plate.y);
-    return 1.0 - smoothstep(0.015, 0.05, edge);
+    let local = f * plate;
+    let edge = min(min(local.x, plate.x - local.x), min(local.y, plate.y - local.y));
+    let seam = 1.0 - smoothstep(0.015, 0.05, edge);
+    let h = hash33(vec3i(vec2i(id), 7), 911u);
+    // Rivets every 0.2 m along each seam, 3 cm in from it.
+    let along = select(local.y, local.x, min(local.y, plate.y - local.y) < min(local.x, plate.x - local.x));
+    let pitch = abs(fract(along / 0.2) - 0.5) * 0.2;
+    let rivet = (1.0 - smoothstep(0.008, 0.014, length(vec2f(pitch, edge - 0.03)))) * step(0.02, edge);
+    // About one plate in twelve is an access hatch: a thin outline inset 12 cm.
+    let hatch = select(0.0, 1.0 - smoothstep(0.006, 0.014, abs(edge - 0.12)), h.x < 0.08);
+    return vec4f(seam, h.y * 2.0 - 1.0, rivet, hatch);
+}
+
+/**
+ * Bends a normal by the screen-space slope of a height field (Mikkelsen 2010): bump lighting without a texture.
+ * Must run in uniform control flow, as it takes derivatives.
+ */
+fn bump(n: vec3f, world: vec3f, height: f32) -> vec3f {
+    let dp1 = dpdx(world);
+    let dp2 = dpdy(world);
+    let dh1 = dpdx(height);
+    let dh2 = dpdy(height);
+    let r1 = cross(dp2, n);
+    let r2 = cross(n, dp1);
+    let det = dot(dp1, r1);
+    let gradient = sign(det) * (dh1 * r1 + dh2 * r2);
+    return normalize(abs(det) * n - gradient);
 }
 
 fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
@@ -136,7 +168,12 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
         }
     }
     if (id == 0u || id == 5u) {
-        m.albedo *= 1.0 - 0.45 * seams(p, n);
+        let plates = plating(p, n);
+        // Seams and hatch outlines dark; each plate a shade of its own; grime streaked along the thrust axis.
+        let streak = smoothstep(0.1, 0.7, fbm(vec3f(p.x * 3.0, p.y * 3.0, p.z * 0.25), seed + 6u, 4.0));
+        m.albedo *= (1.0 - 0.45 * plates.x) * (1.0 - 0.5 * plates.w) * (1.0 + 0.05 * plates.y) * (1.0 - 0.18 * streak);
+        m.roughness = clamp(m.roughness + 0.08 * plates.y - 0.15 * plates.z, 0.05, 1.0);
+        m.metallic = mix(m.metallic, 0.9, plates.z);
     }
     return m;
 }
@@ -167,6 +204,12 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     if (!front) {
         n = -n;
     }
+    // Raised plates, sunken seams and domed rivets as a bump; only the hull plating has it.
+    let plates = plating(in.local, in.localNormal);
+    let id = in.material % INTERIOR;
+    let plated = select(0.0, 1.0, id == 0u || id == 5u);
+    let height = plated * (0.004 * (1.0 - plates.x) * (1.0 + 0.5 * plates.y) - 0.004 * plates.w + 0.006 * plates.z);
+    n = bump(n, in.world, height);
     let v = normalize(-in.world);
     let m = materialOf(in.material % INTERIOR, in.local, in.localNormal);
     var sunlit = ship.sun.w;
@@ -175,6 +218,9 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
         let rotation = mat3x3f(ship.model[0].xyz, ship.model[1].xyz, ship.model[2].xyz);
         let sunInCabin = transpose(rotation) * ship.sun.xyz;
         sunlit *= smoothstep(0.25, 0.55, dot(sunInCabin, CANOPY_AXIS));
+    }
+    if (in.material < INTERIOR) {
+        sunlit *= sunVisible(in.world, n);
     }
     var radiance = brdf(m, n, v, ship.sun.xyz) * sunlit;
     if (in.material >= INTERIOR) {

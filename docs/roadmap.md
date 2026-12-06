@@ -102,8 +102,7 @@ This is the only place where plans live. The other docs describe what has been d
 
 - **Look:**
     - sun shadows on ships, stations and rocks
-    - ambient occlusion baked into the hull meshes
-    - surface detail in the shader: raised plates, rivets, hatches, scorch and vent streaks, warning stripes, bump lighting
+    - surface detail in the shader: raised plates, rivets, hatches, grime streaks, bump lighting
     - smoother hulls
 - **Traffic:** ships at every station and in the lanes, in company liveries, on the map ([combat.md](combat.md)).
 - **Rivals:** offers taken by other companies, claim jumping, market dumping and sabotage.

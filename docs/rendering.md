@@ -162,6 +162,25 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 - **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
 - **g-load:** the view sinks and shakes under g.
 
+### Sun shadows
+
+- **Casters:** a depth-only pass draws the hull, any station near enough to see and any disabled ship from the Sun's direction into a 2048² shadow map.
+- **The light's box:** orthographic, centred on the ship, 0.85 of its length to each side (at least 30 m), or 450 m near a station so its ring and hub shadow too. That is about 4 to 6 cm a texel on a ship.
+- **Receivers:** ships, stations and rocks sample the map with a 3x3 filter, offset two texels along the normal so nothing shadows itself. A ship casts its shadow on the asteroid below it.
+- **The cockpit** keeps its canopy approximation and is not shadow-mapped.
+
+### Hull detail
+
+The hull plating is drawn in the shader, with no textures and no extra triangles:
+
+- **Plates:** 2.4 by 1.6 m, in staggered rows round the hull. Each is raised slightly and tinted a shade of its own.
+- **Seams:** dark, sunken lines between the plates.
+- **Rivets:** domed heads every 20 cm along each seam.
+- **Hatches:** about one plate in twelve has a hatch outline.
+- **Grime:** streaked along the thrust axis.
+
+The height of plates, seams and rivets bends the lighting through screen-space bump mapping (Mikkelsen 2010). Lathed parts use 72 segments round and tubes 12 sides, so curves stay smooth up close.
+
 ### RCS jets
 
 - **Which nozzles fire:** every RCS quad has four nozzles: two round the hull, one fore and one aft (`rcsNozzles`). Each frame, the flight records the torque and translation the thrusters gave. A nozzle fires if its push helps the translation, or if its moment carries at least half the best share of the torque asked for.
