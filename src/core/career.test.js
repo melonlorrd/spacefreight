@@ -278,13 +278,16 @@ test('exploration: start anywhere, free berth, no penalty, a logbook, and saves 
     assert.deepEqual(restored.career.visited, game.career.visited);
 });
 
-test('a version-1 save is upgraded to a career based at home', () => {
+test('a version-1 save is upgraded step by step to the current version', () => {
     const doc = JSON.parse(JSON.stringify(buildSave(docked())));
     doc.version = 1;
     delete doc.career.mode;
     delete doc.career.base;
     delete doc.career.visited;
+    delete doc.career.rivals;
+    delete doc.ship.weapons;
     const game = restoreGame(doc);
+    assert.equal(game.ship.weapons.missiles, 8, 'and through version 3: the torch gets its missiles');
     assert.equal(game.career.mode, 'career');
     assert.equal(game.career.base, 0);
     assert.deepEqual(game.career.visited, []);

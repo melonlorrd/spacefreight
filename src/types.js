@@ -66,7 +66,7 @@
  *   zoom: number, start: Home | null, cycleClass: boolean, digit: number | null, flip: boolean, targetNext: boolean,
  *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
  *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean, dock: boolean, comms: boolean,
- *   mine: boolean, save: boolean, resume: boolean, help: boolean}} Controls
+ *   mine: boolean, save: boolean, resume: boolean, help: boolean, fireMissile: boolean, fireGun: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
@@ -142,7 +142,7 @@
  * state of its crew and systems. step is the integrator's next step size; lost is why the ship was lost, if it was.
  * @typedef {{classId: ShipClassId, position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number,
  *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, towMass: number,
- *   firing: {torque: Vec3, translate: Vec3}, cargo: Cargo, kit: Kit,
+ *   firing: {torque: Vec3, translate: Vec3}, weapons: {missiles: number, slugs: number, rounds: number}, cargo: Cargo, kit: Kit,
  *   upgrades: string[], docked: number | null, thrust: number,
  *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
  *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
@@ -152,7 +152,7 @@
  * Something the ship can fly to: a body of the game (planet, moon, named or loaded charted asteroid), a charted body
  * not yet loaded (an index into the charted catalogue), or a station.
  * A wreck's index is its contract's id.
- * @typedef {{kind: 'body' | 'charted' | 'station' | 'wreck', index: number}} TargetRef
+ * @typedef {{kind: 'body' | 'charted' | 'station' | 'wreck' | 'raider', index: number}} TargetRef
  *
  * The transfer autopilot. accel is the most it may push, m/s^2; stretch trades time for Δv (1 = fastest); tgo is
  * the time to go and eta the arrival time, both from the last guidance update.
@@ -202,8 +202,19 @@
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
- *   overlay: 'comms' | 'market' | 'help' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
- *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore'}} Game
+ *   overlay: 'comms' | 'market' | 'help' | 'hail' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
+ *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat}} Game
+ *
+ * A raider, a missile and a coilgun slug in a fight, all relative to the player in the player's free-fall frame.
+ * stance: closing to hail, hailing, attacking, leaving after being paid, breaking off, surrendered or destroyed.
+ * @typedef {{position: Vec3, velocity: Vec3, heading: Vec3, throttle: number, deltaV: number,
+ *   stance: 'approach' | 'hail' | 'hostile' | 'leaving' | 'broken' | 'surrendered' | 'destroyed', hull: number,
+ *   drive: number, missiles: number, slugs: number, cooldown: number, launch: number, hailed: number}} Raider
+ * @typedef {{owner: 'player' | 'raider', position: Vec3, velocity: Vec3, deltaV: number}} Missile
+ * @typedef {{owner: 'player' | 'raider', position: Vec3, velocity: Vec3, age: number}} Slug
+ * The state of a fight, and when the next chance of one comes; flashes are explosions and hits, fading.
+ * @typedef {{raider: Raider | null, missiles: Missile[], slugs: Slug[], flashes: {position: Vec3, age: number,
+ *   size: number}[], next: number, cooldown: number}} Combat
  */
 
 export {};

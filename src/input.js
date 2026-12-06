@@ -149,6 +149,8 @@ export function createInput(surface) {
                 save: shift && once('KeyP'),
                 resume: once('Digit3'),
                 help: once('KeyH'),
+                fireMissile: once('KeyJ'),
+                fireGun: once('KeyI'),
             };
             if (pad) {
                 mergeGamepad(controls, pad);

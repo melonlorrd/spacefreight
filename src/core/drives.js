@@ -125,3 +125,12 @@ export function cylinderInertia(mass, length, radius) {
     const transverse = (mass * (3 * radius * radius + length * length)) / 12;
     return [transverse, transverse, (mass * radius * radius) / 2];
 }
+
+/** Weapons each class carries: missiles, coilgun slugs and defence turrets (docs/combat.md). */
+export const WEAPONS = {
+    tug: {missiles: 2, slugs: 0, turrets: 1},
+    hauler: {missiles: 0, slugs: 0, turrets: 2},
+    torch: {missiles: 8, slugs: 60, turrets: 2},
+};
+/** Defence-gun rounds every ship carries. */
+export const PD_ROUNDS = 6000;

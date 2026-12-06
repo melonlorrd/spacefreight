@@ -17,6 +17,7 @@ import {
 import {bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
 import {createCareer, deliverAtHome, mineAction, rideStation, screenChoice, stepCareer, toggleDock} from './career.js';
+import {answerHail, createCombat, fireCoilgun, fireMissile, stepCombat} from './combat.js';
 import {updateCrew} from './crew.js';
 import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
@@ -54,6 +55,8 @@ const IMPACT_FRACTION = 0.05;
 const NOMINAL_FRAME = 1 / 60;
 /** Number keys 1 to 8 pick these attitude holds when no screen is open. */
 const HOLD_KEYS = /** @type {const} */ (['prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'target', 'antitarget']);
+/** Inside this range a fight is flown at 10x at most, m. */
+const COMBAT_CLOSE = 5_000_000;
 /** Notices stay this many real seconds, and at most this many at once. */
 const NOTICE_TIME = 5;
 const MAX_NOTICES = 5;
@@ -91,6 +94,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         saveAvailable: false,
         notices: [],
         menu: 'main',
+        combat: createCombat(time),
     };
 }
 
@@ -166,6 +170,7 @@ export function stepGame(game, controls, realDt) {
             translate,
         });
     }
+    stepCombat(game, simDt);
     game.time += simDt;
     updateStates(game.bodies, game.time, game.states);
     rideStation(game);
@@ -211,6 +216,15 @@ export function warpLimit(game) {
         limit = Math.min(limit, WARP_LEVELS.indexOf(cruising ? CRUISE_WARP : BURN_WARP));
     }
     limit = Math.min(limit, levelFor(autopilotFrameLimit(game)));
+    // A fight is flown at 100x at most, and at 10x once it is close.
+    const raider = game.combat.raider;
+    if (raider && raider.stance !== 'destroyed' && raider.stance !== 'surrendered') {
+        const range = Math.hypot(...raider.position);
+        limit = Math.min(limit, WARP_LEVELS.indexOf(range < COMBAT_CLOSE ? 10 : 100));
+    }
+    if (game.combat.missiles.length > 0) {
+        limit = Math.min(limit, WARP_LEVELS.indexOf(10));
+    }
     const body = game.bodies[central];
     const state = game.states[central];
     const r = ship.position.map((p, k) => p - state.position[k]);
@@ -306,6 +320,7 @@ function respawn(game) {
 /** @param {Game} game */
 function deliverShip(game) {
     deliverAtHome(game);
+    game.combat = createCombat(game.time);
     game.camera = createRig();
     game.autopilot = {...createAutopilot(), accel: game.autopilot.accel, stretch: game.autopilot.stretch};
     game.warpIndex = 0;
@@ -368,11 +383,23 @@ function stepPilot(game, controls, dt) {
         game.overlay = game.overlay === 'comms' ? (ship.docked !== null ? 'market' : null) : 'comms';
         game.page = 'main';
     }
-    if (controls.digit !== null && game.overlay) {
+    if (controls.digit !== null && game.overlay === 'hail') {
+        const message = answerHail(game, controls.digit);
+        if (message) {
+            game.overlay = null;
+            game.events.push(message);
+        }
+    } else if (controls.digit !== null && game.overlay) {
         const message = screenChoice(game, controls.digit);
         if (message) {
             game.events.push(message);
         }
+    }
+    if (controls.fireMissile) {
+        game.events.push(fireMissile(game));
+    }
+    if (controls.fireGun) {
+        game.events.push(fireCoilgun(game));
     }
     if (controls.mine) {
         game.events.push(mineAction(game));

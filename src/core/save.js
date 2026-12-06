@@ -3,6 +3,7 @@
 // step by step, by defined migrations.
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
+import {PD_ROUNDS, WEAPONS} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {createGame} from './game.js';
 import {allCharted} from './populations.js';
@@ -12,7 +13,7 @@ import {homeStation, STATIONS} from './stations.js';
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /**
  * The save document for a game: plain data only.
@@ -51,6 +52,9 @@ export function restoreGame(doc) {
     if (save.version === 2) {
         migrateFromVersion2(save);
     }
+    if (save.version === 3) {
+        migrateFromVersion3(save);
+    }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
     }
@@ -85,6 +89,10 @@ export function restoreGame(doc) {
     }
     if (!Number.isInteger(save.career.base) || save.career.base < 0 || save.career.base >= STATIONS.length) {
         throw new Error(`save has unknown base station ${JSON.stringify(save.career.base)}`);
+    }
+    const weapons = save.ship.weapons;
+    if (!weapons || !['missiles', 'slugs', 'rounds'].every((k) => Number.isFinite(weapons[k]) && weapons[k] >= 0)) {
+        throw new Error(`save has a malformed weapons load ${JSON.stringify(weapons)}`);
     }
     if (typeof save.career.rivals?.next !== 'number' || !Number.isFinite(save.career.rivals.next)) {
         throw new Error('save has a malformed rivals clock');
@@ -133,4 +141,16 @@ function migrateFromVersion2(save) {
         save.career.rivals = {next: (typeof save.time === 'number' ? save.time : 0) + 86_400};
     }
     save.version = 3;
+}
+
+/**
+ * Version 3 ships carried no weapons: each gets its class's load, full.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion3(save) {
+    if (save.ship && typeof save.ship === 'object') {
+        const load = WEAPONS[/** @type {keyof typeof WEAPONS} */ (save.shipClass)] ?? WEAPONS.torch;
+        save.ship.weapons = {missiles: load.missiles, slugs: load.slugs, rounds: PD_ROUNDS};
+    }
+    save.version = 4;
 }

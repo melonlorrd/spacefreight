@@ -55,6 +55,8 @@ export function noControls(overrides = {}) {
         save: false,
         resume: false,
         help: false,
+        fireMissile: false,
+        fireGun: false,
         ...overrides,
     };
 }
