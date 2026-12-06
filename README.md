@@ -79,6 +79,7 @@ Press **H** at any time for every control.
 | R / F · Z / X           | Throttle up/down · full/cut                                              |
 | Tab · B · L · U         | Next target · autopilot · autoland · anchor                              |
 | Space · C · /           | Dock or undock · comms board · sample and drill                          |
+| J · I                   | Fire a missile at a raider · fire the coilgun along the nose             |
 | , / .                   | Time warp slower / faster (1x up to 1,000,000x, limited when it matters) |
 | V · M · H · P           | Cockpit view · nav map · controls · pause                                |
 | Mouse                   | Drag to look around, scroll to zoom                                      |
