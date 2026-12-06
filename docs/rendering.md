@@ -163,7 +163,7 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 A Canvas2D canvas sits over the WebGPU canvas. It draws:
 
-- target brackets and labels
+- target brackets and labels; a label that would overlap one already placed is dropped (its bracket stays), with the ship and the target placed first
 - velocity vector markers (prograde, retrograde, target)
 - the navball
 - orbit and transfer MFDs, the nav map

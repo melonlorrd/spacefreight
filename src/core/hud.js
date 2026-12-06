@@ -30,6 +30,11 @@ import {AU, DEG, G0} from './units.js';
 
 /** Bodies drawn larger than this many pixels need no bracket. */
 const BRACKET_LIMIT = 6;
+/** Marker labels: offset right of the bracket, a character's width and the two lines' height, px (10 px monospace). */
+const LABEL_OFFSET = 10;
+const LABEL_CHAR = 6.2;
+const LABEL_TOP = 16;
+const LABEL_BOTTOM = 9;
 /** A moon closer than this many pixels to its planet on screen is left unlabelled. */
 const MOON_SEPARATION = 24;
 
@@ -59,7 +64,7 @@ export function buildHud(game) {
                 help: [],
             },
             panels: [],
-            markers: bodyMarkers(game, pose),
+            markers: declutter(bodyMarkers(game, pose)),
             paths: [],
             view: game.camera.view,
             alert: false,
@@ -186,7 +191,7 @@ export function buildHud(game) {
             help: HELP_LINES,
         },
         panels,
-        markers,
+        markers: declutter(markers),
         paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
         view: game.camera.view,
         alert: Boolean(ship.crashed) || caution.some((a) => a.level === 'warning'),
@@ -549,4 +554,31 @@ function bodyMarkers(game, pose) {
         markers.push({x: at.x, y: at.y, label: body.name.toUpperCase(), detail: formatDistance(at.depth), kind: 'body'});
     }
     return markers;
+}
+
+/**
+ * Markers whose labels would overlap one already placed lose their text but keep their bracket. The ship and the
+ * target are placed first, then the rest in order (planets before their moons).
+ * @param {Marker[]} markers
+ * @returns {Marker[]}
+ */
+export function declutter(markers) {
+    /** @type {number[][]} */
+    const placed = [];
+    const order = [...markers.keys()].sort((a, b) => Number(markers[b].kind === 'ship') - Number(markers[a].kind === 'ship'));
+    const out = [...markers];
+    for (const i of order) {
+        const m = markers[i];
+        if (!m.label) {
+            continue;
+        }
+        const width = Math.max(m.label.length, m.detail.length) * LABEL_CHAR;
+        const box = [m.x + LABEL_OFFSET, m.y - LABEL_TOP, m.x + LABEL_OFFSET + width, m.y + LABEL_BOTTOM];
+        if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) {
+            out[i] = {...m, label: '', detail: ''};
+        } else {
+            placed.push(box);
+        }
+    }
+    return out;
 }
