@@ -117,6 +117,35 @@ This is the only place where plans live. The other docs describe what has been d
     - a scripted fight in a test ends in a surrender
     - Safari shows the shadows and a fight with no errors
 
+## M9: Arrivals (done)
+
+Found by a headless play-test of every route: the autopilot hovers short of the Moon, Mars and Titan, flies into Phobos and contract rocks, and reports arrivals that drift into the target or away from it. The design is in [physics.md](physics.md#arrival).
+
+- Arrival by kind of target:
+    - holding station by stations and small bodies, after a trim, until the pilot takes over
+    - orbit capture at large bodies through a gate and a descent ellipse
+    - the approach side following the line of sight until close
+- Departure only for targets outside the ship's current system.
+- Economy plans solved about the shared planet inside a system.
+- Weak drives: say so where the drive cannot capture, instead of flying into the ground.
+- Saves move to version 5: the autopilot records its arrival phase. Older saves migrate with the phase taken from the mode.
+- Done when:
+    - from the home stations, tests reach a stable arrival:
+        - the torch at the Moon (orbit), Phobos (its L-point) and a charted rock, where autoland then succeeds
+        - a station, where docking then succeeds
+        - the tug at Deimos on the economy plan (a chemical tug cannot afford the shorter plans inside a well)
+    - stable means hours of coasting or holding after arrival without hitting the target
+    - a headless matrix, run by hand, also reaches Ceres, Mars, Hall Dock, Tsiolkovsky Yard and Deimos with the torch on the fastest and 2x plans, and the Moon and Phobos with the tug on economy; Titan at 0.3 g is beyond the torch's Δv and is warned
+    - with the hauler, a capture inside a planet's well is declined with the reason
+    - no arrival is ever reported on a collision course (a test drives a ship straight at a rock)
+    - Safari shows an arrival at the Moon and at a rock with no errors
+
+Later:
+
+- Low-thrust spirals for the hauler inside a planet's system: Edelbaum-style tangential thrust (Edelbaum 1961) to raise or lower the orbit, then phasing. Until then the hauler is declined there.
+- Steering round a body that lies on a flip-and-burn's straight line.
+- Contracts that fit the ship: deadlines and sites drawn from what the ship class can reach.
+
 ## Open questions
 
 - Whether to support more than one ship owned at once (a fleet) after the debt is paid.

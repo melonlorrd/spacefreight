@@ -194,6 +194,7 @@ test('timeToRadius finds the next inbound crossing', async (t) => {
         ['dropped from apoapsis', [r0, 0, 0], [0, 0.5 * vc, 0], 6.4e6, null],
         ['already below', [6e6, 0, 0], [0, 0.1 * vc, 0], 6.4e6, 0],
         ['hyperbolic flyby leaving', [r0, 0, 0], [3e3, 2 * vc, 0], 6.4e6, Infinity],
+        ['hyperbola outbound after a grazing pass', [r0, 0, 0], [3 * vc, 0.2 * vc, 0], 6.4e6, Infinity],
     ];
     for (const [name, r, v, target, want] of cases) {
         await t.test(String(name), () => {

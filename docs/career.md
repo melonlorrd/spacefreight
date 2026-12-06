@@ -22,7 +22,7 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 | Tow     | Make a tow fast to a 300 to 1,500 t hulk near the client's host body and bring it in, within 12 days    | Docked at the client with the hulk in tow                                                                  |
 | Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                                                                |
 
-- Bodies: the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies appear in the target list wherever they are.
+- Bodies: the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies and disabled ships head the target list, wherever they are.
 - Pay: 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
 - Deadline: three times a 0.3 g brachistochrone over the distance, at least five days.
 - Points: 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
@@ -97,7 +97,7 @@ Standing points with the Combine are the game's score ([design.md](design.md)): 
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 4). It holds:
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 5). It holds:
 
 - the game time, the random state, the ship class and the loaded charted body
 - the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining, the logbook and the rivals' clock
@@ -106,7 +106,7 @@ Saves go to `localStorage` through `platform/storage.js` as a versioned JSON doc
 Validation and versions:
 
 - Validated on load: the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- Older versions are upgraded by defined migrations, step by step. A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load.
+- Older versions are upgraded by defined migrations, step by step. A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load. A version-4 autopilot (before arrival phases) resumes a transfer in its cruise.
 - Old storage keys still load: the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
 
 The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.

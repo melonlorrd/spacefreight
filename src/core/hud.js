@@ -169,7 +169,11 @@ export function buildHud(game) {
             right: explore
                 ? [
                       {label: 'MODE', value: 'EXPLORATION', tone: 'good'},
-                      {label: 'VISITED', value: `${career.visited.length} of ${SOLAR_SYSTEM.length - 1}`},
+                      {
+                          label: 'VISITED',
+                          // Of the named bodies; charted rocks go in the logbook too but are not counted here.
+                          value: `${SOLAR_SYSTEM.slice(1).filter((b) => career.visited.includes(b.name)).length} of ${SOLAR_SYSTEM.length - 1}`,
+                      },
                       {label: 'CAM', value: cameraName(game)},
                   ]
                 : [
@@ -264,7 +268,11 @@ function flightPanels(game) {
                 Number.isFinite(orbit.apoapsis)
                     ? measure('APOAPSIS', formatDistance(orbit.apoapsis - body.radius))
                     : {label: 'APOAPSIS', value: 'ESCAPE', tone: 'caution'},
-                {label: 'ECC / INC', value: `${orbit.e.toFixed(4)} / ${(orbit.i / DEG).toFixed(2)}°`},
+                {
+                    label: 'ECC / INC',
+                    // A ship at rest on the surface (or wrecked there) has no orbital plane.
+                    value: Number.isFinite(orbit.i) ? `${orbit.e.toFixed(4)} / ${(orbit.i / DEG).toFixed(2)}°` : '--',
+                },
                 {label: 'PERIOD', value: Number.isFinite(orbit.period) ? formatDuration(orbit.period) : '--'},
             ],
         },
@@ -423,19 +431,34 @@ function targetPanels(game) {
     // Closest approach on straight lines: fine at close range, where it matters.
     const when = speed2 > 0 ? (r[0] * dv[0] + r[1] * dv[1] + r[2] * dv[2]) / -speed2 : 0;
     const miss = when > 0 ? Math.hypot(...r.map((x, k) => x + dv[k] * when)) : range;
-    const surface =
+    const radius = targetRadius(game, game.target);
+    const surface = Math.max(
+        0,
         game.target.kind === 'body'
             ? altitude(game.bodies[game.target.index], game.states[game.target.index], game.ship.position)
-            : range - targetRadius(game, game.target);
+            : range - radius,
+    );
+    // Like RANGE, the closest approach is to the surface; a line through the body is an impact.
+    const clearance = miss - radius;
+    /** @type {Row} */
+    let closest = {label: 'CLOSEST', value: 'opening', tone: 'dim'};
+    if (game.ship.landed && game.target.kind === 'body' && game.ship.landed.body === game.target.index) {
+        closest = {label: 'CLOSEST', value: 'landed', tone: 'dim'};
+    } else if (when > 0 && clearance <= 0) {
+        closest = {label: 'CLOSEST', value: `IMPACT in ${formatDuration(when)}`, tone: 'warning'};
+    } else if (when > 0) {
+        closest = {
+            ...measure('CLOSEST', formatDistance(clearance)),
+            unit: `${splitUnit(formatDistance(clearance)).unit} in ${formatDuration(when)}`,
+        };
+    }
     const target = {
         title: `TARGET  ${targetName(game, game.target).toUpperCase()}`,
         rows: [
             measure('RANGE', formatDistance(surface)),
             measure('RELATIVE V', formatSpeed(Math.sqrt(speed2))),
             measure('CLOSING', formatSpeed(closing)),
-            when > 0
-                ? {...measure('CLOSEST', formatDistance(miss)), unit: `${splitUnit(formatDistance(miss)).unit} in ${formatDuration(when)}`}
-                : {label: 'CLOSEST', value: 'opening', tone: /** @type {Tone} */ ('dim')},
+            closest,
         ],
     };
     return [target, autopilot];
@@ -854,12 +877,10 @@ function shipMarkers(game, pose) {
         const p = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
         const at = project(pose, view, p);
-        if (
-            at &&
-            (game.target.kind === 'station' ||
-                game.target.kind === 'wreck' ||
-                (game.target.kind === 'body' && game.bodies[game.target.index].kind === 'asteroid'))
-        ) {
+        // Every target is marked but the raider (its own marker) and a body too big on screen for a bracket.
+        const body = game.target.kind === 'body' ? game.bodies[game.target.index] : null;
+        const bracketed = !body || (at && pixelRadius(pose, view, body.radius, at.depth) <= BRACKET_LIMIT);
+        if (at && game.target.kind !== 'raider' && bracketed) {
             markers.push({
                 x: at.x,
                 y: at.y,
@@ -1081,6 +1102,10 @@ function bodyMarkers(game, pose) {
     /** @type {Marker[]} */
     const markers = [];
     for (const [i, body] of game.bodies.entries()) {
+        // The target has a marker of its own.
+        if (game.target?.kind === 'body' && game.target.index === i) {
+            continue;
+        }
         const at = project(pose, game.view, game.states[i].position);
         if (!at || pixelRadius(pose, game.view, body.radius, at.depth) > BRACKET_LIMIT) {
             continue;

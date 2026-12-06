@@ -7,6 +7,7 @@ import {command, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
 import {deltaV} from './ship.js';
+import {nearestCharted, selectTarget, targetRadius, targetTrack} from './targets.js';
 import {AU, G0} from './units.js';
 
 const MU_SUN = 1.32712440041e20;
@@ -78,7 +79,8 @@ test('a torch ship flies itself from Mars orbit to a stop at Ceres', () => {
     const t0 = game.time;
     let frames = 0;
     const phases = new Set();
-    while (game.autopilot.mode === 'transfer' && frames < 20_000 && !game.ship.crashed) {
+    // Warp follows the real frame (0.1 s here), so the trip takes a few tens of thousands of frames.
+    while (game.autopilot.mode === 'transfer' && frames < 100_000 && !game.ship.crashed) {
         stepGame(game, noControls({warpUp: true}), 0.1);
         frames++;
         phases.add(game.autopilot.status.split(' ·')[0]);
@@ -94,4 +96,127 @@ test('a torch ship flies itself from Mars orbit to a stop at Ceres', () => {
     assert.ok(days > 2 && days < 15, `${days} days`);
     const used = dv0 - deltaV(game.ship);
     assert.ok(used > 100_000 && used < 3_000_000, `used ${used} m/s`);
+});
+
+/**
+ * A career started at a home station in a ship class, undocked as a player would, with raiders held off.
+ * @param {'earth' | 'mars'} home
+ * @param {string} shipClass
+ */
+function undocked(home, shipClass = 'torch') {
+    const game = createGame();
+    for (let i = 0; i < 4 && game.shipClass !== shipClass; i++) {
+        stepGame(game, noControls({cycleClass: true}), 1 / 60);
+    }
+    stepGame(game, noControls({start: home}), 1 / 60);
+    game.combat.next = Infinity;
+    stepGame(game, noControls({dock: true}), 1 / 60);
+    game.overlay = null;
+    return game;
+}
+
+/**
+ * Engages the autopilot on a target and flies until the transfer ends, then coasts or holds for some hours.
+ * Returns the end of the transfer and the closest the ship then came to the target's surface.
+ * @param {import('../types.js').Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @param {number} stretch
+ * @param {number} hours
+ */
+function arrive(game, ref, stretch, hours) {
+    selectTarget(game, ref);
+    game.autopilot.accel = 0.3 * G0;
+    game.autopilot.stretch = stretch;
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    let frames = 0;
+    while (game.autopilot.mode === 'transfer' && frames < 100_000 && !game.ship.crashed) {
+        stepGame(game, noControls({warpUp: true}), 0.1);
+        frames++;
+    }
+    const mode = game.autopilot.mode;
+    const status = game.autopilot.status;
+    const target = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const end = game.time + hours * 3600;
+    let closest = Infinity;
+    const p = [0, 0, 0];
+    while (game.time < end && !game.ship.crashed && frames < 300_000) {
+        stepGame(game, noControls({warpUp: true}), 0.1);
+        frames++;
+        targetTrack(game, target)(game.time, p, [0, 0, 0]);
+        closest = Math.min(closest, Math.hypot(...p.map((x, k) => x - game.ship.position[k])) - targetRadius(game, target));
+    }
+    return {mode, status, after: game.autopilot.mode, crashed: game.ship.crashed, closest};
+}
+
+test('arrivals: orbit capture at large bodies, holding station by small ones, stable for hours after', async (t) => {
+    const body = (/** @type {import('../types.js').Game} */ game, /** @type {string} */ name) => ({
+        kind: /** @type {const} */ ('body'),
+        index: game.bodies.findIndex((b) => b.name === name),
+    });
+    /** @type {[string, 'earth' | 'mars', string, (g: import('../types.js').Game) => import('../types.js').TargetRef, number, string][]} */
+    const cases = [
+        ['the Moon from Tsiolkovsky Yard, fastest', 'earth', 'torch', (g) => body(g, 'Moon'), 1, 'arrived'],
+        ['Phobos from Hall Dock, fastest: its L1 or L2 point', 'mars', 'torch', (g) => body(g, 'Phobos'), 1, 'holding'],
+        ['Deimos from Hall Dock by tug, economy', 'mars', 'tug', (g) => body(g, 'Deimos'), 0, 'holding'],
+        [
+            'a charted rock from Tsiolkovsky Yard',
+            'earth',
+            'torch',
+            (g) => ({kind: 'charted', index: nearestCharted(g, 1)[0]}),
+            1,
+            'holding',
+        ],
+    ];
+    for (const [name, home, shipClass, target, stretch, want] of cases) {
+        await t.test(name, () => {
+            const game = undocked(home, shipClass);
+            const result = arrive(game, target(game), stretch, 3);
+            assert.equal(result.mode, want, result.status);
+            assert.equal(result.crashed, null, result.crashed ?? '');
+            assert.equal(result.after, want, 'still on station or in orbit');
+            assert.ok(result.closest > 0, `cleared the surface: ${result.closest} m`);
+        });
+    }
+});
+
+test('a held rock can be landed on, and a held station docked at', async (t) => {
+    await t.test('autoland', () => {
+        const game = undocked('earth');
+        const ref = {kind: /** @type {const} */ ('charted'), index: nearestCharted(game, 1)[0]};
+        assert.equal(arrive(game, ref, 1, 0).mode, 'holding');
+        stepGame(game, noControls({land: true}), 1 / 60);
+        for (let i = 0; i < 100_000 && game.autopilot.mode === 'landing' && !game.ship.crashed; i++) {
+            stepGame(game, noControls({warpUp: true}), 0.1);
+        }
+        assert.ok(game.ship.landed, game.ship.crashed ?? game.autopilot.status);
+    });
+    await t.test('dock', () => {
+        const game = undocked('mars');
+        assert.equal(arrive(game, {kind: 'station', index: 0}, 1, 0).mode, 'holding');
+        stepGame(game, noControls({dock: true}), 1 / 60);
+        assert.equal(game.ship.docked, 0, game.notices.map((n) => n.text).join(' / '));
+    });
+});
+
+test("a drive too weak for a planet's well is declined with the reason", () => {
+    const game = undocked('mars', 'hauler');
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Phobos')});
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    assert.equal(game.autopilot.mode, 'off');
+    assert.match(game.autopilot.status, /Too weak a drive/);
+});
+
+test('engaged on a collision course with a rock, the autopilot brakes and holds rather than arriving into it', () => {
+    const game = undocked('earth');
+    selectTarget(game, {kind: 'charted', index: nearestCharted(game, 1)[0]});
+    const target = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    targetTrack(game, target)(game.time, p, v);
+    // 30 km out, closing at 300 m/s straight at the rock's centre.
+    game.ship.position = p.map((x, k) => x + (k === 0 ? 30_000 : 0));
+    game.ship.velocity = v.map((x, k) => x - (k === 0 ? 300 : 0));
+    const result = arrive(game, target, 1, 1);
+    assert.equal(result.crashed, null, result.crashed ?? '');
+    assert.equal(result.mode, 'holding', result.status);
 });

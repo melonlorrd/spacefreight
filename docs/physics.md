@@ -62,7 +62,7 @@ r = R_z(Ω) · R_x(I) · R_z(ω) · (x', y', 0)
 The velocity comes from the same anomaly: v' = (√(μa)/r)·(−sin E, √(1−e²)·cos E, 0), rotated the same way.
 
 - Earth: Standish gives the Earth–Moon barycentre. Earth is at r_EMB − (μ_Moon / (μ_Earth + μ_Moon)) · r_Moon,geo, and the Moon at the same point plus r_Moon,geo. The mass fraction is about 0.01215.
-- Moon: mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys.
+- Moon: mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys. The velocity is the true derivative of that position: the ellipse moves at the mean-anomaly rate L̇ − ϖ̇, and the node and the periapsis turn, so it agrees with the motion to a few mm/s (the mean-longitude rate alone was off by about 1 m/s, which a ship holding station by the Moon could not settle against).
 - Other moons: Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use JPL's mean elements at J2000 (a, e, ω, M, i, node; https://ssd.jpl.nasa.gov/sats/elem/), so they are near their real places. The mean motion follows from GM and a.
     - Bend: the elements are given in each moon's Laplace plane, taken here as the planet's equator. That is close for inner moons, but about 15° off for Iapetus. JPL notes that mean elements are not meant for precise ephemerides; they drift from the true positions over decades.
 - The Moon's Meeus longitudes are of date; general precession (5029.0966"/century) is subtracted to refer them to the fixed J2000 equinox.
@@ -110,8 +110,10 @@ Spin. Asteroids spin at realistic periods. Rubble piles over about 200 m stay ab
     - Bend: on rails ignores third-body perturbations. Over one high-warp coast, the drift against full n-body is typically under 0.1% of the distance travelled.
 - Warp limits.
     - While the drive burns, warp is capped at 10,000x.
-    - When the orbit dips into a body or its atmosphere, a frame may cover at most 5% of the time until the ship reaches it, computed exactly from Kepler's equation.
+    - When the orbit dips into a body or its atmosphere, a frame may cover at most 5% of the time until the ship reaches it, computed exactly from Kepler's equation. Landed, there is no such limit.
+    - Flying by hand toward a small target inside another body's sphere (Phobos, a rock near a planet), a straight line through it limits warp the same way.
     - Losing the ship drops warp to 1x.
+    - Every limit is on the simulated step, warp times the real frame, so a slow frame rate gets a lower warp rather than coarser steps.
 - Attitude is integrated separately (below) with RK4 in 20 ms substeps and renormalisation of the quaternion.
     - Bend: above 10x warp the ship holds its attitude (its spin is stopped), as an always-on attitude hold would. Turning drops warp to 10x.
 
@@ -184,16 +186,103 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
     - Longer plans (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
     - Terminal phase: in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
     - The longer plans' energy-optimal profile ramps thrust down to zero at the midpoint and up again, spending less Δv than flip-and-burn.
-- Departure: leaving a planet or moon for a target outside its sphere of influence, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. Guidance steering at a far target from deep in a gravity well would otherwise thrust partly downhill for half of every orbit.
-- Arrival: at a circular parking orbit about the target, at a standoff of 1.25 radii (plus atmosphere), or one radius above a small body. It is placed on the side the ship came from.
-- Kepler propagation uses universal variables (Laguerre iteration on χ), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
+- Departure: from deep in a planet's or moon's well, the autopilot first burns prograde until the body pulls with under a tenth of the planned acceleration. Guidance steering at the target from there would otherwise thrust partly downhill for half of every orbit, and fall when the well pulls harder than the drive.
+    - For a target outside the system it burns on until the orbit is unbound and the ship is three radii out.
+    - A target inside the same system (the Moon from Earth orbit, Deimos from Mars orbit) is flown to once the ship is out of the strong part of the well, or at once if the target lies deeper in it than the ship.
+- Kepler propagation uses universal variables (Laguerre iteration on χ, falling back to bisection on near-radial orbits where it stalls at the limit of float precision; F(χ) rises strictly since dF/dχ = r), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
+
+### Arrival
+
+How the autopilot ends a transfer depends on what the target is. Each kind of arrival has a point and velocity the ship can actually hold, so the guidance always has a reachable goal.
+
+| Target                                                                                                    | Arrival                                | Example                        |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------ |
+| Station or disabled ship                                                                                  | Holds station 1 km off                 | Tsiolkovsky Yard               |
+| Small body: its sphere of influence is under three parking radii, or circular speed there is under 20 m/s | Holds station beside it                | a charted rock, Phobos, Deimos |
+| Large body                                                                                                | Captures into a circular parking orbit | Ceres, the Moon, Mars, Titan   |
+
+Geometry:
+
+- Parking orbit radius r_p: 1.25 radii plus any atmosphere.
+- Station-keeping point:
+    - Stations and disabled ships: 1 km from the hub.
+    - Small bodies: one radius above the surface, but no farther out than halfway to the edge of the sphere of influence, so the body's own gravity is the one that counts there.
+    - Moons too small to orbit (Phobos, Deimos): their L1 or L2 point, on the line to the planet at the Hill radius r_H = a·(m/3M)^(1/3) (Murray and Dermott 1999, §3.9). Which end is chosen once, from the ship's approach, since the line itself turns with the moon. There the moon's pull, the planet's tide and the turning balance, so holding costs little; anywhere closer, the moon's own pull (about 5 mm/s² beside Phobos) has to be held off all the time. For Phobos r_H is about 16.6 km from the centre, some 5 km above the surface.
+- Approach side: the point sits on the side the ship comes from. While the target is more than 50 standoffs (or gate radii) away and the end is not yet near, the side follows the line of sight at each update, then it is fixed. A path that curves on the way in never ends on the far side, through the body.
+
+The cruise:
+
+- Fastest plan, outside a planet's system: flip-and-burn to the station-keeping point or the gate's position, then the fixed-time ZEM/ZEV phase over the last 15 minutes, which takes the gate's velocity too. A fixed point demanding a velocity cannot be held, and straight-line guidance would hover short of it.
+- Longer plans outside a planet's system: fixed-time ZEM/ZEV all the way.
+- Economy plans, and every trip inside a planet's system: velocity-to-be-gained on a Lambert arc (Battin 1999, §14), below. The energy-optimal guidance assumes gravity that does not change with where the thrust moves the ship, which fails deep in a well.
+
+Holding station (stations and small bodies):
+
+- Cruise to the station-keeping point, which moves with the target. Beside a small body, in the last stretch, the trim takes over as soon as the ship closes faster than it could stop at the planned acceleration.
+- Trim: a wanted velocity that closes the distance at d/20 s, but never faster than it can brake from at half the planned acceleration, and a velocity loop on top over 5 s (never quicker than three steps, so long steps at high warp cannot ring). The drive gives the part along the nose and RCS the rest, as in the autoland. The drive fires only with the nose within 10° of its aim; a command too big for RCS waits for the turn.
+- Velocities and accelerations of the point are differences of its position (over 10 s and 60 s), so the trim agrees with its own goal and the ephemerides' fine-grained noise stays out of it.
+- Arrived: within 2% of the standoff (at least 5 m) and 2 cm/s, or 1% of the circular speed, whichever is more.
+- Hold: then the ship holds the point until the pilot takes over.
+    - It drifts while within twice the arrival tolerance and corrects once outside, gently (distance over 5 minutes, velocity over 1 minute).
+    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands go on RCS with the nose held still, since turning a big ship costs more than the correction.
+    - About 1 t of RCS gas in six hours beside Phobos or Deimos, a few hundred kilograms by a station or a rock.
+- The hold ends when the pilot:
+    - flies by hand: throttle, a hold, or translation
+    - presses L to land, Space to dock, Tab or B
+- Warp: the trim and the hold fly frames of under 1.7 s, which is 100x at 60 frames a second.
+
+Orbit capture (large bodies):
+
+- Gate: the cruise flies not to the parking orbit but to a gate state outside the strong part of the well:
+    - Gate radius: r_g = max(2·r_p, √(μ / (0.1·a))), with a the planned acceleration. There the body pulls with under a tenth of the drive, so the straight-line braking of flip-and-burn holds.
+    - The gate is the apoapsis of a descent ellipse with periapsis r_p, on the approach side, moving with the target plus the apoapsis speed v_g = √(2μ·r_p / (r_g·(r_g + r_p))) across the line of sight. That is a state on a real orbit, so it can be met.
+- Descent: velocity-to-be-gained along the descent ellipse.
+    - Each update takes the ellipse's own velocity at the ship's true anomaly, √(μ/p)·(−sin ν·p̂ + (e + cos ν)·q̂). Gentle corrections pull the ship back onto the ellipse and into its plane over 2 minutes, and the drive closes the difference over 10 s.
+    - Gravity is the ellipse's, so nothing is predicted far ahead. A fixed-time energy-optimal descent was tried and fails here: over half an orbit in a curved field its assumptions break.
+    - Its half-period is about 2.3 h at the Moon, 3 h at Mars and Ceres, and 17 h at Jupiter.
+- Entering orbit: past periapsis (or within 2% of r_p), the same law flies the circular orbit at r_p at the ship's place in the plane.
+- Arrived: the osculating orbit about the target has its periapsis above the surface and any atmosphere by 5% of the radius, its apoapsis under 1.5·r_p, and the velocity within 2% of circular. A captured orbit needs no hold.
+
+For every arrival:
+
+- Never on a collision course: holding needs the ship settled at centimetres per second on its point, and capture needs a periapsis above the surface.
+- Giving up: a trim that has not settled after 30 minutes stops the autopilot with the reason.
+
+Departure:
+
+- Leaving a planet or moon for a target outside its system, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out.
+- For a target inside the system on a fastest or longer plan, it climbs out of the strong part of the well (where the body pulls with over a tenth of the drive) or up to the target's own distance, whichever comes first, once. Economy trips do not climb: the Lambert arc leaves the parking orbit directly.
+- Far out at a moon's edge (beyond half its Hill radius: Tsiolkovsky Yard, by the Earth–Moon L1 point), the ship departs from the planet, not the moon.
+
+Lambert guidance (economy plans, and trips inside a planet's system):
+
+- Each update solves Lambert from where the ship is to the goal at the fixed arrival time, about the body that dominates here, and the drive closes the difference to that velocity.
+- Economy inside a system: the scan solves Lambert about the shared planet, up to twice the Hohmann time between the two radii; longer single-revolution arcs reach out of the system, where two-body Lambert no longer holds. It also scans the departure moment over one parking orbit, as a real transfer waits for its moment, and the ship coasts until then. Arcs that pass within 1.05 radii of the planet are refused.
+- Longer and fastest plans inside a system: the time is stretched in steps of 25% until the arc clears the planet.
+- Economy about the Sun: as before, a Lambert scan over three years from where the ship is once departed.
+
+Weak drives:
+
+- If r_g would lie beyond half the sphere of influence, the drive is too weak to capture there. The ion hauler at Mars is an example: 0.08 milli-g against Mars's pull.
+- Inside a planet's system, a drive under a tenth of the planet's pull where the target is cannot manoeuvre there at all (the hauler to Phobos).
+- The autopilot then says so rather than flying a plan that ends in the ground. The tug and the torch can do it. Low-thrust spirals are a separate plan ([roadmap.md](roadmap.md)).
+
+Before engaging:
+
+- The autopilot estimates the Δv and the trip time for the chosen plan: a straight-line trip at the planned acceleration, stretched by the plan, plus the relative velocity to match.
+- It warns when either is more than the ship has. The estimate errs high, so it warns rather than refuses.
+
+Known limits:
+
+- Flip-and-burn flies straight lines and does not steer round a body in the way. A trip whose line passes through the Moon, say, can end there.
+- A chemical tug cannot reach the Moon from a low equatorial Earth orbit: the plane change alone costs about 6 km/s, more than it carries. From Tsiolkovsky Yard it can.
 
 ## Rendezvous and proximity
 
 The HUD shows:
 
 - target-relative velocity
-- closest approach and the time to it, from propagating both states
+- closest approach to the target's surface and the time to it, from propagating both states; IMPACT when the line passes through it
 - the Clohessy–Wiltshire (Hill) frame axes within 50 km
 
 Near a small body this frame is relative to the body's centre, and its own gravity dominates.

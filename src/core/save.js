@@ -13,7 +13,7 @@ import {homeStation, STATIONS} from './stations.js';
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /**
  * The save document for a game: plain data only.
@@ -30,7 +30,8 @@ export function buildSave(game) {
             loaded: extra,
             career: game.career,
             ship: game.ship,
-            target: game.target,
+            // A fight is not saved, so neither is a raider target.
+            target: game.target?.kind === 'raider' ? null : game.target,
             autopilot: game.autopilot,
         }),
     );
@@ -54,6 +55,9 @@ export function restoreGame(doc) {
     }
     if (save.version === 3) {
         migrateFromVersion3(save);
+    }
+    if (save.version === 4) {
+        migrateFromVersion4(save);
     }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
@@ -113,10 +117,35 @@ export function restoreGame(doc) {
     game.shipClass = save.shipClass;
     game.career = save.career;
     game.ship = save.ship;
-    game.target = save.target ?? null;
+    game.target = save.target?.kind === 'raider' ? null : (save.target ?? null);
+    checkTarget(game, game.target);
+    if (!['cruise', 'descent', 'trim', 'drift'].includes(save.autopilot.phase)) {
+        throw new Error(`save has a malformed autopilot phase ${JSON.stringify(save.autopilot.phase)}`);
+    }
     game.autopilot = save.autopilot;
     game.started = true;
     return game;
+}
+
+/**
+ * Throws unless a restored target names something that exists.
+ * @param {Game} game
+ * @param {unknown} ref
+ */
+function checkTarget(game, ref) {
+    if (ref === null) {
+        return;
+    }
+    const t = /** @type {{kind?: unknown, index?: unknown}} */ (ref);
+    const index = typeof t?.index === 'number' && Number.isInteger(t.index) ? t.index : -1;
+    const valid =
+        (t?.kind === 'body' && index >= 1 && index < game.bodies.length) ||
+        (t?.kind === 'station' && index >= 0 && index < STATIONS.length) ||
+        (t?.kind === 'charted' && index >= 0 && index < allCharted().length) ||
+        (t?.kind === 'wreck' && game.career.contracts.some((c) => c.id === index && c.wreck));
+    if (!valid) {
+        throw new Error(`save has a target that names nothing: ${JSON.stringify(ref)}`);
+    }
 }
 
 /**
@@ -153,4 +182,16 @@ function migrateFromVersion3(save) {
         save.ship.weapons = {missiles: load.missiles, slugs: load.slugs, rounds: PD_ROUNDS};
     }
     save.version = 4;
+}
+
+/**
+ * Version 4 autopilots had no arrival phase: a transfer in flight resumes its cruise, which hands over as it goes.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion4(save) {
+    if (save.autopilot && typeof save.autopilot === 'object') {
+        save.autopilot.phase = 'cruise';
+        save.autopilot.depart = 0;
+    }
+    save.version = 5;
 }

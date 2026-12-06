@@ -612,6 +612,11 @@ function hitRaider(game, weapon, at) {
         raider.stance = 'destroyed';
         game.combat.flashes.push({position: [...raider.position], age: 0, size: 200});
         payBounty(game, 'Raider destroyed');
+        // Nothing is left to target or fight; the flash marks where it was.
+        game.combat.raider = null;
+        if (game.target?.kind === 'raider') {
+            game.target = null;
+        }
     } else if ((raider.drive <= 0 || raider.hull < 0.3) && raider.stance !== 'surrendered' && raider.stance !== 'destroyed') {
         raider.stance = 'surrendered';
         payBounty(game, 'The raider surrenders');

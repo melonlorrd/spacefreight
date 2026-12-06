@@ -9,6 +9,7 @@ import {
     disengage,
     engage,
     engageLanding,
+    flying,
     holdDirection,
     STRETCH_CHOICES,
     stepAutopilot,
@@ -28,7 +29,7 @@ import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
 import {createShip, jetPower, thrustAcceleration} from './ship.js';
 import {homeStation, STATIONS} from './stations.js';
-import {sameTarget, selectTarget, targetList, targetName} from './targets.js';
+import {canonicalTarget, loadTarget, sameTarget, selectTarget, targetList, targetName} from './targets.js';
 import {updateHeat} from './thermal.js';
 import {START_DATE, secondsSinceJ2000, WARP_LEVELS} from './time.js';
 import {G0} from './units.js';
@@ -148,16 +149,17 @@ export function stepGame(game, controls, realDt) {
     }
     const dt = Math.min(Math.max(realDt, 0), MAX_FRAME);
     stepPilot(game, controls, dt);
-    stepAutopilot(game);
+    const trim = stepAutopilot(game);
     const landing = stepLanding(game);
-    stepWarp(game, controls);
+    stepWarp(game, controls, dt);
     const warp = WARP_LEVELS[game.warpIndex];
     // The step the clock really takes: near 7e9 s a float64 holds about a microsecond, so (t + dt) - t differs from
     // dt. Integrating by it keeps the ship and the ephemeris on the same clock at every frame rate.
     const simDt = game.time + dt * warp - game.time;
     const ship = game.ship;
     const command = ship.blackout ? [0, 0, 0] : [controls.pitch, controls.yaw, controls.roll];
-    const translate = game.autopilot.mode === 'landing' ? landing : ship.blackout ? [0, 0, 0] : controls.translate;
+    const flown = game.autopilot.mode === 'landing' ? landing : flying(game) ? trim : null;
+    const translate = flown ?? (ship.blackout ? [0, 0, 0] : controls.translate);
     const intact = !ship.crashed;
     const acceleration = thrustAcceleration(ship);
     const power = jetPower(ship);
@@ -201,10 +203,13 @@ function keepNotices(game, realDt) {
 
 /**
  * The highest warp level the situation allows: burns, the autopilot's endgame, low passes over a surface, and a lost
- * ship all hold it down.
+ * ship all hold it down. Time limits are on the simulated step, warp times the real frame, so a slow frame rate
+ * gets a lower warp rather than coarser steps.
  * @param {Game} game
+ * @param {number} [frame] the real frame length, s
  */
-export function warpLimit(game) {
+export function warpLimit(game, frame = NOMINAL_FRAME) {
+    const levelFor = (/** @type {number} */ seconds) => stepLevel(seconds, frame);
     const ship = game.ship;
     if (ship.crashed) {
         return 0;
@@ -232,19 +237,35 @@ export function warpLimit(game) {
     const mu = effectiveMu(game.bodies, game.states, central, ship.position);
     const orbit = elementsFromState(r, v, mu);
     const surface = body.radius + (body.look.atmosphere?.height ?? 0);
-    const timeToSurface = timeToRadius(orbit, surface, mu);
+    const timeToSurface = ship.landed ? Infinity : timeToRadius(orbit, surface, mu);
     if (Number.isFinite(timeToSurface)) {
         limit = Math.min(limit, levelFor(IMPACT_FRACTION * timeToSurface));
+    }
+    // Flying by hand toward a small target inside another's sphere (Phobos, a rock near a planet): its gravity is
+    // negligible, so a line through it is the collision course. The autopilot brakes on such lines on purpose and
+    // limits its own frames.
+    const target = game.target;
+    if (target?.kind === 'body' && target.index !== central && !ship.landed && game.autopilot.mode !== 'transfer') {
+        const t = game.states[target.index];
+        const rt = t.position.map((p, k) => p - ship.position[k]);
+        const vt = ship.velocity.map((x, k) => x - t.velocity[k]);
+        const speed2 = vt[0] ** 2 + vt[1] ** 2 + vt[2] ** 2;
+        const when = speed2 > 0 ? (rt[0] * vt[0] + rt[1] * vt[1] + rt[2] * vt[2]) / speed2 : 0;
+        const miss = Math.hypot(...rt.map((x, k) => x - vt[k] * when));
+        if (when > 0 && miss < game.bodies[target.index].radius) {
+            limit = Math.min(limit, levelFor(IMPACT_FRACTION * when));
+        }
     }
     return limit;
 }
 
 /**
- * The highest warp level whose nominal frame lasts no longer than seconds.
+ * The highest warp level whose step, warp times the frame (never shorter than nominal), lasts no longer than seconds.
  * @param {number} seconds
+ * @param {number} frame
  */
-function levelFor(seconds) {
-    const allowed = seconds / NOMINAL_FRAME;
+function stepLevel(seconds, frame) {
+    const allowed = seconds / Math.max(frame, NOMINAL_FRAME);
     let level = 0;
     while (level + 1 < WARP_LEVELS.length && WARP_LEVELS[level + 1] <= allowed) {
         level++;
@@ -321,6 +342,9 @@ function respawn(game) {
 function deliverShip(game) {
     deliverAtHome(game);
     game.combat = createCombat(game.time);
+    if (game.target?.kind === 'raider') {
+        game.target = null;
+    }
     game.camera = createRig();
     game.autopilot = {...createAutopilot(), accel: game.autopilot.accel, stretch: game.autopilot.stretch};
     game.warpIndex = 0;
@@ -336,7 +360,8 @@ function stepPilot(game, controls, dt) {
     const pilot = game.autopilot;
     if (controls.targetNext || controls.targetPrev) {
         const list = targetList(game);
-        const at = list.findIndex((t) => sameTarget(t, game.target));
+        const current = canonicalTarget(game, game.target);
+        const at = list.findIndex((t) => sameTarget(t, current));
         const next =
             at < 0 ? (controls.targetNext ? 0 : list.length - 1) : (at + (controls.targetNext ? 1 : -1) + list.length) % list.length;
         selectTarget(game, list[next]);
@@ -344,6 +369,10 @@ function stepPilot(game, controls, dt) {
             disengage(game);
         }
         game.events.push(`Target: ${targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target))}`);
+    }
+    loadTarget(game);
+    if (!game.target && (ship.hold === 'target' || ship.hold === 'antitarget')) {
+        ship.hold = 'kill';
     }
     if (controls.accelNext) {
         const g = pilot.accel / G0;
@@ -360,7 +389,7 @@ function stepPilot(game, controls, dt) {
         game.events.push(toggleDock(game));
     }
     if (controls.autopilot) {
-        if (pilot.mode === 'transfer') {
+        if (flying(game)) {
             disengage(game);
             game.events.push('Autopilot off');
         } else {
@@ -375,6 +404,9 @@ function stepPilot(game, controls, dt) {
         ship.radiators = !ship.radiators;
     }
     if (controls.dock) {
+        if (pilot.mode === 'holding') {
+            disengage(game);
+        }
         game.events.push(toggleDock(game));
     }
     if (controls.comms && game.career.mode === 'explore') {
@@ -420,7 +452,7 @@ function stepPilot(game, controls, dt) {
             pilot.mode = 'off';
             game.events.push('Landing aborted');
         } else {
-            if (pilot.mode === 'transfer') {
+            if (flying(game)) {
                 disengage(game);
             }
             engageLanding(game);
@@ -429,20 +461,25 @@ function stepPilot(game, controls, dt) {
     }
     const hold = controls.digit !== null && !game.overlay ? HOLD_KEYS[controls.digit - 1] : undefined;
     if (hold) {
-        if (pilot.mode === 'transfer') {
+        if (flying(game)) {
             disengage(game);
         }
         ship.hold = hold;
     }
     if (controls.flip && !game.overlay) {
-        if (pilot.mode === 'transfer') {
+        if (flying(game)) {
             disengage(game);
         }
         pilot.burn = rotate([0, 0, 0], ship.attitude, [0, 0, -1]);
         ship.hold = 'burn';
     }
-    const manualThrottle = controls.throttleFull || controls.throttleCut || controls.throttleUp || controls.throttleDown;
-    if (manualThrottle && (pilot.mode === 'transfer' || pilot.mode === 'landing')) {
+    const manualThrottle =
+        controls.throttleFull ||
+        controls.throttleCut ||
+        controls.throttleUp ||
+        controls.throttleDown ||
+        controls.translate.some((x) => x !== 0);
+    if (manualThrottle && (flying(game) || pilot.mode === 'landing')) {
         disengage(game);
         game.events.push('Autopilot off');
     }
@@ -471,9 +508,10 @@ function stepPilot(game, controls, dt) {
 /**
  * @param {Game} game
  * @param {Controls} controls
+ * @param {number} frame the real frame length, s
  */
-function stepWarp(game, controls) {
-    const limit = warpLimit(game);
+function stepWarp(game, controls, frame) {
+    const limit = warpLimit(game, frame);
     if (controls.warpUp) {
         if (game.warpIndex >= limit) {
             game.events.push(

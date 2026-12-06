@@ -137,23 +137,25 @@ export function fastestTgo(coast, arrival, r, v, t, accel) {
 
 /**
  * The arrival time that needs the least impulsive Δv, scanning Lambert transfers from the ship's current state
- * about the Sun. Used to plan economical trips; returns the time of flight in seconds.
- * @param {Vec3} r heliocentric position
- * @param {Vec3} v heliocentric velocity
+ * about a central body (the Sun, or a planet for a trip inside its system). Used to plan economical trips; returns
+ * the time of flight in seconds and that Δv. Arcs that dip below floor (the planet's surface) are skipped.
+ * @param {Vec3} r position relative to the central body
+ * @param {Vec3} v velocity relative to it
  * @param {number} t
  * @param {Track} arrival
- * @param {number} muSun
+ * @param {number} mu
  * @param {number} longest longest time of flight to consider, s
+ * @param {number} [floor] least periapsis an arc may have, m
  */
-export function economyTof(r, v, t, arrival, muSun, longest) {
+export function economyTof(r, v, t, arrival, mu, longest, floor = 0) {
     let best = {tof: longest, deltaV: Infinity};
     const rt = [0, 0, 0];
     const vt = [0, 0, 0];
     for (let k = 1; k <= 80; k++) {
         const tof = (longest * k) / 80;
         arrival(t + tof, rt, vt);
-        const solution = lambert(r, rt, tof, muSun);
-        if (!solution) {
+        const solution = lambert(r, rt, tof, mu);
+        if (!solution || (floor > 0 && dipsBelow(r, solution.v1, rt, solution.v2, mu, floor))) {
             continue;
         }
         const deltaV = Math.hypot(...solution.v1.map((x, i) => x - v[i])) + Math.hypot(...solution.v2.map((x, i) => x - vt[i]));
@@ -162,4 +164,28 @@ export function economyTof(r, v, t, arrival, muSun, longest) {
         }
     }
     return best;
+}
+
+/**
+ * Whether a transfer arc passes below floor between its ends: its periapsis is under floor and lies between them
+ * (the ship falls from the start and rises at the end, or it passes periapsis on the way).
+ * @param {Vec3} r1
+ * @param {Vec3} v1
+ * @param {Vec3} r2
+ * @param {Vec3} v2
+ * @param {number} mu
+ * @param {number} floor
+ */
+export function dipsBelow(r1, v1, r2, v2, mu, floor) {
+    const h = [r1[1] * v1[2] - r1[2] * v1[1], r1[2] * v1[0] - r1[0] * v1[2], r1[0] * v1[1] - r1[1] * v1[0]];
+    const h2 = h[0] ** 2 + h[1] ** 2 + h[2] ** 2;
+    const energy = (v1[0] ** 2 + v1[1] ** 2 + v1[2] ** 2) / 2 - mu / Math.hypot(r1[0], r1[1], r1[2]);
+    const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h2) / (mu * mu)));
+    const periapsis = h2 / (mu * (1 + e));
+    if (periapsis >= floor) {
+        return false;
+    }
+    const falling = r1[0] * v1[0] + r1[1] * v1[1] + r1[2] * v1[2] < 0;
+    const rising = r2[0] * v2[0] + r2[1] * v2[1] + r2[2] * v2[2] > 0;
+    return falling || rising;
 }

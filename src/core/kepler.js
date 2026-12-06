@@ -197,7 +197,11 @@ export function timeToRadius(orbit, target, mu) {
     }
     const now = wrapPi(trueAnomaly);
     const remaining = meanFromTrue(crossing, e) - meanFromTrue(now, e);
-    return remaining > 0 ? remaining / n : 0;
+    if (remaining > 0) {
+        return remaining / n;
+    }
+    // Past the inbound crossing: below the radius until the outbound one, and never back after it.
+    return now < -crossing ? 0 : Infinity;
 }
 
 /** @param {number} z */
@@ -274,6 +278,39 @@ function solveUniversal(r0, rv, alpha, sqrtMuT) {
         chi -= delta;
         if (Math.abs(delta) <= 1e-13 * Math.max(1, Math.abs(chi))) {
             return chi;
+        }
+    }
+    return bisectUniversal(r0, rv, alpha, sqrtMuT);
+}
+
+/**
+ * The universal Kepler equation by bisection, for the rare case Laguerre's iteration stalls at the limit of float
+ * precision (near-radial orbits). F(χ) rises strictly, since dF/dχ = r > 0, so a bracket always closes on the root.
+ * @param {number} r0
+ * @param {number} rv
+ * @param {number} alpha
+ * @param {number} sqrtMuT
+ */
+function bisectUniversal(r0, rv, alpha, sqrtMuT) {
+    const F = (/** @type {number} */ chi) => {
+        const z = alpha * chi * chi;
+        return rv * chi * chi * stumpffC(z) + (1 - alpha * r0) * chi ** 3 * stumpffS(z) + r0 * chi - sqrtMuT;
+    };
+    let lo = 0;
+    let hi = Math.sign(sqrtMuT) || 1;
+    while (F(hi) * Math.sign(hi) < 0 && Math.abs(hi) < 1e30) {
+        lo = hi;
+        hi *= 2;
+    }
+    for (let k = 0; k < 400; k++) {
+        const mid = (lo + hi) / 2;
+        if (mid === lo || mid === hi) {
+            return mid;
+        }
+        if (F(mid) * Math.sign(hi) < 0) {
+            lo = mid;
+        } else {
+            hi = mid;
         }
     }
     throw new Error(`universal Kepler equation did not converge (r0=${r0}, alpha=${alpha}, t=${sqrtMuT})`);

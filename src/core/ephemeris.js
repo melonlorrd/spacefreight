@@ -248,8 +248,23 @@ function moonRelativeState(moon, planet, T, outPosition, outVelocity) {
         peri: (longPeri - node) * DEG,
         meanAnomaly: (meanLongitude - longPeri) * DEG,
     };
-    const muFromRate = ((n * DEG) / SECONDS_PER_CENTURY) ** 2 * a ** 3;
-    stateFromElements(elements, muFromRate, outPosition, outVelocity);
+    // The ellipse moves at the mean-anomaly rate L̇ − ϖ̇, and the orbit itself turns: the node about the frame's pole
+    // and the periapsis about the orbit normal. The velocity is the derivative of the position with all three, so it
+    // agrees with the motion (a mean-longitude rate alone leaves the Moon's off by about a metre per second).
+    const perCentury = DEG / SECONDS_PER_CENTURY;
+    const nodeRate = (orbit.nodeRate ?? 0) * perCentury;
+    const periRate = (orbit.longPeriRate ?? 0) * perCentury - nodeRate;
+    const anomalyRate = n * perCentury - (orbit.longPeriRate ?? 0) * perCentury;
+    stateFromElements(elements, anomalyRate ** 2 * a ** 3, outPosition, outVelocity);
+    const r = outPosition;
+    const v = outVelocity;
+    const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+    const hSize = Math.hypot(h[0], h[1], h[2]) || 1;
+    const turn = [h[0] / hSize, h[1] / hSize, h[2] / hSize].map((x, k) => x * periRate + (k === 2 ? nodeRate : 0));
+    const extra = [turn[1] * r[2] - turn[2] * r[1], turn[2] * r[0] - turn[0] * r[2], turn[0] * r[1] - turn[1] * r[0]];
+    for (let k = 0; k < 3; k++) {
+        v[k] += extra[k];
+    }
     if (orbit.frame === 'equator') {
         const frame = equatorFrame(planet, T * SECONDS_PER_CENTURY);
         rotateInPlace(frame, outPosition);

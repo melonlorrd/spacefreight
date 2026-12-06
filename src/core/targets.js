@@ -4,6 +4,7 @@
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
 import {createStates, updateStates} from './ephemeris.js';
+import {dominantBody} from './gravity.js';
 import {stateFromElements} from './kepler.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
 import {STATIONS, stationTrack} from './stations.js';
@@ -26,7 +27,9 @@ const NEAREST = 12;
 const MU_SUN = 1.32712440041e20;
 
 /**
- * All targets in a stable order: every body but the Sun, then the nearest charted bodies not yet loaded.
+ * All targets in a stable order: a raider in a fight, the contract sites and disabled ships, the stations, the
+ * bodies of the solar system but the Sun, then the nearest charted bodies and the loaded one. A charted body is
+ * always listed as charted, loaded or not, so loading one never reshuffles the list (compare with canonicalTarget).
  * @param {Game} game
  * @returns {TargetRef[]}
  */
@@ -38,48 +41,100 @@ export function targetList(game) {
     if (raider && raider.stance !== 'destroyed') {
         list.push({kind: 'raider', index: 0});
     }
-    for (let i = 0; i < STATIONS.length; i++) {
-        list.push({kind: 'station', index: i});
-    }
+    const listed = new Set();
+    /** @param {number} index */
+    const charted = (index) => {
+        if (index >= 0 && !listed.has(index)) {
+            listed.add(index);
+            list.push({kind: 'charted', index});
+        }
+    };
+    // Then where the contracts send the ship.
     for (const contract of game.career.contracts) {
         if (contract.wreck && !contract.loaded) {
             list.push({kind: 'wreck', index: contract.id});
         }
+        if (contract.body) {
+            charted(chartedIndex(contract.body));
+        }
     }
-    for (let i = 1; i < game.bodies.length; i++) {
+    for (let i = 0; i < STATIONS.length; i++) {
+        list.push({kind: 'station', index: i});
+    }
+    for (let i = 1; i < SOLAR_SYSTEM.length; i++) {
         list.push({kind: 'body', index: i});
     }
-    const loaded = new Set(game.bodies.map((b) => b.name));
-    // Contract sites come first among charted bodies, wherever they are.
-    for (const contract of game.career.contracts) {
-        const index = contract.body ? chartedIndex(contract.body) : -1;
-        if (index >= 0 && !loaded.has(contract.body ?? '')) {
-            list.push({kind: 'charted', index});
-            loaded.add(contract.body ?? '');
-        }
-    }
     for (const index of nearestCharted(game, NEAREST)) {
-        if (!loaded.has(allCharted()[index].name)) {
-            list.push({kind: 'charted', index});
-        }
+        charted(index);
+    }
+    // The loaded body keeps its place among the nearest; listed last only if it has left them.
+    const extra = game.bodies[SOLAR_SYSTEM.length];
+    if (extra) {
+        charted(chartedIndex(extra.name));
     }
     return list;
 }
 
 /**
- * Makes a target current. A charted body is loaded into the game's bodies first, so the target always ends up a body.
+ * A target as the list names it: the loaded charted body as its catalogue entry.
+ * @param {Game} game
+ * @param {TargetRef | null} ref
+ * @returns {TargetRef | null}
+ */
+export function canonicalTarget(game, ref) {
+    if (ref?.kind === 'body' && ref.index >= SOLAR_SYSTEM.length) {
+        return {kind: 'charted', index: chartedIndex(game.bodies[ref.index].name)};
+    }
+    return ref;
+}
+
+/**
+ * Makes a target current. A charted body is loaded into the game's bodies, so gravity, landing and drawing treat it
+ * as a body, unless the body loaded now is still in use (landed on, orbited, watched); then it stays a charted
+ * target, tracked from its elements, until loadTarget can load it.
  * @param {Game} game
  * @param {TargetRef} ref
  */
 export function selectTarget(game, ref) {
-    if (ref.kind !== 'charted') {
-        game.target = ref;
+    game.target = ref;
+    loadTarget(game);
+}
+
+/**
+ * Loads a charted target into the game's bodies if the one there now is free; call each frame.
+ * @param {Game} game
+ */
+export function loadTarget(game) {
+    const ref = game.target;
+    if (ref?.kind !== 'charted') {
         return;
     }
-    const def = chartedBody(allCharted()[ref.index]);
-    game.bodies = [...SOLAR_SYSTEM, def];
+    const extra = SOLAR_SYSTEM.length;
+    const name = allCharted()[ref.index].name;
+    if (game.bodies[extra]?.name === name) {
+        game.target = {kind: 'body', index: extra};
+        return;
+    }
+    if (game.bodies[extra] && extraInUse(game)) {
+        return;
+    }
+    game.bodies = [...SOLAR_SYSTEM, chartedBody(allCharted()[ref.index])];
     game.states = updateStates(game.bodies, game.time, createStates(game.bodies));
-    game.target = {kind: 'body', index: game.bodies.length - 1};
+    game.target = {kind: 'body', index: extra};
+}
+
+/**
+ * Whether the loaded charted body is in use: the ship stands on it or is within its sphere of influence, or the
+ * camera looks at it. Swapping it then would move the ship or the view onto another rock.
+ * @param {Game} game
+ */
+function extraInUse(game) {
+    const extra = SOLAR_SYSTEM.length;
+    return (
+        game.ship.landed?.body === extra ||
+        game.camera.focus === extra ||
+        dominantBody(game.bodies, game.states, game.ship.position) === extra
+    );
 }
 
 /**
