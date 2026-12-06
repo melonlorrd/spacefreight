@@ -220,7 +220,8 @@ function makeOffer(game, states, client) {
     const allowed = rush ? Math.max(2 * SECONDS_PER_DAY, 1.5 * trip) : Math.max(5 * SECONDS_PER_DAY, 3 * trip);
     const pay = Math.round((BASE_FEE + FEE_PER_AU * au + 1.6 * value) * (rush ? 1.8 : 1));
     const ship = game.ship.position;
-    const delay = Math.hypot(...from.map((x, k) => x - ship[k])) / C;
+    // Whole seconds of light-time: an offer from the station next door is heard at once.
+    const delay = Math.floor(Math.hypot(...from.map((x, k) => x - ship[k])) / C);
     const id = game.career.nextId++;
     return {
         id,

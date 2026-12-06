@@ -12,19 +12,138 @@ export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, liver
 const SEGMENTS = 48;
 
 /**
- * The hull of a ship class.
+ * The hull of a ship class, with any upgrades that show.
  * @param {import('../types.js').ShipClassId} classId
+ * @param {string[]} [upgrades]
  * @returns {Mesh}
  */
-export function shipMesh(classId) {
-    switch (classId) {
-        case 'tug':
-            return tugMesh();
-        case 'hauler':
-            return haulerMesh();
-        default:
-            return torchShipMesh();
+export function shipMesh(classId, upgrades = []) {
+    const base = classId === 'tug' ? tugMesh() : classId === 'hauler' ? haulerMesh() : torchShipMesh();
+    if (upgrades.length === 0) {
+        return base;
     }
+    return merge(base, upgradeParts(classId, upgrades));
+}
+
+/**
+ * Upgrades that show on the hull: cargo pods, extra radiator panels and external tanks.
+ * @param {import('../types.js').ShipClassId} classId
+ * @param {string[]} upgrades
+ * @returns {Mesh}
+ */
+function upgradeParts(classId, upgrades) {
+    const b = builder();
+    const length = classId === 'tug' ? 30 : classId === 'hauler' ? 120 : 70;
+    const radius = classId === 'tug' ? 4 : classId === 'hauler' ? 3 : 5;
+    if (upgrades.includes('pods')) {
+        for (let k = 0; k < 4; k++) {
+            const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
+            b.box(
+                [Math.cos(angle) * (radius + 1.6), Math.sin(angle) * (radius + 1.6), -length * 0.05],
+                [2.6, 2.6, length * 0.16],
+                angle,
+                MATERIAL.livery,
+            );
+        }
+    }
+    if (upgrades.includes('radiators')) {
+        for (let k = 0; k < 2; k++) {
+            b.fin(k * Math.PI, radius, radius + length * 0.18, -length * 0.3, -length * 0.08, 0.1, MATERIAL.radiator);
+        }
+    }
+    if (upgrades.includes('tanks')) {
+        for (let k = 0; k < 3; k++) {
+            const angle = (k / 3) * Math.PI * 2 + 0.5;
+            b.lathe(sphereProfile(radius * 0.45, -length * 0.15), MATERIAL.metal, [
+                Math.cos(angle) * radius * 1.3,
+                Math.sin(angle) * radius * 1.3,
+            ]);
+        }
+    }
+    return b.build();
+}
+
+/**
+ * Two meshes as one.
+ * @param {Mesh} a
+ * @param {Mesh} b
+ * @returns {Mesh}
+ */
+function merge(a, b) {
+    const offset = a.positions.length / 3;
+    const indices = new Uint32Array(a.indices.length + b.indices.length);
+    indices.set(a.indices);
+    indices.set(
+        b.indices.map((i) => i + offset),
+        a.indices.length,
+    );
+    const join = (/** @type {Float32Array<ArrayBuffer>} */ x, /** @type {Float32Array<ArrayBuffer>} */ y) => {
+        const out = new Float32Array(x.length + y.length);
+        out.set(x);
+        out.set(y, x.length);
+        return out;
+    };
+    return {
+        positions: join(a.positions, b.positions),
+        normals: join(a.normals, b.normals),
+        materials: join(a.materials, b.materials),
+        indices,
+    };
+}
+
+/**
+ * A station: a spin-gravity ring on spokes around a despun hub along z, docking arms at the hub's ends, radiator
+ * panels and tanks. ringRadius sets its size, m.
+ * @param {number} ringRadius
+ * @returns {Mesh}
+ */
+export function stationMesh(ringRadius) {
+    const b = builder();
+    const tube = ringRadius * 0.09;
+    const circle = [];
+    for (let k = 0; k <= 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        circle.push([ringRadius + tube * Math.cos(a), tube * 1.4 * Math.sin(a)]);
+    }
+    b.lathe(circle, MATERIAL.hull);
+    const hub = ringRadius * 0.12;
+    b.lathe(
+        [
+            [0.01, -ringRadius * 0.5],
+            [hub * 0.6, -ringRadius * 0.48],
+            [hub, -ringRadius * 0.42],
+            [hub, ringRadius * 0.42],
+            [hub * 0.6, ringRadius * 0.48],
+            [0.01, ringRadius * 0.5],
+        ],
+        MATERIAL.metal,
+    );
+    for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        b.strut(
+            [Math.cos(a) * hub, Math.sin(a) * hub, 0],
+            [Math.cos(a) * (ringRadius - tube), Math.sin(a) * (ringRadius - tube), 0],
+            tube * 0.5,
+            MATERIAL.metal,
+        );
+    }
+    for (const end of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+            const a = (k / 3) * Math.PI * 2;
+            b.strut(
+                [0, 0, end * ringRadius * 0.5],
+                [Math.cos(a) * hub * 1.8, Math.sin(a) * hub * 1.8, end * ringRadius * 0.72],
+                hub * 0.18,
+                MATERIAL.dark,
+            );
+        }
+        b.fin(end > 0 ? 0 : Math.PI, hub, hub + ringRadius * 0.6, end * ringRadius * 0.22, end * ringRadius * 0.4, 0.4, MATERIAL.radiator);
+        b.lathe(sphereProfile(hub * 0.7, end * ringRadius * 0.3), MATERIAL.metal, [hub * 1.6, 0]);
+    }
+    for (let k = 0; k < 24; k++) {
+        b.panel((k / 24) * Math.PI * 2, ringRadius + tube + 0.05, 0, tube * 0.6, tube * 0.3, MATERIAL.port);
+    }
+    return b.build();
 }
 
 /**

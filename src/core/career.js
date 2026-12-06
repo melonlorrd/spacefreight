@@ -6,9 +6,10 @@ import {acceptOffer, dockedAt, expireContracts, postOffers, sampledBody} from '.
 import {SHIP_CLASSES} from './drives.js';
 import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
+import {between} from './math/quat.js';
 import {compositionOf, dig, RIG_HEAT, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
 import {createShip} from './ship.js';
-import {DOCK_RANGE, DOCK_SPEED, homeStation, STATIONS, stationState} from './stations.js';
+import {DOCK_RANGE, DOCK_SPEED, homeStation, RING_RADIUS, STATIONS, stationState} from './stations.js';
 import {SECONDS_PER_DAY} from './units.js';
 
 /**
@@ -116,6 +117,17 @@ export function rideStation(game) {
         return;
     }
     stationState(game.bodies, game.states, STATIONS[ship.docked], game.time, ship.position, ship.velocity);
+    // Berthed at the end of the despun hub, nose out along the station's axis (its host's pole).
+    const host = game.states[game.bodies.findIndex((b) => b.name === STATIONS[ship.docked ?? 0].host)];
+    const axis = [host.axes[6], host.axes[7], host.axes[8]];
+    const reach = RING_RADIUS[ship.docked] * 0.75 + ship.length / 2;
+    for (let k = 0; k < 3; k++) {
+        ship.position[k] += axis[k] * reach;
+    }
+    const q = between([0, 0, 1], axis);
+    for (let k = 0; k < 4; k++) {
+        ship.attitude[k] = q[k];
+    }
 }
 
 /**

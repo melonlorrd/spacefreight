@@ -282,7 +282,7 @@ function screenOf(game) {
         title: s.name.toUpperCase(),
         lines: [
             s.role,
-            `Prices: water ${priceOf(game, station, 'water')} cr/t, nickel-iron ${priceOf(game, station, 'nickel-iron')} cr/t, PGM ${(priceOf(game, station, 'pgm') / 1000).toLocaleString('en-US')} cr/kg`,
+            `Prices: water ${priceOf(game, station, 'water')} cr/t, nickel-iron ${priceOf(game, station, 'nickel-iron')} cr/t, PGM ${Math.round(priceOf(game, station, 'pgm') / 1000).toLocaleString('en-US')} cr/kg`,
             '',
             `1  Sell the hold (${formatMass(game.ship.cargoMass - game.ship.cargo.freight)})`,
             `2  Refuel and resupply: ${refuel.cost.toLocaleString('en-US')} cr`,

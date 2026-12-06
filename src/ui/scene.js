@@ -7,6 +7,7 @@ import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
 import {toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
+import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {ORBIT_FLOATS} from './shaders/belt.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
@@ -213,4 +214,59 @@ export function beltOrbits() {
  */
 export function beltUniforms(game, pose) {
     return Float32Array.of(...pose.eye, game.time - CATALOGUE_EPOCH, BELT_FLOOR_MAGNITUDE, BELT_FLOOR_REACH, 0, 0);
+}
+
+/** Stations farther than this from the camera are not drawn, m: they would be under a pixel. */
+const STATION_DRAW_RANGE = 3e6;
+
+/**
+ * Ship-shader uniforms for each station near enough to see: its ring turns about its host's pole for spin gravity.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @returns {{index: number, data: Float32Array<ArrayBuffer>}[]}
+ */
+export function stationUniforms(game, pose) {
+    const out = [];
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    for (const [index, station] of STATIONS.entries()) {
+        stationState(game.bodies, game.states, station, game.time, p, v);
+        const rel = p.map((x, k) => x - pose.eye[k]);
+        if (Math.hypot(rel[0], rel[1], rel[2]) > STATION_DRAW_RANGE) {
+            continue;
+        }
+        const host = game.states[game.bodies.findIndex((b) => b.name === station.host)];
+        const z = [host.axes[6], host.axes[7], host.axes[8]];
+        const helper = Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+        const x0 = unit3(cross3(helper, z));
+        const y0 = cross3(z, x0);
+        const spin = Math.sqrt(RING_GRAVITY / RING_RADIUS[index]) * (game.time % 100_000);
+        const c = Math.cos(spin);
+        const sn = Math.sin(spin);
+        const x = x0.map((a, k) => a * c + y0[k] * sn);
+        const y = y0.map((a, k) => -x0[k] * sn + a * c);
+        const data = new Float32Array(28);
+        data.set([x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, rel[0], rel[1], rel[2], 1], 0);
+        const sun = sunlight(game.bodies, game.states, p);
+        data.set([...sun.direction, sun.irradiance], 16);
+        const shine = planetshine(game.bodies, game.states, p);
+        data.set([...shine.direction, shine.irradiance], 20);
+        data.set([1, 1, 1, 11 + index], 24);
+        out.push({index, data});
+    }
+    return out;
+}
+
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ */
+function cross3(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/** @param {number[]} v */
+function unit3(v) {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return v.map((x) => x / l);
 }

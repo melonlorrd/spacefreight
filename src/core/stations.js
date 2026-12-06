@@ -100,6 +100,10 @@ export const STATIONS = [
 
 /** How close, m, and how slow relative to the station, m/s, a ship must be to dock at its hub. */
 export const DOCK_RANGE = 2_000;
+/** Ring radius of each station's habitat, m: the yard is the biggest. */
+export const RING_RADIUS = [260, 150, 180, 130, 160, 150, 110];
+/** Rings spin for this much gravity at the rim. */
+export const RING_GRAVITY = 0.3 * 9.80665;
 export const DOCK_SPEED = 2;
 /** GM of the Moon and Earth, m^3/s^2 (JPL DE440), for the L1 point. */
 const MU_MOON = 4.902800118e12;

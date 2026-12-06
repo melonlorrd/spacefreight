@@ -3,9 +3,20 @@
 import {cockpitOffset} from '../core/camera.js';
 import {CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
 import {shapeModel} from '../core/shapes.js';
-import {cockpitMesh, shipMesh} from '../core/shipgen.js';
+import {cockpitMesh, shipMesh, stationMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
-import {beltOrbits, beltUniforms, bodyInstances, cameraPose, frameUniforms, plumeUniforms, rockUniforms, shipUniforms} from './scene.js';
+import {RING_RADIUS} from '../core/stations.js';
+import {
+    beltOrbits,
+    beltUniforms,
+    bodyInstances,
+    cameraPose,
+    frameUniforms,
+    plumeUniforms,
+    rockUniforms,
+    shipUniforms,
+    stationUniforms,
+} from './scene.js';
 import {BELT_FLOATS, BELT_WGSL} from './shaders/belt.js';
 import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
 import {FRAME_BYTES} from './shaders/common.js';
@@ -66,7 +77,21 @@ export function createRenderer({device, context, format}, report) {
     });
 
     const skyMap = bakeSky(device, shader);
-    const hulls = Object.fromEntries(CLASS_ORDER.map((id) => [id, uploadMesh(device, shipMesh(id))]));
+    /** Hull meshes by class and fitted upgrades, built when first seen. */
+    /** @type {Map<string, ReturnType<typeof uploadMesh>>} */
+    const hulls = new Map();
+    /** @param {import('../types.js').Ship} ship */
+    const hullFor = (ship) => {
+        const key = `${ship.classId}:${[...ship.upgrades].sort().join(',')}`;
+        let mesh = hulls.get(key);
+        if (!mesh) {
+            mesh = uploadMesh(device, shipMesh(ship.classId, ship.upgrades));
+            hulls.set(key, mesh);
+        }
+        return mesh;
+    };
+    const stationMeshes = RING_RADIUS.map((r) => uploadMesh(device, stationMesh(r)));
+    const stationBuffers = RING_RADIUS.map((_, i) => uniform(128, `station ${i}`));
     const cockpits = Object.fromEntries(
         CLASS_ORDER.map((id) => {
             const cls = SHIP_CLASSES[id];
@@ -251,6 +276,9 @@ export function createRenderer({device, context, format}, report) {
         entries: [{binding: 0, resource: {buffer: shipBuffer}}],
     });
     const plumeFrame = frameGroup(plumePipeline);
+    const stationGroups = stationBuffers.map((buffer) =>
+        device.createBindGroup({layout: shipPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
+    );
     const rockFrame = frameGroup(rockPipeline);
     const beltFrame = frameGroup(beltPipeline);
     const beltData = device.createBindGroup({
@@ -315,6 +343,10 @@ export function createRenderer({device, context, format}, report) {
         device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
         device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
         device.queue.writeBuffer(beltBuffer, 0, beltUniforms(game, pose));
+        const stations = game.started ? stationUniforms(game, pose) : [];
+        for (const {index, data} of stations) {
+            device.queue.writeBuffer(stationBuffers[index], 0, data);
+        }
         for (const index of bodies.rocks) {
             device.queue.writeBuffer(rockFor(game.bodies[index]).uniforms, 0, rockUniforms(game, pose, index));
         }
@@ -338,6 +370,19 @@ export function createRenderer({device, context, format}, report) {
         scene.setBindGroup(0, beltFrame);
         scene.setBindGroup(1, beltData);
         scene.draw(4, orbits.count);
+        if (stations.length > 0) {
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            for (const {index} of stations) {
+                const mesh = stationMeshes[index];
+                scene.setBindGroup(1, stationGroups[index]);
+                scene.setVertexBuffer(0, mesh.positions);
+                scene.setVertexBuffer(1, mesh.normals);
+                scene.setVertexBuffer(2, mesh.materials);
+                scene.setIndexBuffer(mesh.indices, 'uint32');
+                scene.drawIndexed(mesh.count);
+            }
+        }
         if (bodies.rocks.length > 0) {
             scene.setPipeline(rockPipeline);
             scene.setBindGroup(0, rockFrame);
@@ -364,7 +409,7 @@ export function createRenderer({device, context, format}, report) {
         }
         if (game.started) {
             // From the pilot's seat the hull is all around; draw the cockpit instead.
-            const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hulls[game.ship.classId];
+            const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hullFor(game.ship);
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);
             scene.setBindGroup(1, shipData);
