@@ -98,6 +98,26 @@ This is the only place where plans live. The other docs describe what has been d
 - **Exploration mode:** start from any station in any ship, free berths, no penalty for losses, and a logbook. Saves move to version 2, with a migration from version 1.
 - **Docs:** a README for players, with screenshots.
 
+## M8: A shared sky
+
+- **Look:**
+    - sun shadows on ships, stations and rocks
+    - ambient occlusion baked into the hull meshes
+    - surface detail in the shader: raised plates, rivets, hatches, scorch and vent streaks, warning stripes, bump lighting
+    - smoother hulls
+- **Traffic:** ships at every station and in the lanes, in company liveries, on the map ([combat.md](combat.md)).
+- **Rivals:** offers taken by other companies, claim jumping, market dumping and sabotage.
+- **Raiders and combat:**
+    - sensors and contacts
+    - a combat bubble
+    - defence guns, missiles and a coilgun
+    - damage by hull section
+    - raiders that hail, chase, fight, break off and surrender
+- **Done when:**
+    - tests cover missile intercept and burn-out, slug hit geometry, damage, raider decisions and rival events
+    - a scripted fight in a test ends in a surrender
+    - Safari shows the shadows and a fight with no errors
+
 ## Open questions
 
 - Whether to support more than one ship owned at once (a fleet) after the debt is paid.

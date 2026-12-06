@@ -8,7 +8,7 @@ The visual and emotional target is cinematic hard-SF: heavy industrial ships, ha
 
 1. **Real physics, no shortcuts.** Orbits are Keplerian and n-body. Every burn obeys the rocket equation. Gravity, light and heat follow the real laws at true scale. When the game bends reality for playability, the bend is written down in [physics.md](physics.md).
 2. **Everything procedural.** There are no image assets. Ships, asteroids, planets, the sky, cockpit, plumes and dust are generated from seeds and equations, and they should still look cinematic and detailed.
-3. **The journey is the game.** Planning a transfer, managing reaction mass and heat, flipping for the deceleration burn, matching velocity with a tumbling rock and setting down in micro-gravity are the gameplay. Combat is not.
+3. **The journey is the game.** Planning a transfer, managing reaction mass and heat, flipping for the deceleration burn, matching velocity with a tumbling rock and setting down in micro-gravity are the gameplay. When a fight happens it is fought the same way, with orbits, Δv, heat and time: raiders are outrun, out-burned or met at close range, as described in [combat.md](combat.md).
 4. **A career with consequences.** Cargo mass costs delta-v, which costs reaction mass, which costs money. A good plan pays and a bad one strands you.
 
 ## Core loop
