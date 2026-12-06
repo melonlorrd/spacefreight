@@ -2,63 +2,96 @@
 
 You are an independent pilot under contract to an original mining outfit, the Kessler-Varga Extraction Combine ("the Combine"). You start with a leased ship, a debt to the Combine, and a home port at Earth (Tsiolkovsky Yard) or Mars (Hall Dock). From there you work your way out.
 
-## Money
+## Money and the lease
 
-- Money is counted in integer credits (₡), never floats.
-- Your lease and debt payments fall due on the game calendar.
-- When the debt is paid off, the ship is yours, and you can buy and switch between the classes in [ships.md](ships.md).
+- Money is counted in integer credits (cr), never floats.
+- A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship.
+- A lease payment of 600,000 cr falls due every 30 days on the game calendar. A missed payment adds a 5% late fee to the debt and costs 20 points.
+- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells the other classes: tug 15,000,000 cr, hauler 40,000,000 cr, torch 120,000,000 cr.
 
 ## Contracts
 
-Contract offers arrive over the comms board, delayed by real light-time from the sender ([physics.md](physics.md)). Each contract has a client station, a target, a deadline on the game calendar, pay, and a penalty for failing.
+Each station posts two offers a week on the comms board (O). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts.
 
-| Type         | Task                                                                             | Skill tested                    |
-| ------------ | -------------------------------------------------------------------------------- | ------------------------------- |
-| Survey       | Rendezvous with a named or charted body, scan it, land and take core samples     | Navigation, landing             |
-| Extract      | Deliver N tonnes of an ore (water, Ni-Fe, PGM, volatiles) to a station by a date | The whole loop                  |
-| Haul         | Carry cargo between stations                                                     | Planning, mass budget           |
-| Rescue / tow | Reach a disabled ship with its drift known and match velocity                    | Rendezvous                      |
-| Rush         | Any of the above with a short deadline and high pay                              | Torch flying, g tolerance, heat |
+| Type    | Task                                                                                                    | Done when                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Survey  | Take a core sample on a named or charted body near the client                                           | The sample is taken (its data is radioed back)                        |
+| Extract | Mine tonnes of water or nickel-iron, or kilograms of PGM, from a body near the client, and deliver them | Docked at the client with the cargo                                   |
+| Haul    | Carry 20 to 80 t of freight from the client to another station                                          | Docked at the destination; the freight loads on docking at the client |
+| Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                           |
 
-Contracts are generated from seeded templates by:
-
-- station needs (Earth wants water; Vesta's refinery wants Ni-Fe)
-- the bodies reachable from the station
-- your reputation
-
-Pay scales with the Δv and time the job really needs, so a fair offer is planned with the same physics you fly.
+- **Bodies:** the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies appear in the target list wherever they are.
+- **Pay:** 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
+- **Deadline:** three times a 0.3 g brachistochrone over the distance, at least five days.
+- **Points:** 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
+- **Reputation** with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
+- Rescue and tow contracts are planned ([roadmap.md](roadmap.md)).
 
 ## Economy
 
-- **Base price.** Each ore has a base price.
-- **Location price.** At a station the price is the base times a location factor: the Δv cost of bringing that ore there from the nearest abundant source.
-    - Water is cheap at Piazzi Port, where it is mined nearby.
-    - It is expensive at Tsiolkovsky Yard, because lifting it out of Earth's gravity well is costly.
-    - PGM is valuable everywhere and highest at Earth.
-- **Market drift.** Prices move slowly, with seeded random walks. Delivered volume depresses the local price, which recovers over weeks.
-- **Refuelling.** Reaction mass, fusion fuel and RCS gas follow the same location logic. Water reaction mass is cheapest in the Belt and the Saturn system, and He-3 is cheapest at the gas-giant stations.
-- **Repairs** cost per subsystem percentage point. **Upgrades** cost per item and also change mass.
+| Product     | Base price   | Notes                                                 |
+| ----------- | ------------ | ----------------------------------------------------- |
+| Water       | 120 cr/t     | Ice and hydrated minerals                             |
+| Nickel-iron | 300 cr/t     |                                                       |
+| PGM         | 30,000 cr/kg | Platinum-group metals, tens of ppm in metal-rich rock |
+
+- **Location factors:** each station multiplies the base prices by its own factors ([world.md](world.md)). Water is worth 3x at Tsiolkovsky Yard (lifting it from Earth is costly) and 0.5x to 0.6x in the Belt and outer system. PGM is highest at Earth.
+- **Market drift:** each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
+- **Gluts:** selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
+- **Refuelling** (2) tops up everything:
+    - reaction mass at 0.4 cr/kg (methalox), 2 cr/kg (argon) or 0.12 cr/kg (water), times the station's fuel factor
+    - helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations)
+    - RCS bipropellant at 10 cr/kg
+    - life support at 3,000 cr per crew-day
+- **Repairs** (3) cost 20,000 cr per percentage point per system.
+- **Upgrades** (4) are fitted once each, at any station. Pods, radiators and tanks show on the hull.
+
+    | Upgrade             | Effect              | Price        |
+    | ------------------- | ------------------- | ------------ |
+    | Drive tuning        | +15% thrust         | 3,000,000 cr |
+    | Extra tanks         | +25% reaction mass  | 2,000,000 cr |
+    | Radiator panels     | +50% radiator area  | 1,500,000 cr |
+    | Cargo pods          | +50% hold           | 2,000,000 cr |
+    | Crash couches       | +0.5 g tolerance    | 1,000,000 cr |
+    | Drill and processor | +50% rate           | 2,500,000 cr |
+    | Spectrometer        | double survey range | 800,000 cr   |
+
+- A lost ship takes its upgrades and cargo with it; the replacement is delivered new.
 
 ## Mining
 
-1. **Survey.** From orbit, a spectrometer pass maps the surface composition into a coarse heatmap. This takes time and range, depending on sensor quality.
-2. **Land and anchor.** See [physics.md](physics.md). The ship must be anchored before drilling.
-3. **Core samples.** These reveal the local ore grade at the landing site. The real concentration varies through the body as 3D noise.
-4. **Extraction.**
-    - The drill rate depends on the rig and the material: ice is fast and Ni-Fe is slow.
-    - Processing separates ore from waste rock. Only ore enters the cargo hold, and tailings are ejected as a visible debris plume.
-    - Mining generates heat, wears the rig and costs time.
-5. **Leave.** Cargo is now mass. Re-plan with the new Δv.
+1. **Survey.** With a small body targeted and within 30 radii (60 with the better spectrometer), a spectrometer pass completes in an hour of game time.
+2. **Land and anchor** (U). See [physics.md](physics.md).
+3. **Core sample** (/). This reveals the site's grade, 0.4 to 1.6 from 3D noise through the body, and its composition.
 
-## Reputation
+    | Class | Water | Nickel-iron | PGM     |
+    | ----- | ----- | ----------- | ------- |
+    | C     | 12%   | 4%          | 0.5 ppm |
+    | B     | 10%   | 4%          | 0.5 ppm |
+    | S     | 1%    | 20%         | 5 ppm   |
+    | M     | none  | 85%         | 50 ppm  |
+    | V     | 0.5%  | 3%          | 1 ppm   |
+    | D     | 25%   | 2%          | 0.5 ppm |
+    | Icy   | 60%   | 1%          | none    |
 
-Standing points with the Combine are the game's score ([design.md](design.md)): every journey adds or costs points, and losing a company ship costs the most. Unlocking ships and the best contracts needs enough points.
+4. **Extraction** (/ again starts and stops the drill).
+    - The rig digs 60 t of regolith an hour, slowed by up to 60% in metal-rich rock and by wear.
+    - The processor keeps PGM, then nickel-iron, then water, up to the hold's free space, times the site's grade. Silicate waste is ejected as tailings.
+    - The rig adds 4 MW of waste heat and wears out after about 2,000 t (repairable).
+    - The drill stops when the hold is full, the rig is worn out, or the ship is no longer anchored.
+5. **Leave.** Cargo is mass: the hold's contents lower the Δv.
 
-Reputation is tracked per station as well. On-time deliveries raise it. Late or failed jobs and crashed loaner gear lower it. Higher reputation unlocks better contracts and discounts at that station.
+## Docking
+
+Within 2 km of a station's hub and under 2 m/s relative to it, Space docks. The ship berths at the end of the despun hub. Docking opens the market screen, delivers contract cargo, loads haul freight, and autosaves. Space again undocks 300 m out. The autopilot flies to a station and stops 1 km from the hub.
+
+## Reputation and points
+
+Standing points with the Combine are the game's score ([design.md](design.md)): contracts add them, failures, late payments and lost ships take them away. Reputation per station sets pay as above.
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document. It holds the world seed, game time, standing points, ships lost, ship state and condition, money, debt, reputation, active contracts, market state, and destroyed or mined-out bodies.
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 1). It holds the game time, the random state, the ship class, the loaded charted body, the career (money, debt, lease, reputation, contracts, offers, markets, mining) and the ship, target and autopilot.
 
-- Saves are validated on load. An unknown version or a malformed save is rejected with a clear message and never silently "fixed".
-- The game autosaves when docking and every 10 real minutes, and you can save manually from the pause menu.
+- Saves are validated on load: the version, the times, the ship class, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
+- The game autosaves on docking and every 10 real minutes, and on F2. On the start screen, 3 continues the saved career.

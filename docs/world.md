@@ -88,14 +88,20 @@ The output is typed arrays (positions, normals, indices) with several levels of 
 
 All are original. They sit at real places, named after historical astronomers and scientists.
 
-| Station          | Location           | Role                                                                                  |
-| ---------------- | ------------------ | ------------------------------------------------------------------------------------- |
-| Tsiolkovsky Yard | Earth–Moon L1      | Shipyard; best upgrades; pays most for volatiles (water is costly to lift from Earth) |
-| Hall Dock        | Deimos orbit, Mars | Home port option; metals market                                                       |
-| Piazzi Port      | Ceres orbit        | The Belt's hub; water is cheap here; contracts board                                  |
-| Olbers Depot     | Vesta orbit        | Refinery; buys silicates and Ni-Fe                                                    |
-| Marius Station   | Ganymede orbit     | Jovian hub; trojan contracts                                                          |
-| Huygens Landing  | Titan orbit        | Saturn hub; hydrocarbons; ring-ice contracts                                          |
-| Tombaugh Outpost | Pluto–Charon       | Kuiper frontier; high pay, long trips                                                 |
+| Station          | Location                                                    | Prices: water, Ni-Fe, PGM | Role                                |
+| ---------------- | ----------------------------------------------------------- | ------------------------- | ----------------------------------- |
+| Tsiolkovsky Yard | Earth–Moon L1 (Hill's approximation, turning with the Moon) | 3, 1.2, 1.25              | Shipyard; pays most for volatiles   |
+| Hall Dock        | 23,000 km orbit of Mars, near Deimos                        | 1.8, 1.3, 1.1             | Home port option; metals market     |
+| Piazzi Port      | 1,500 km orbit of Ceres                                     | 0.6, 1.1, 1               | The Belt's hub; water is cheap      |
+| Olbers Depot     | 1,000 km orbit of Vesta                                     | 1, 1.5, 1                 | Refinery; pays well for nickel-iron |
+| Marius Station   | 4,000 km orbit of Ganymede                                  | 0.7, 1.5, 1.05            | Jovian hub; cheap helium-3          |
+| Huygens Landing  | 4,500 km orbit of Titan                                     | 0.5, 1.6, 1.05            | Saturn hub; cheap helium-3          |
+| Tombaugh Outpost | 5,000 km orbit of Pluto                                     | 0.5, 2, 1.1               | Kuiper frontier; long trips         |
 
-Stations are rendered procedurally: a spin-gravity ring or drum habitat, docking arms, radiator fins, tanks and lights, with a size that matches the station's role. Docking is a slow rendezvous to a marked port. The station rotates, so you match its spin, or berth at the despun hub.
+- Orbiting stations circle their host's equator at the circular speed for their radius.
+- Each is drawn procedurally:
+    - a spin-gravity ring on six spokes, turning for 0.3 g at its rim
+    - a hub with docking arms at both ends
+    - radiator panels, tanks and lit ports along the ring
+- Ring radii run from 110 m (Tombaugh) to 260 m (the Yard).
+- Ships berth at the despun hub, which resolves the docking question: no spin matching.

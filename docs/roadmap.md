@@ -36,12 +36,14 @@ This is the only place where plans live. The other docs describe what has been d
 - **Done when:** the autoland sets a ship down on a 1 km rubble pile and on Eros (tests).
 - **Left for later:** tumbling bodies and thruster dust (M5).
 
-## M4: Mining career
+## M4: Mining career (done)
 
-- **Places and people:** stations ([world.md](world.md)), the comms board with light delay.
-- **Business:** contracts, economy and refuelling, mining (survey, samples, extraction), cargo mass, reputation, debt and lease, upgrades changing the mesh.
-- **Saves:** save, load and versioning.
-- **Done when:** a full loop runs (contract, trip, mine, deliver, get paid, upgrade) and survives a save and reload.
+- **Places:** seven stations at real places with procedural spinning rings; docking at the hub.
+- **Business:** contracts (survey, extract, haul, rush) on a comms board with light delay; drifting, saturating markets; refuelling, repairs, upgrades that show on the hull; the lease and debt; reputation; the shipyard.
+- **Mining:** survey, anchored core samples, drilling with heat and wear; cargo mass in the Δv.
+- **Saves:** versioned, validated, autosaved; continue from the start screen.
+- **Done when:** a test runs the loop (contract, land, sample, drill, deliver, get paid, upgrade) and survives a save and reload.
+- **Left for later:** rescue and tow contracts; tailings plumes (M5).
 
 ## M5: Polish
 
