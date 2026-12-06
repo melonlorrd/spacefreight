@@ -7,7 +7,7 @@ import {FRAME_WGSL, NOISE_WGSL} from './common.js';
 export const BODY_FLOATS = 48;
 
 /** Style numbers shared with ui/passes/bodies.js. */
-export const STYLES = {sun: 0, rocky: 1, venus: 2, earth: 3, mars: 4, gas: 5, 'ice-giant': 6, io: 7, icy: 8, titan: 9};
+export const STYLES = {sun: 0, rocky: 1, venus: 2, earth: 3, mars: 4, gas: 5, 'ice-giant': 6, io: 7, icy: 8, titan: 9, asteroid: 1};
 
 const BODY_STRUCT = /* wgsl */ `
 struct Body {

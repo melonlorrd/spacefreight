@@ -159,7 +159,8 @@ export function bodyContaining(bodies, states, r) {
 }
 
 /**
- * Height of r above body i's spheroid surface, approximately: distance to the centre minus the local radius.
+ * Height of r above a body's surface, approximately: distance to the centre minus the local radius of its spheroid,
+ * or of its shape for a small body.
  * @param {BodyDef} body
  * @param {BodyState} state
  * @param {Vec3} r
@@ -169,6 +170,11 @@ export function altitude(body, state, r) {
     const dx = r[0] - p[0];
     const dy = r[1] - p[1];
     const dz = r[2] - p[2];
+    const m = state.axes;
+    if (body.look.shape) {
+        const local = [dx * m[0] + dy * m[1] + dz * m[2], dx * m[3] + dy * m[4] + dz * m[5], dx * m[6] + dy * m[7] + dz * m[8]];
+        return heightAbove(body.look.shape, local);
+    }
     const d = Math.hypot(dx, dy, dz);
     const axes = state.axes;
     const sinLat = (dx * axes[6] + dy * axes[7] + dz * axes[8]) / (d || 1);

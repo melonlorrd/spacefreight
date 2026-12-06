@@ -39,8 +39,21 @@ These are generated from published orbital-element distributions. Each populatio
 | Kuiper belt                     | Plutinos at 39.4 AU (3:2 with Neptune); classical 42 to 48 AU; scattered disc beyond 50 AU | Classical under 0.1, plutinos 0.1 to 0.3 | Cold classical under 5°, hot up to 30° |                                                                                                |
 
 - **Sizes:** a collisional power law, N(>D) ∝ D^−2.5 (Dohnanyi). The smallest charted body is 50 m.
-- **Bend:** the real belt has millions of bodies over 100 m. The game charts a representative sample per population, about 250,000 in total, sized so the nav map and point sprites stay fast. Their distributions match reality, but the count is lower.
-- **Spin:** periods are log-normal around a few hours, with none under 2.2 h for rubble piles over 200 m. About 1% tumble.
+- **Charted counts:**
+
+    | Population              | Charted  | Sizes        |
+    | ----------------------- | -------- | ------------ |
+    | Near-Earth              | 600      | 80 m to 8 km |
+    | Main Belt               | 4,000    | 0.3 to 60 km |
+    | Hildas                  | 400      | 1 to 40 km   |
+    | Trojans (L4, L5)        | 500 each | 2 to 60 km   |
+    | Centaurs                | 200      | 5 to 120 km  |
+    | Kuiper belt (classical) | 800      | 20 to 300 km |
+    | Kuiper belt (plutinos)  | 400      | 20 to 300 km |
+
+    Each is named `KV-` (the Combine's survey), a population letter and an index. The target list offers the twelve nearest the ship.
+- **Bend:** the real belt has millions of bodies over 100 m. The game charts about 7,400, sized so the target search and the point field stay fast. Their distributions match reality, but the count is far lower.
+- **Spin:** periods are log-normal around six hours, with none under 2.2 h for bodies over 200 m. Tumbling (non-principal-axis rotation) is not modelled yet.
 
 ## Procedural asteroid shapes
 

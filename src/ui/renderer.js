@@ -2,13 +2,16 @@
 
 import {cockpitOffset} from '../core/camera.js';
 import {CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
+import {shapeModel} from '../core/shapes.js';
 import {cockpitMesh, shipMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
-import {bodyInstances, cameraPose, frameUniforms, plumeUniforms, shipUniforms} from './scene.js';
+import {beltOrbits, beltUniforms, bodyInstances, cameraPose, frameUniforms, plumeUniforms, rockUniforms, shipUniforms} from './scene.js';
+import {BELT_FLOATS, BELT_WGSL} from './shaders/belt.js';
 import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
 import {FRAME_BYTES} from './shaders/common.js';
 import {PLUME_FLOATS, PLUME_WGSL} from './shaders/plume.js';
 import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
+import {ROCK_FLOATS, ROCK_WGSL} from './shaders/rock.js';
 import {SHIP_WGSL} from './shaders/ship.js';
 import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
 
@@ -134,6 +137,48 @@ export function createRenderer({device, context, format}, report) {
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
         label: 'plume',
     });
+    const rockModule = shader(ROCK_WGSL, 'rock');
+    const rockPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module: rockModule,
+            entryPoint: 'vertexMain',
+            buffers: [
+                {arrayStride: 12, attributes: [{shaderLocation: 0, offset: 0, format: 'float32x3'}]},
+                {arrayStride: 12, attributes: [{shaderLocation: 1, offset: 0, format: 'float32x3'}]},
+            ],
+        },
+        fragment: {module: rockModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
+        primitive: {topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        label: 'rock',
+    });
+    const beltModule = shader(BELT_WGSL, 'belt');
+    const beltPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: beltModule, entryPoint: 'vertexMain'},
+        fragment: {
+            module: beltModule,
+            entryPoint: 'fragmentMain',
+            targets: [
+                {format: HDR_FORMAT, blend: {color: {srcFactor: 'one', dstFactor: 'one'}, alpha: {srcFactor: 'zero', dstFactor: 'one'}}},
+            ],
+        },
+        primitive: {topology: 'triangle-strip'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        label: 'belt',
+    });
+    const orbits = beltOrbits();
+    const orbitBuffer = device.createBuffer({
+        size: orbits.data.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        label: 'belt orbits',
+    });
+    device.queue.writeBuffer(orbitBuffer, 0, orbits.data);
+    const beltBuffer = uniform(BELT_FLOATS * 4, 'belt');
+    /** Each small body drawn as a mesh keeps its buffers, made on first sight. */
+    /** @type {Map<string, {mesh: ReturnType<typeof uploadMesh>, uniforms: GPUBuffer, group: GPUBindGroup}>} */
+    const rocks = new Map();
     const exposureModule = shader(EXPOSURE_WGSL, 'exposure');
     const meterPipeline = device.createComputePipeline({
         layout: 'auto',
@@ -206,6 +251,30 @@ export function createRenderer({device, context, format}, report) {
         entries: [{binding: 0, resource: {buffer: shipBuffer}}],
     });
     const plumeFrame = frameGroup(plumePipeline);
+    const rockFrame = frameGroup(rockPipeline);
+    const beltFrame = frameGroup(beltPipeline);
+    const beltData = device.createBindGroup({
+        layout: beltPipeline.getBindGroupLayout(1),
+        entries: [
+            {binding: 0, resource: {buffer: orbitBuffer}},
+            {binding: 1, resource: {buffer: beltBuffer}},
+        ],
+    });
+    /** @param {import('../types.js').BodyDef} body */
+    const rockFor = (body) => {
+        let entry = rocks.get(body.name);
+        if (!entry) {
+            const mesh = uploadMesh(device, shapeModel(/** @type {import('../types.js').Shape} */ (body.look.shape)).mesh);
+            const uniforms = uniform(ROCK_FLOATS * 4, `rock ${body.name}`);
+            const group = device.createBindGroup({
+                layout: rockPipeline.getBindGroupLayout(1),
+                entries: [{binding: 0, resource: {buffer: uniforms}}],
+            });
+            entry = {mesh, uniforms, group};
+            rocks.set(body.name, entry);
+        }
+        return entry;
+    };
     const plumeData = device.createBindGroup({
         layout: plumePipeline.getBindGroupLayout(1),
         entries: [{binding: 0, resource: {buffer: plumeBuffer}}],
@@ -245,6 +314,10 @@ export function createRenderer({device, context, format}, report) {
         const bodies = bodyInstances(game, pose, size);
         device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
         device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
+        device.queue.writeBuffer(beltBuffer, 0, beltUniforms(game, pose));
+        for (const index of bodies.rocks) {
+            device.queue.writeBuffer(rockFor(game.bodies[index]).uniforms, 0, rockUniforms(game, pose, index));
+        }
         const plume = plumeUniforms(game, pose, seconds);
         if (plume) {
             device.queue.writeBuffer(plumeBuffer, 0, plume);
@@ -261,6 +334,22 @@ export function createRenderer({device, context, format}, report) {
         scene.setBindGroup(0, skyFrame);
         scene.setBindGroup(1, skyTextures);
         scene.draw(3);
+        scene.setPipeline(beltPipeline);
+        scene.setBindGroup(0, beltFrame);
+        scene.setBindGroup(1, beltData);
+        scene.draw(4, orbits.count);
+        if (bodies.rocks.length > 0) {
+            scene.setPipeline(rockPipeline);
+            scene.setBindGroup(0, rockFrame);
+            for (const index of bodies.rocks) {
+                const entry = rockFor(game.bodies[index]);
+                scene.setBindGroup(1, entry.group);
+                scene.setVertexBuffer(0, entry.mesh.positions);
+                scene.setVertexBuffer(1, entry.mesh.normals);
+                scene.setIndexBuffer(entry.mesh.indices, 'uint32');
+                scene.drawIndexed(entry.mesh.count);
+            }
+        }
         if (bodies.count > 0) {
             scene.setPipeline(bodyPipeline);
             scene.setBindGroup(0, bodyFrame);

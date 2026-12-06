@@ -1,6 +1,7 @@
 // What the HUD shows this frame, as finished strings and screen markers.
 
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
+import {feetAltitude, surfaceVelocity} from './contact.js';
 import {BLACKOUT_STRAIN} from './crew.js';
 import {SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
@@ -103,7 +104,7 @@ export function buildHud(game) {
         `POINTS ${game.career.points}`,
         `LOST   ${game.career.shipsLost}`,
     ];
-    const panels = [systemsPanel(game), ...targetPanels(game)];
+    const panels = [systemsPanel(game), ...surfacePanel(game), ...targetPanels(game)];
     const center = [...game.events];
     if (ship.crashed) {
         center.unshift(
@@ -159,7 +160,7 @@ export function buildHud(game) {
             left,
             right,
             center,
-            help: [HELP],
+            help: HELP_LINES,
         },
         panels,
         markers,
@@ -169,7 +170,10 @@ export function buildHud(game) {
     };
 }
 
-const HELP = 'TAB target · B autopilot · N accel · J plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp';
+const HELP_LINES = [
+    'TAB target · B autopilot · N accel · Y plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp',
+    'IJKL HN RCS translate · P autoland · G gear · U anchor',
+];
 
 /**
  * Hull heat, crew and life support.
@@ -187,6 +191,37 @@ function systemsPanel(game) {
             `COND   drive ${pct(ship.condition.drive)} hull ${pct(ship.condition.hull)} rad ${pct(ship.condition.radiators)}`,
         ],
     };
+}
+
+/**
+ * Height, sink and drift over a small body's turning surface, and the landing state. Only near one.
+ * @param {Game} game
+ */
+function surfacePanel(game) {
+    const ship = game.ship;
+    const c = ship.landed ? ship.landed.body : dominantBody(game.bodies, game.states, ship.position);
+    const body = game.bodies[c];
+    if (!body.look.shape) {
+        return [];
+    }
+    const state = game.states[c];
+    const {height, normal, feet} = feetAltitude(body, state, ship);
+    const surface = surfaceVelocity(body, state, feet);
+    const rel = ship.velocity.map((v, k) => v - surface[k]);
+    const sink = -(rel[0] * normal[0] + rel[1] * normal[1] + rel[2] * normal[2]);
+    const drift = Math.hypot(...rel.map((v, k) => v + sink * normal[k]));
+    const r = Math.hypot(...ship.position.map((x, k) => x - state.position[k]));
+    const status = ship.landed ? (ship.anchored ? 'LANDED, ANCHORED' : 'LANDED') : `GEAR ${ship.gear ? 'DOWN' : 'UP'}`;
+    return [
+        {
+            title: `SURFACE ${body.name.toUpperCase()}`,
+            lines: [
+                `HEIGHT ${formatDistance(Math.max(0, height))}   ${status}`,
+                `SINK   ${formatSpeed(sink)}   DRIFT ${formatSpeed(drift)}`,
+                `GRAV   ${((body.mu / (r * r)) * 1000).toFixed(3)} mm/s²`,
+            ],
+        },
+    ];
 }
 
 /**
@@ -224,7 +259,7 @@ function targetPanels(game) {
     const target = {
         title: `TARGET ${targetName(game, game.target).toUpperCase()}`,
         lines: [
-            `RANGE  ${formatDistance(range - targetRadius(game, game.target))} to surface`,
+            `RANGE  ${formatDistance(game.target.kind === 'body' ? altitude(game.bodies[game.target.index], game.states[game.target.index], game.ship.position) : range - targetRadius(game, game.target))} to surface`,
             `REL V  ${formatSpeed(Math.sqrt(speed2))}   CLOSING ${formatSpeed(closing)}`,
             when > 0 ? `CPA    ${formatDistance(miss)} in ${formatDuration(when)}` : 'CPA    opening',
         ],

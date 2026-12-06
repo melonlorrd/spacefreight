@@ -193,12 +193,26 @@ The HUD shows:
 
 Near a small body this frame is relative to the body's centre, and its own gravity dominates.
 
-## Contact and landing
+## Small bodies, contact and landing
 
-- **Collision shape:** contact uses the asteroid's signed distance field (SDF) from [world.md](world.md) and the ship's landing-leg points.
-- **Impulse-based response:** restitution e = 0.1 to 0.3 (regolith absorbs energy) and Coulomb friction μ ≈ 0.6, resolved in the rotating body frame.
-- **Touchdown limits:** normal speed under 2 m/s with gear, lateral speed under 0.5 m/s, tilt under 15°. Above these limits, damage grows with ½·m·v².
-- **Micro-g bounce:** below escape velocity, even a gentle bounce can carry the ship away (compare Philae, 2014). The ship must fire anchors (harpoons or drill anchors) before mining. Once anchored, the ship is rigidly attached to the body frame.
+- **Shape:** one radial function r(direction) per body (`core/shapes.js`). It is built from the body's semi-axes, its form (rubble pile, faceted monolith, contact binary, near-spheroid), craters at several scales, boulders, an equatorial ridge on fast-spinning rubble piles, and fine fbm relief. The render mesh, contact and gravity all come from it.
+- **Gravity:** within four bounding radii, the pull is summed over mascons. These are grid cells inside the shape sharing the body's GM, softened by half a cell, with their centre of mass at the origin. Farther out it is a point mass. The test bar: mascons agree with a point mass to 1% at 20 radii.
+- **Spin:** each body turns about a seeded pole at its measured (named) or drawn (charted) rotation period. Rubble piles over 200 m spin no faster than 2.2 h.
+- **Contact:**
+    - The landing legs are at the ship's tail. Contact is judged against the shape in the body frame.
+    - The ground's velocity is v_body + ω × r, so a touch is measured against the turning surface.
+- **Touchdown limits:** with gear down, sink under 2 m/s, slide under 0.5 m/s and tilt under 15°. With gear up, a sink over 0.3 m/s wrecks the hull. Anything over the limits loses the ship.
+- **Landed:** the ship rides the body: its offset and attitude are fixed in the body frame as the body turns. It lifts off when drive and RCS push up harder than the body pulls. Anchoring (only when landed) holds it down regardless.
+- **RCS translation:** two thrusters per axis push 2F/m. Bipropellant is spent as for rotation.
+- **Autoland:**
+    - It flies against the radial direction from the body's centre, because the local surface normal flips at every facet edge.
+    - Descent speed is the smallest of 10 m/s, 0.25 m/s + 0.01·height, and 0.25 m/s + √(a_RCS·height). The last term means RCS alone can always stop the fall, so braking never needs a flip.
+    - High up, the nose follows the whole command and the drive supplies the part along the nose; RCS supplies the rest.
+    - Below 300 m the ship stands on the local slope. It pauses its descent until drift over the ground is under 0.2 m/s.
+    - Holding station over turning ground feeds forward the centripetal acceleration ω × (ω × r).
+    - Drift under 5 cm/s is left alone. The gear comes down below 3 km.
+    - Tests land on a 1 km rubble pile and on Eros from above its long-axis tip. There, co-rotating takes almost as much push as gravity gives.
+- **Micro-g:** escape velocity from a 1 km rock is about half a metre per second, so a careless push leaves for good.
 
 ## Heat
 

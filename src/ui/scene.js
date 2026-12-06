@@ -6,9 +6,12 @@ import {SHIP_CLASSES} from '../core/drives.js';
 import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
 import {toMat3} from '../core/math/quat.js';
+import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
+import {ORBIT_FLOATS} from './shaders/belt.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
 import {PLUME_FLOATS} from './shaders/plume.js';
+import {ROCK_FLOATS} from './shaders/rock.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -55,6 +58,8 @@ export function frameUniforms(game, pose, target, seconds) {
 export function bodyInstances(game, pose, target) {
     const records = [];
     const ringed = [];
+    /** Small bodies big enough on screen to draw as their shape mesh instead. */
+    const rocks = [];
     const pixelsPerRadian = target.height / 2 / Math.tan(pose.fovY / 2);
     for (const [i, body] of game.bodies.entries()) {
         const state = game.states[i];
@@ -69,6 +74,10 @@ export function bodyInstances(game, pose, target) {
         }
         const pixels = pixelRadius(pose, target, body.radius, d);
         const point = !inside && pixels < POINT_RADIUS;
+        if (!point && body.look.shape && body.look.shape.form !== 'spheroid') {
+            rocks.push(i);
+            continue;
+        }
         let half = inside ? 0 : (bound * d) / Math.sqrt(Math.max(d * d - bound * bound, 1e-6 * d * d));
         if (point) {
             half = Math.max(half, ((POINT_REACH * 0.7) / pixelsPerRadian) * d);
@@ -97,7 +106,7 @@ export function bodyInstances(game, pose, target) {
     for (const [k, r] of records.entries()) {
         data.set(r, k * BODY_FLOATS);
     }
-    return {data, count: records.length, ringed};
+    return {data, count: records.length, ringed, rocks};
 }
 
 /**
@@ -151,4 +160,57 @@ export function plumeUniforms(game, pose, seconds) {
     data.set([...plume.tint, plume.kelvin], 24);
     data.set([0, seconds % 1000, 0, 0], 28);
     return data;
+}
+
+/**
+ * Rock uniforms for a small body drawn as its mesh: model matrix from its axes, light, colour and size.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} index
+ */
+export function rockUniforms(game, pose, index) {
+    const body = game.bodies[index];
+    const state = game.states[index];
+    const m = state.axes;
+    const rel = state.position.map((p, k) => p - pose.eye[k]);
+    const data = new Float32Array(ROCK_FLOATS);
+    data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+    const sun = sunlight(game.bodies, game.states, state.position);
+    data.set([...sun.direction, sun.irradiance], 16);
+    const shine = planetshine(game.bodies, game.states, state.position);
+    data.set([...shine.direction, shine.index === index ? 0 : shine.irradiance], 20);
+    data.set([...body.look.base, body.look.albedo], 24);
+    data.set([...body.look.accent, body.look.seed], 28);
+    const [a, b, c] = body.look.shape?.extent ?? [body.radius, body.radius, body.radius];
+    data.set([Math.cbrt(a * b * c), 0, 0, 0], 32);
+    return data;
+}
+
+/** Bodies brighter than this magnitude are drawn no fainter within the reach below. */
+const BELT_FLOOR_MAGNITUDE = 7.5;
+const BELT_FLOOR_REACH = 0.3 * AU;
+
+/**
+ * The charted catalogue as orbits for the GPU: elements, mean motion and absolute magnitude H, from the diameter and
+ * albedo by D = 1329 km / sqrt(p) · 10^(-H/5).
+ */
+export function beltOrbits() {
+    const list = allCharted();
+    const data = new Float32Array(list.length * ORBIT_FLOATS);
+    for (const [k, body] of list.entries()) {
+        const el = elementsOf(body);
+        const n = Math.sqrt(1.32712440041e20 / el.a ** 3);
+        const h = 5 * Math.log10(1329 / (body.diameter * Math.sqrt(body.albedo)));
+        data.set([el.a, el.e, el.i, el.node, el.peri, el.meanAnomaly, n, h], k * ORBIT_FLOATS);
+    }
+    return {data, count: list.length};
+}
+
+/**
+ * The belt pass's uniforms: where the camera is and how long since the catalogue epoch.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ */
+export function beltUniforms(game, pose) {
+    return Float32Array.of(...pose.eye, game.time - CATALOGUE_EPOCH, BELT_FLOOR_MAGNITUDE, BELT_FLOOR_REACH, 0, 0);
 }

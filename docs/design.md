@@ -50,29 +50,33 @@ These times use the brachistochrone formula t = 2√(d/a): accelerate to the mid
 
 ## Controls (keyboard and mouse)
 
-| Input              | Action                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| W / S              | Pitch                                                                                                |
-| A / D              | Yaw                                                                                                  |
-| Q / E              | Roll                                                                                                 |
-| Shift / Ctrl       | Throttle up / down                                                                                   |
-| Z / X              | Full throttle / cut throttle                                                                         |
-| T                  | SAS on/off                                                                                           |
-| 1 to 8             | Attitude hold: prograde, retrograde, normal, anti-normal, radial out, radial in, target, anti-target |
-| F                  | Flip: hold the opposite of the current nose direction                                                |
-| Tab / `            | Next / previous target                                                                               |
-| B                  | Engage or drop the transfer autopilot to the target                                                  |
-| N                  | Autopilot acceleration limit: 0.1, 0.3, 1 or 2 g                                                     |
-| J                  | Autopilot plan: fastest, 1.5x, 2x or 3x the fastest time, or economy                                 |
-| R                  | Deploy or stow radiators                                                                             |
-| V                  | Cockpit or external view                                                                             |
-| M                  | Nav map                                                                                              |
-| [ / ]              | Camera focus: the ship or any body                                                                   |
-| , / .              | Time warp down / up                                                                                  |
-| Mouse drag, scroll | Orbit and zoom the camera; look around in the cockpit                                                |
-| Esc                | Pause                                                                                                |
-| Enter              | Take a replacement ship after losing one                                                             |
-| C (start screen)   | Choose the ship class                                                                                |
+| Input               | Action                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| W / S               | Pitch                                                                                                |
+| A / D               | Yaw                                                                                                  |
+| Q / E               | Roll                                                                                                 |
+| Shift / Ctrl        | Throttle up / down                                                                                   |
+| Z / X               | Full throttle / cut throttle                                                                         |
+| T                   | SAS on/off                                                                                           |
+| 1 to 8              | Attitude hold: prograde, retrograde, normal, anti-normal, radial out, radial in, target, anti-target |
+| F                   | Flip: hold the opposite of the current nose direction                                                |
+| Tab / `             | Next / previous target                                                                               |
+| B                   | Engage or drop the transfer autopilot to the target                                                  |
+| N                   | Autopilot acceleration limit: 0.1, 0.3, 1 or 2 g                                                     |
+| Y                   | Autopilot plan: fastest, 1.5x, 2x or 3x the fastest time, or economy                                 |
+| I / K, J / L, H / N | RCS translation: fore/aft, left/right, up/down                                                       |
+| P                   | Autoland on the small body below, or abort it                                                        |
+| G                   | Landing gear                                                                                         |
+| U                   | Anchor to the surface, or release                                                                    |
+| R                   | Deploy or stow radiators                                                                             |
+| V                   | Cockpit or external view                                                                             |
+| M                   | Nav map                                                                                              |
+| [ / ]               | Camera focus: the ship or any body                                                                   |
+| , / .               | Time warp down / up                                                                                  |
+| Mouse drag, scroll  | Orbit and zoom the camera; look around in the cockpit                                                |
+| Esc                 | Pause                                                                                                |
+| Enter               | Take a replacement ship after losing one                                                             |
+| C (start screen)    | Choose the ship class                                                                                |
 
 The autopilot departs any planet first (prograde until the orbit is unbound), then flies the transfer: accelerate, flip, brake, and settle into a parking orbit about the target. Taking the throttle, a hold or a flip hands control back to the pilot.
 

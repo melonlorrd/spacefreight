@@ -98,12 +98,16 @@ Each body has a seeded parameter set, so every surface is procedural:
 
 ### Asteroids
 
-- **Near:** meshes from `core/shapes.js`.
-    - Shapes are displaced icospheres with craters, boulders, grooves and contact-binary lobes.
-    - The fragment shader adds detail noise and normal perturbation.
-    - Surfaces are shaded with Lommel–Seeliger (L ∝ μ₀ / (μ₀ + μ)), a Hapke-style opposition surge and the albedo of the spectral class: C dark at 0.03 to 0.10, S moderate at 0.10 to 0.30, M metallic and brighter at 0.10 to 0.20.
-    - The level of detail switches by screen size.
-- **Far:** point sprites propagated on Kepler orbits by a compute shader, thousands at once. Brightness uses the real H-G magnitude system, with an exposure floor so the belt is visible as a sparse field. It stays sparse: real asteroids are millions of km apart, and the game does not crowd them.
+- **Large, near-round bodies** (Ceres, Vesta, Pallas, Hygiea, Chiron) are drawn as ellipsoid impostors with the rocky surface shader.
+- **Near small bodies** are drawn as their shape mesh from `core/shapes.js`: a level-5 icosphere (10,242 vertices) pushed out to the radial function.
+    - Per pixel, up to three octaves of crater gradients add relief finer than the mesh, skipping octaves below the pixel footprint. An fbm mottles the albedo between the class's two colours.
+    - Shading is Lommel–Seeliger, 2μ₀ / (μ₀ + μ), with an opposition surge, plus planetshine. This gives the dusty, flat look of airless rock.
+    - Colour and albedo come from the spectral class.
+    - A body switches from a point to its mesh once it is 1.5 pixels across.
+- **The charted catalogue far off:** every charted body (about 7,400) is one instanced point.
+    - Its vertex shader solves Kepler's equation for the body's position.
+    - Brightness follows the H magnitude system: H from diameter and albedo (D = 1329 km / √p · 10^(−H/5)), apparent magnitude H + 5 log₁₀(rΔ) plus linear phase darkening, drawn as a flux-conserving Gaussian spot.
+    - **Bend:** within 0.3 AU a body is drawn no fainter than magnitude 7.5, so the belt shows as a sparse field around the ship as in a long exposure. It stays sparse: real asteroids are millions of km apart.
 
 ### Ship
 
