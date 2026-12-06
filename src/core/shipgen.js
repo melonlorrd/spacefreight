@@ -7,7 +7,9 @@
  */
 
 /** Material ids, read by the ship shader. */
-export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, livery: 5};
+export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, livery: 5, screen: 6};
+/** Added to a material id for surfaces inside the cabin, which the cabin lamps light. */
+export const INTERIOR = 8;
 
 const SEGMENTS = 48;
 
@@ -358,21 +360,69 @@ export function cockpitMesh(seat) {
     const b = builder();
     const [x, y, z] = seat;
     const at = (/** @type {number} */ dx, /** @type {number} */ dy, /** @type {number} */ dz) => [x + dx, y + dy, z + dz];
-    // Canopy frame: an arch of struts ahead and above.
-    const arch = [-1.0, -0.55, 0, 0.55, 1.0];
-    for (const dx of arch) {
-        b.strut(at(dx, -0.5, 1.4), at(dx * 0.85, 0.9, 1.2), 0.07, MATERIAL.dark);
-        b.strut(at(dx * 0.85, 0.9, 1.2), at(dx * 0.6, 1.2, 0.2), 0.07, MATERIAL.dark);
+    const dark = MATERIAL.dark + INTERIOR;
+    const metal = MATERIAL.metal + INTERIOR;
+    const hull = MATERIAL.hull + INTERIOR;
+    const livery = MATERIAL.livery + INTERIOR;
+    const screen = MATERIAL.screen + INTERIOR;
+    const lamp = MATERIAL.port + INTERIOR;
+    // Canopy frame: an arch of struts ahead and above, with a sill and a brow.
+    for (const dx of [-1.0, -0.5, 0, 0.5, 1.0]) {
+        b.strut(at(dx, -0.35, 1.45), at(dx * 0.85, 0.9, 1.2), 0.08, dark);
+        b.strut(at(dx * 0.85, 0.9, 1.2), at(dx * 0.6, 1.22, 0.25), 0.08, dark);
     }
-    b.strut(at(-1.05, 0.25, 1.35), at(1.05, 0.25, 1.35), 0.06, MATERIAL.dark);
-    b.strut(at(-0.9, 0.95, 1.15), at(0.9, 0.95, 1.15), 0.06, MATERIAL.dark);
-    // Console with three display bezels, and side bulkheads.
-    b.box(at(0, -0.75, 1.05), [2.4, 0.5, 0.6], 0, MATERIAL.dark);
-    for (const dx of [-0.7, 0, 0.7]) {
-        b.box(at(dx, -0.5, 0.9), [0.55, 0.36, 0.04], 0, MATERIAL.port);
+    b.strut(at(-1.15, -0.35, 1.45), at(1.15, -0.35, 1.45), 0.1, dark);
+    b.strut(at(-0.95, 0.92, 1.18), at(0.95, 0.92, 1.18), 0.07, dark);
+    // Main console: a slanted face with three displays under a glare shield.
+    b.box(at(0, -0.95, 1.15), [2.4, 0.5, 0.7], 0, dark);
+    const face = [at(1.15, -0.72, 0.8), at(-1.15, -0.72, 0.8), at(-1.15, -0.4, 1.32), at(1.15, -0.4, 1.32)];
+    b.plate(face, metal);
+    for (const dx of [-0.72, 0, 0.72]) {
+        b.plate(
+            [at(dx + 0.3, -0.66, 0.9), at(dx - 0.3, -0.66, 0.9), at(dx - 0.3, -0.45, 1.24), at(dx + 0.3, -0.45, 1.24)].map((p) =>
+                p.map((c, k) => c + [0, 0.012, -0.008][k]),
+            ),
+            screen,
+        );
     }
-    b.box(at(-1.3, 0, 0.3), [0.2, 2.2, 2.4], 0, MATERIAL.metal);
-    b.box(at(1.3, 0, 0.3), [0.2, 2.2, 2.4], 0, MATERIAL.metal);
+    b.box(at(0, -0.33, 1.38), [2.3, 0.06, 0.22], 0, dark);
+    for (let k = 0; k < 9; k++) {
+        b.box(at(-0.8 + k * 0.2, -0.76, 0.86), [0.05, 0.02, 0.05], 0, k % 3 === 0 ? lamp : dark);
+    }
+    // Side consoles at the pilot's hands: a sidestick to the right, the throttle to the left (+x is left).
+    for (const side of [-1, 1]) {
+        b.box(at(side * 0.78, -0.82, 0.3), [0.42, 0.18, 1.0], 0, dark);
+        for (let k = 0; k < 4; k++) {
+            b.box(at(side * 0.78, -0.72, 0.0 + k * 0.2), [0.3, 0.02, 0.06], 0, k === 1 ? screen : metal);
+        }
+    }
+    b.strut(at(-0.78, -0.72, 0.45), at(-0.76, -0.5, 0.5), 0.05, dark);
+    b.box(at(-0.76, -0.47, 0.5), [0.08, 0.1, 0.09], 0, dark);
+    b.strut(at(0.78, -0.72, 0.35), at(0.78, -0.58, 0.48), 0.06, dark);
+    b.box(at(0.78, -0.56, 0.49), [0.16, 0.06, 0.08], 0, livery);
+    // The crash couch: seat pan, leg rest and side bolsters.
+    b.box(at(0, -1.0, 0.2), [0.62, 0.16, 0.7], 0, dark);
+    b.plate([at(0.3, -0.95, 0.55), at(-0.3, -0.95, 0.55), at(-0.3, -1.05, 1.0), at(0.3, -1.05, 1.0)], hull);
+    for (const side of [-1, 1]) {
+        b.box(at(side * 0.38, -0.85, 0.15), [0.1, 0.2, 0.8], 0, hull);
+    }
+    // Floor, overhead panel and ceiling.
+    b.box(at(0, -1.25, 0.5), [2.6, 0.08, 3.2], 0, dark);
+    b.box(at(0, 1.42, -0.2), [2.6, 0.1, 1.8], 0, metal);
+    b.plate([at(0.6, 1.36, 0.0), at(-0.6, 1.36, 0.0), at(-0.6, 1.2, 0.55), at(0.6, 1.2, 0.55)], dark);
+    for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 6; c++) {
+            b.box(at(-0.45 + c * 0.18, 1.3 - r * 0.08, 0.15 + r * 0.25), [0.04, 0.03, 0.04], 0, (r + c) % 4 === 0 ? lamp : metal);
+        }
+    }
+    // Bulkheads with ribs and handholds.
+    for (const side of [-1, 1]) {
+        b.box(at(side * 1.35, 0.1, 0.3), [0.15, 2.7, 3.0], 0, hull);
+        for (const dz of [-0.8, -0.2, 0.4, 1.0]) {
+            b.strut(at(side * 1.25, -1.2, dz), at(side * 1.25, 1.35, dz), 0.07, metal);
+        }
+        b.strut(at(side * 1.18, 0.55, -0.5), at(side * 1.18, 0.55, 0.9), 0.04, livery);
+    }
     return b.build();
 }
 
@@ -630,6 +680,14 @@ function builder() {
             quad([p(r1, z0, h), p(r1, z0, -h), p(r1, z1, -h), p(r1, z1, h)], material);
             quad([p(r0, z1, h), p(r1, z1, h), p(r1, z1, -h), p(r0, z1, -h)], material);
             quad([p(r0, z0, -h), p(r1, z0, -h), p(r1, z0, h), p(r0, z0, h)], material);
+        },
+        /**
+         * A flat quad through four corners, counter-clockwise seen from its front.
+         * @param {number[][]} corners
+         * @param {number} material
+         */
+        plate(corners, material) {
+            quad(corners, material);
         },
         /**
          * A box at centre with size [x, y, z], turned about z by angle.

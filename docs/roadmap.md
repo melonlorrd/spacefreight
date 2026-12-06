@@ -59,9 +59,9 @@ This is the only place where plans live. The other docs describe what has been d
     - Touch controls.
     - Rescue and tow contracts.
     - Decluttered HUD labels.
+    - A detailed, lamp-lit cockpit interior.
 - Next:
     - Fitting the HUD panels around the touch controls on small screens.
-    - A detailed cockpit interior.
 
 ## Open questions
 

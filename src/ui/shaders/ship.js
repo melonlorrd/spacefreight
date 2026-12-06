@@ -18,6 +18,14 @@ struct Ship {
 };
 @group(1) @binding(0) var<uniform> ship: Ship;
 
+/** Material ids from here up are inside the cabin; must match INTERIOR in core/shipgen.js. */
+const INTERIOR = 8u;
+/** Cabin lamp irradiance and its bounce, W/m^2 (sunlight's 1361 W/m^2 is about 120,000 lux). */
+const CABIN_IRRADIANCE = 4.0;
+const CABIN_BOUNCE = 1.0;
+/** The canopy's opening, centred ahead and above the pilot, in the ship's frame. */
+const CANOPY_AXIS = vec3f(0.0, 0.5, 0.866);
+
 struct VertexIn {
     @location(0) position: vec3f,
     @location(1) normal: vec3f,
@@ -105,6 +113,14 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
             m.roughness = 0.1;
             m.emission = vec3f(1.0, 0.78, 0.52) * 4.0;
         }
+        case 6u: {
+            // A display: dark glass with a faint green glow and scan lines.
+            m.albedo = vec3f(0.01);
+            m.metallic = 0.0;
+            m.roughness = 0.05;
+            let lines = 0.8 + 0.2 * step(0.5, fract(p.y * 180.0));
+            m.emission = vec3f(0.25, 0.9, 0.55) * 0.6 * lines;
+        }
         default: {
             m.albedo = vec3f(0.55, 0.16, 0.06) * (0.85 + 0.15 * wear) * (1.0 - 0.2 * grime);
             m.metallic = 0.05;
@@ -144,8 +160,21 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
         n = -n;
     }
     let v = normalize(-in.world);
-    let m = materialOf(in.material, in.local, in.localNormal);
-    var radiance = brdf(m, n, v, ship.sun.xyz) * ship.sun.w;
+    let m = materialOf(in.material % INTERIOR, in.local, in.localNormal);
+    var sunlit = ship.sun.w;
+    if (in.material >= INTERIOR) {
+        // Sunlight reaches the cabin only through the canopy, which opens ahead and above.
+        let rotation = mat3x3f(ship.model[0].xyz, ship.model[1].xyz, ship.model[2].xyz);
+        let sunInCabin = transpose(rotation) * ship.sun.xyz;
+        sunlit *= smoothstep(0.25, 0.55, dot(sunInCabin, CANOPY_AXIS));
+    }
+    var radiance = brdf(m, n, v, ship.sun.xyz) * sunlit;
+    if (in.material >= INTERIOR) {
+        // Cabin lamps overhead and ahead, about 400 lux, and their light bounced off the walls.
+        let lamp = normalize((ship.model * vec4f(0.0, 1.0, 0.35, 0.0)).xyz);
+        radiance += brdf(m, n, v, lamp) * CABIN_IRRADIANCE;
+        radiance += m.albedo * (1.0 - 0.5 * m.metallic) * CABIN_BOUNCE / PI;
+    }
     radiance += brdf(m, n, v, ship.shine.xyz) * ship.shine.w * ship.shineColor.rgb;
     radiance += m.emission;
     return vec4f(preExpose(radiance), 1.0);

@@ -147,8 +147,15 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 ### Cockpit
 
-- **Geometry:** a procedural frame mesh with canopy struts, a console with lit display bezels and side bulkheads, lit by the actual sunlight. The hull is not drawn from the seat.
-- **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view.
+- **Geometry:** a procedural interior (`cockpitMesh`):
+    - the canopy frame
+    - a slanted main console with three glowing displays under a glare shield
+    - side consoles with a sidestick and a throttle
+    - a crash couch, an overhead switch panel, ribbed bulkheads and handholds
+
+    The hull is not drawn from the seat.
+- **Cabin light:** interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. Auto-exposure treats the cabin like any other subject, so a sunlit scene outside leaves the cabin dark, as it would for a camera.
+- **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
 - **Canopy:** faint reflections of the interior and a subtle dirt and scratch layer from noise.
 - **g-load:** the view sinks and shakes under g.
 

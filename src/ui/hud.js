@@ -116,17 +116,22 @@ function drawScreen(ctx, screen, width, height) {
 function drawConsole(ctx, hud, width, height) {
     const blocks = [{title: 'FLIGHT', lines: hud.lines.left}, ...hud.panels];
     const gap = 12;
-    const columns = Math.min(blocks.length, 3);
+    // As many displays a row as fit, up to four; each row as tall as its tallest display.
+    const fit = Math.floor((width - 2 * MARGIN + gap) / (PANEL_WIDTH + gap));
+    const columns = Math.max(1, Math.min(blocks.length, 4, fit));
     const w = Math.min(PANEL_WIDTH + 30, (width - 2 * MARGIN - gap * (columns - 1)) / columns);
-    const tallest = Math.max(...blocks.map((b) => b.lines.length));
-    const h = (tallest + 1) * LINE + 16;
-    const rows = Math.ceil(blocks.length / columns);
-    for (const [i, block] of blocks.entries()) {
-        const column = i % columns;
-        const row = Math.floor(i / columns);
-        const x = (width - (columns * w + (columns - 1) * gap)) / 2 + column * (w + gap);
-        const y = height - MARGIN - 24 - (rows - row) * (h + gap);
-        drawPanel(ctx, block, x, y, true, w, h);
+    const rows = [];
+    for (let i = 0; i < blocks.length; i += columns) {
+        rows.push(blocks.slice(i, i + columns));
+    }
+    const heights = rows.map((row) => (Math.max(...row.map((b) => b.lines.length)) + 1) * LINE + 16);
+    let y = height - MARGIN - 24 - heights.reduce((sum, h) => sum + h + gap, 0);
+    for (const [r, row] of rows.entries()) {
+        const left = (width - (row.length * w + (row.length - 1) * gap)) / 2;
+        for (const [c, block] of row.entries()) {
+            drawPanel(ctx, block, left + c * (w + gap), y, true, w, heights[r]);
+        }
+        y += heights[r] + gap;
     }
 }
 
