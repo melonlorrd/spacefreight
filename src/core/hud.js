@@ -14,6 +14,7 @@ import {elementsFromState} from './kepler.js';
 import {orbitPath} from './map.js';
 import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
+import {rotate} from './math/quat.js';
 import {SURVEY_TIME} from './mining.js';
 import {deltaV, jetPower, thrustG} from './ship.js';
 import {STATIONS} from './stations.js';
@@ -268,6 +269,11 @@ function flightPanels(game) {
                     unit: 'kg',
                     gauge: ship.rcsGas / cls.rcsGas,
                     tone: ship.rcsGas < 0.1 * cls.rcsGas ? 'caution' : 'normal',
+                },
+                {
+                    label: 'RCS JETS',
+                    value: rcsFiring(ship) ? 'FIRING' : 'idle',
+                    tone: rcsFiring(ship) ? 'good' : 'dim',
                 },
                 {label: 'ATTITUDE', value: `${ship.hold.toUpperCase()}${ship.sas ? '' : ' · SAS OFF'}`, tone: ship.sas ? 'normal' : 'dim'},
             ],
@@ -622,6 +628,18 @@ function shipMarkers(game, pose) {
     const c = dominantBody(game.bodies, game.states, ship.position);
     const v = ship.velocity.map((x, k) => x - game.states[c].velocity[k]);
     const speed = Math.hypot(v[0], v[1], v[2]);
+    if (ship.throttle > 0 && !ship.crashed && game.camera.view !== 'map') {
+        // Where the drive is pushing: along the nose.
+        const nose = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
+        const at = project(
+            pose,
+            view,
+            pose.eye.map((e, k) => e + nose[k] * 1e9),
+        );
+        if (at) {
+            markers.push({x: at.x, y: at.y, label: 'THRUST', detail: `${thrustG(ship).toFixed(2)} g`, kind: 'thrust'});
+        }
+    }
     if (speed > 0 && game.camera.view !== 'map') {
         for (const [sign, kind] of /** @type {const} */ ([
             [1, 'prograde'],
@@ -635,6 +653,14 @@ function shipMarkers(game, pose) {
         }
     }
     return markers;
+}
+
+/**
+ * Whether the RCS thrusters are firing this frame, to turn or to translate.
+ * @param {import('../types.js').Ship} ship
+ */
+function rcsFiring(ship) {
+    return Math.hypot(...ship.firing.torque) > 0.02 || Math.hypot(...ship.firing.translate) > 0.02;
 }
 
 /**

@@ -13,6 +13,79 @@ export const INTERIOR = 8;
 
 const SEGMENTS = 48;
 
+/** Where each class's RCS quads sit: radius and height on the hull, pod size and the first quad's angle. */
+const RCS_QUADS = {
+    tug: [
+        {r: 3.3, z: -6.4, size: 0.5, offset: 0},
+        {r: 2.7, z: 10.2, size: 0.45, offset: Math.PI / 4},
+    ],
+    hauler: [
+        {r: 3.2, z: -46.2, size: 0.55, offset: 0},
+        {r: 2.85, z: 56.2, size: 0.5, offset: Math.PI / 4},
+    ],
+    torch: [
+        {r: 4.9, z: -20.4, size: 0.65, offset: Math.PI / 4},
+        {r: 4.0, z: 27.6, size: 0.55, offset: 0},
+    ],
+};
+
+/**
+ * Every RCS nozzle of a class in the body frame: its mouth and the way its exhaust leaves (unit). Each quad has four:
+ * two firing round the hull either way, one fore and one aft.
+ * @param {import('../types.js').ShipClassId} classId
+ * @returns {{position: number[], exhaust: number[]}[]}
+ */
+export function rcsNozzles(classId) {
+    const out = [];
+    for (const quad of RCS_QUADS[classId]) {
+        for (let k = 0; k < 4; k++) {
+            const angle = quad.offset + (k / 4) * Math.PI * 2;
+            const side = [-Math.sin(angle), Math.cos(angle), 0];
+            const c = [Math.cos(angle) * (quad.r + quad.size * 0.4), Math.sin(angle) * (quad.r + quad.size * 0.4), quad.z];
+            for (const exhaust of [side, side.map((x) => -x), [0, 0, 1], [0, 0, -1]]) {
+                out.push({position: c.map((x, i) => x + exhaust[i] * quad.size * 0.8), exhaust});
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * The nozzles firing for a command, each with a strength from 0 to 1. A nozzle fires when the push it gives (against
+ * its exhaust) helps the translation asked for, or turns the ship the way the torque asks.
+ * @param {import('../types.js').ShipClassId} classId
+ * @param {{torque: number[], translate: number[]}} firing fractions of full torque and thrust per body axis
+ */
+export function firingJets(classId, firing) {
+    const torque = Math.hypot(...firing.torque);
+    const translate = Math.hypot(...firing.translate);
+    const nozzles = rcsNozzles(classId).map((nozzle) => {
+        const push = nozzle.exhaust.map((x) => -x);
+        const p = nozzle.position;
+        const moment = [p[1] * push[2] - p[2] * push[1], p[2] * push[0] - p[0] * push[2], p[0] * push[1] - p[1] * push[0]];
+        return {
+            nozzle,
+            along:
+                translate > 0.02
+                    ? (push[0] * firing.translate[0] + push[1] * firing.translate[1] + push[2] * firing.translate[2]) / translate
+                    : 0,
+            // Share of the torque asked for: pairs fore and aft cancel the rest, as quads at both ends do.
+            turn: torque > 0.02 ? (moment[0] * firing.torque[0] + moment[1] * firing.torque[1] + moment[2] * firing.torque[2]) / torque : 0,
+        };
+    });
+    const best = Math.max(0, ...nozzles.map((n) => n.turn));
+    const out = [];
+    for (const {nozzle, along, turn} of nozzles) {
+        const moving = along > 0.5 ? Math.min(1, translate) * along : 0;
+        const turning = best > 0 && turn > 0.5 * best ? Math.min(1, torque) * (turn / best) : 0;
+        const strength = Math.max(moving, turning);
+        if (strength > 0.05) {
+            out.push({...nozzle, strength});
+        }
+    }
+    return out;
+}
+
 /**
  * The hull of a ship class, with any upgrades that show.
  * @param {import('../types.js').ShipClassId} classId
@@ -397,8 +470,9 @@ export function tugMesh() {
     b.fin(0, 2.75, 4.2, 6.0, 10.0, 0.08, MATERIAL.radiator);
     b.fin(Math.PI, 2.75, 4.2, 6.0, 10.0, 0.08, MATERIAL.radiator);
     b.tube([0, 2.3, 12.2], [0, 3.4, 14.4], 0.05, MATERIAL.metal);
-    rcsQuads(b, 3.3, -6.4, 0.5);
-    rcsQuads(b, 2.7, 10.2, 0.45, Math.PI / 4);
+    for (const quad of RCS_QUADS.tug) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
     legs(b, {hip: [3.0, -6.6], brace: [2.0, -10.0], knee: [5.4, -11.2], foot: [6.3, -15]}, 0.18);
     return b.build();
 }
@@ -545,8 +619,9 @@ export function haulerMesh() {
         [0, 5.2],
         true,
     );
-    rcsQuads(b, 3.2, -46.2, 0.55);
-    rcsQuads(b, 2.85, 56.2, 0.5, Math.PI / 4);
+    for (const quad of RCS_QUADS.hauler) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
     legs(b, {hip: [2.7, -55.5], brace: [2.0, -57.6], knee: [4.8, -58], foot: [5.6, -60]}, 0.16);
     return b.build();
 }
@@ -784,8 +859,9 @@ export function torchShipMesh() {
         [6.7, 0],
         true,
     );
-    rcsQuads(b, 4.9, -20.4, 0.65, Math.PI / 4);
-    rcsQuads(b, 4.0, 27.6, 0.55);
+    for (const quad of RCS_QUADS.torch) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
     legs(b, {hip: [3.4, -22.2], brace: [3.4, -28.5], knee: [6.6, -30], foot: [7.3, -35]}, 0.24);
     return b.build();
 }

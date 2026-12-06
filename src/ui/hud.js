@@ -570,6 +570,28 @@ function drawMarker(ctx, marker, labelled, flip) {
         ctx.stroke();
         return;
     }
+    if (marker.kind === 'thrust') {
+        // A chevron pointing the way the drive pushes.
+        ctx.strokeStyle = FLIGHT.caution;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, y + 5);
+        ctx.lineTo(x, y - 5);
+        ctx.lineTo(x + 8, y + 5);
+        ctx.moveTo(x - 8, y + 10);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + 8, y + 10);
+        ctx.stroke();
+        if (labelled) {
+            ctx.font = MARKER_FONT;
+            ctx.textAlign = flip ? 'right' : 'left';
+            ctx.fillStyle = FLIGHT.caution;
+            ctx.fillText(marker.label, flip ? x - 12 : x + 12, y - 3);
+            ctx.fillStyle = FLIGHT.faint;
+            ctx.fillText(marker.detail, flip ? x - 12 : x + 12, y + 10);
+        }
+        return;
+    }
     const colour = marker.kind === 'ship' ? FLIGHT.title : FLIGHT.dim;
     ctx.strokeStyle = colour;
     const s = 6;

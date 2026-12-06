@@ -10,6 +10,7 @@ import {perspectiveReversedInfinite} from '../core/math/mat.js';
 import {fromAxisAngle, toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {thrustAcceleration} from '../core/ship.js';
+import {firingJets} from '../core/shipgen.js';
 import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {wreckState} from '../core/wrecks.js';
@@ -17,6 +18,7 @@ import {ORBIT_FLOATS} from './shaders/belt.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
 import {DUST_FLOATS} from './shaders/dust.js';
 import {PLUME_FLOATS} from './shaders/plume.js';
+import {MAX_JETS, RCS_FLOATS} from './shaders/rcs.js';
 import {ROCK_FLOATS} from './shaders/rock.js';
 
 /**
@@ -383,3 +385,32 @@ export function wreckUniforms(game, pose) {
 
 /** The hulks are haulers, this long, m. */
 const HULK_LENGTH = 120;
+
+/** RCS jets are this long at full strength, as a share of the ship's radius. */
+const JET_LENGTH = 0.9;
+
+/**
+ * Uniforms for the RCS jets firing now, or null when none are.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ * @returns {{data: Float32Array<ArrayBuffer>, count: number} | null}
+ */
+export function rcsUniforms(game, pose, seconds) {
+    const ship = game.ship;
+    if (!game.started || ship.crashed || ship.docked !== null || ship.rcsGas <= 0) {
+        return null;
+    }
+    const jets = firingJets(ship.classId, ship.firing).slice(0, MAX_JETS);
+    if (jets.length === 0) {
+        return null;
+    }
+    const data = new Float32Array(RCS_FLOATS);
+    data.set(shipUniforms(game, pose).subarray(0, 20), 0);
+    data.set([seconds % 1000, 0, 0, 0], 20);
+    const length = SHIP_CLASSES[ship.classId].radius * JET_LENGTH;
+    for (const [i, jet] of jets.entries()) {
+        data.set([...jet.position, jet.strength, ...jet.exhaust, length * (0.5 + 0.5 * jet.strength)], 24 + i * 8);
+    }
+    return {data, count: jets.length};
+}

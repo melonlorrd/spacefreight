@@ -49,6 +49,7 @@ export function createShip(bodies, states, home, classId = 'torch') {
         velocity,
         attitude: between([0, 0, 1], y),
         omega: [0, 0, 0],
+        firing: {torque: [0, 0, 0], translate: [0, 0, 0]},
         dryMass: cls.dryMass,
         reactionMass: cls.reactionMass,
         fusionFuel: cls.fusionFuel,

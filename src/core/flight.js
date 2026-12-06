@@ -159,6 +159,7 @@ function liftsOff(bodies, states, ship, push) {
 function translationAcceleration(ship, translate, dt) {
     const effort = Math.abs(translate[0]) + Math.abs(translate[1]) + Math.abs(translate[2]);
     const accel = rcsAcceleration(ship);
+    ship.firing.translate = accel > 0 ? [...translate] : [0, 0, 0];
     if (effort === 0 || accel === 0) {
         return [0, 0, 0];
     }
@@ -249,6 +250,7 @@ function integrateRelative(bodies, states, ship, c, t, dt, push = [0, 0, 0]) {
  */
 function steer(ship, command, aim, holdAttitude, dt) {
     if (holdAttitude) {
+        ship.firing.torque = [0, 0, 0];
         ship.omega.fill(0);
         if (aim) {
             const q = between([0, 0, 1], aim);
@@ -263,6 +265,7 @@ function steer(ship, command, aim, holdAttitude, dt) {
     const body = [0, 0, 0];
     let effort = 0;
     let samples = 0;
+    const fired = [0, 0, 0];
     advanceAttitude(
         ship.attitude,
         ship.omega,
@@ -270,6 +273,9 @@ function steer(ship, command, aim, holdAttitude, dt) {
         (w, q) => {
             const torque = controlTorque(command, w, ship.inertia, rcs, ship.sas, aim ? rotateInverse(body, q, aim) : null);
             effort += torque.reduce((sum, x, k) => sum + (rcs[k] > 0 ? Math.abs(x) / rcs[k] : 0), 0);
+            for (let k = 0; k < 3; k++) {
+                fired[k] += rcs[k] > 0 ? torque[k] / rcs[k] : 0;
+            }
             samples++;
             return torque;
         },
@@ -278,6 +284,8 @@ function steer(ship, command, aim, holdAttitude, dt) {
     // Each axis couple fires two thrusters of the class's RCS force, for the average fraction of the step it fired.
     const cls = SHIP_CLASSES[ship.classId];
     const average = samples > 0 ? effort / samples : 0;
+    // What the thrusters did this step, as a fraction of full torque per body axis: the HUD and the jets show it.
+    ship.firing.torque = fired.map((x) => (samples > 0 ? x / samples : 0));
     ship.rcsGas = Math.max(0, ship.rcsGas - ((average * 2 * cls.rcsForce) / RCS_EXHAUST) * dt);
 }
 

@@ -137,7 +137,8 @@
  * The ship: heliocentric state, attitude (body +z is the nose and the thrust direction), mass budget, drive and the
  * state of its crew and systems. step is the integrator's next step size; lost is why the ship was lost, if it was.
  * @typedef {{classId: ShipClassId, position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number,
- *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, towMass: number, cargo: Cargo, kit: Kit,
+ *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, towMass: number,
+ *   firing: {torque: Vec3, translate: Vec3}, cargo: Cargo, kit: Kit,
  *   upgrades: string[], docked: number | null, thrust: number,
  *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
  *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
@@ -163,7 +164,7 @@
  * @typedef {{eye: Vec3, right: Vec3, up: Vec3, forward: Vec3, fovY: number}} CameraPose
  *
  * A HUD marker at a screen position.
- * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde'}} Marker
+ * @typedef {{x: number, y: number, label: string, detail: string, kind: 'body' | 'ship' | 'prograde' | 'retrograde' | 'thrust'}} Marker
  *
  * A polyline on screen in CSS pixels, already split where it passes behind the camera.
  * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target'}} ScreenPath

@@ -15,6 +15,7 @@ import {
     frameUniforms,
     MAX_WRECKS,
     plumeUniforms,
+    rcsUniforms,
     rockUniforms,
     shipUniforms,
     stationUniforms,
@@ -26,6 +27,7 @@ import {FRAME_BYTES} from './shaders/common.js';
 import {DUST_COUNT, DUST_FLOATS, DUST_WGSL} from './shaders/dust.js';
 import {PLUME_FLOATS, PLUME_WGSL} from './shaders/plume.js';
 import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
+import {JET_SPRITES, RCS_FLOATS, RCS_WGSL} from './shaders/rcs.js';
 import {ROCK_FLOATS, ROCK_WGSL} from './shaders/rock.js';
 import {SHIP_WGSL} from './shaders/ship.js';
 import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
@@ -215,6 +217,22 @@ export function createRenderer({device, context, format}, report) {
         label: 'dust',
     });
     const dustBuffers = [uniform(DUST_FLOATS * 4, 'thruster dust'), uniform(DUST_FLOATS * 4, 'tailings')];
+    const rcsModule = shader(RCS_WGSL, 'rcs');
+    const rcsPipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: rcsModule, entryPoint: 'vertexMain'},
+        fragment: {
+            module: rcsModule,
+            entryPoint: 'fragmentMain',
+            targets: [
+                {format: HDR_FORMAT, blend: {color: {srcFactor: 'one', dstFactor: 'one'}, alpha: {srcFactor: 'zero', dstFactor: 'one'}}},
+            ],
+        },
+        primitive: {topology: 'triangle-strip'},
+        depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        label: 'rcs',
+    });
+    const rcsBuffer = uniform(RCS_FLOATS * 4, 'rcs jets');
     const orbits = beltOrbits();
     const orbitBuffer = device.createBuffer({
         size: orbits.data.byteLength,
@@ -307,6 +325,11 @@ export function createRenderer({device, context, format}, report) {
     const rockFrame = frameGroup(rockPipeline);
     const beltFrame = frameGroup(beltPipeline);
     const dustFrame = frameGroup(dustPipeline);
+    const rcsFrame = frameGroup(rcsPipeline);
+    const rcsGroup = device.createBindGroup({
+        layout: rcsPipeline.getBindGroupLayout(1),
+        entries: [{binding: 0, resource: {buffer: rcsBuffer}}],
+    });
     const dustGroups = dustBuffers.map((buffer) =>
         device.createBindGroup({layout: dustPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
     );
@@ -372,6 +395,10 @@ export function createRenderer({device, context, format}, report) {
         device.queue.writeBuffer(bodyBuffer, 0, bodies.data.subarray(0, Math.min(bodies.count, MAX_BODIES) * BODY_FLOATS));
         device.queue.writeBuffer(shipBuffer, 0, shipUniforms(game, pose));
         device.queue.writeBuffer(beltBuffer, 0, beltUniforms(game, pose));
+        const jets = game.camera.view === 'cockpit' ? null : rcsUniforms(game, pose, seconds);
+        if (jets) {
+            device.queue.writeBuffer(rcsBuffer, 0, jets.data);
+        }
         const dust = dustUniforms(game, pose, seconds);
         for (const [k, data] of dust.entries()) {
             device.queue.writeBuffer(dustBuffers[k], 0, data);
@@ -467,6 +494,12 @@ export function createRenderer({device, context, format}, report) {
             scene.setVertexBuffer(2, mesh.materials);
             scene.setIndexBuffer(mesh.indices, 'uint32');
             scene.drawIndexed(mesh.count);
+            if (jets) {
+                scene.setPipeline(rcsPipeline);
+                scene.setBindGroup(0, rcsFrame);
+                scene.setBindGroup(1, rcsGroup);
+                scene.draw(4, jets.count * JET_SPRITES);
+            }
             if (dust.some((d) => d[3] > 0)) {
                 scene.setPipeline(dustPipeline);
                 scene.setBindGroup(0, dustFrame);
