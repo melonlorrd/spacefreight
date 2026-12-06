@@ -2,6 +2,7 @@
 
 import {BODIES} from './core/bodies.js';
 import {createStates, updateStates} from './core/ephemeris.js';
+import {createShip} from './core/ship.js';
 
 /**
  * @typedef {import('./types.js').Controls} Controls
@@ -35,7 +36,7 @@ export function noControls(overrides = {}) {
         zoom: 1,
         start: null,
         cycleClass: false,
-        hold: null,
+        digit: null,
         flip: false,
         targetNext: false,
         targetPrev: false,
@@ -48,6 +49,11 @@ export function noControls(overrides = {}) {
         gear: false,
         anchor: false,
         land: false,
+        dock: false,
+        comms: false,
+        mine: false,
+        save: false,
+        resume: false,
         ...overrides,
     };
 }
@@ -65,4 +71,15 @@ export function lonelyEarth({j2 = false} = {}) {
     const bodies = [{...earth, parent: null, orbit: null, muSystem: earth.mu, j2: j2 ? earth.j2 : 0}];
     const states = updateStates(bodies, 0, createStates(bodies));
     return {bodies, states};
+}
+
+/**
+ * Moves a started career's ship off its dock onto the home body's 400 km parking orbit, with no screen open.
+ * @param {import('./types.js').Game} game
+ */
+export function orbiting(game) {
+    const home = game.bodies.findIndex((b) => b.name === (game.career.home === 'earth' ? 'Earth' : 'Mars'));
+    game.ship = createShip(game.bodies, game.states, home, game.shipClass);
+    game.overlay = null;
+    return game;
 }

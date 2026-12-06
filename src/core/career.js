@@ -1,0 +1,363 @@
+// The career around the flying: money and the lease, docking at stations, the comms board and the market screens,
+// and mining (survey, core samples, drilling).
+
+import {feetPosition} from './contact.js';
+import {acceptOffer, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
+import {SHIP_CLASSES} from './drives.js';
+import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
+import {mulVecTransposed} from './math/mat.js';
+import {compositionOf, dig, RIG_HEAT, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
+import {createShip} from './ship.js';
+import {DOCK_RANGE, DOCK_SPEED, homeStation, STATIONS, stationState} from './stations.js';
+import {SECONDS_PER_DAY} from './units.js';
+
+/**
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {import('../types.js').Career} Career
+ * @typedef {import('../types.js').Home} Home
+ */
+
+/** A new pilot's money and the lease on the company ship, credits; payments fall due every 30 days. */
+export const START_CREDITS = 1_000_000;
+export const START_DEBT = 25_000_000;
+export const LEASE_PAYMENT = 600_000;
+const LEASE_PERIOD = 30 * SECONDS_PER_DAY;
+/** A missed payment adds this share of it to the debt and costs points. */
+const LATE_FEE = 0.05;
+const LATE_POINTS = 20;
+/** Undocking leaves the ship this far from the hub, m. */
+const UNDOCK_DISTANCE = 300;
+
+/**
+ * @param {Home} home
+ * @param {number} time
+ * @returns {Career}
+ */
+export function createCareer(home, time) {
+    return {
+        home,
+        points: 0,
+        shipsLost: 0,
+        credits: START_CREDITS,
+        debt: START_DEBT,
+        nextPayment: time + LEASE_PERIOD,
+        reputation: STATIONS.map(() => 0),
+        contracts: [],
+        offers: [],
+        nextOffers: time,
+        nextId: 1,
+        market: createMarket(),
+        mining: {surveyed: [], survey: null, sample: null, drilling: false},
+    };
+}
+
+/**
+ * The career's clockwork for a frame: markets, offers, deadlines, the lease, surveys and the drill.
+ * Returns the waste heat of the mining rig, W.
+ * @param {Game} game
+ * @param {number} dt
+ */
+export function stepCareer(game, dt) {
+    stepMarkets(game);
+    postOffers(game);
+    expireContracts(game);
+    payLease(game);
+    stepSurvey(game, dt);
+    return stepDrill(game, dt);
+}
+
+/**
+ * Docks at the nearest station in reach and slow enough, or undocks. Returns a message.
+ * @param {Game} game
+ */
+export function toggleDock(game) {
+    const ship = game.ship;
+    if (ship.docked !== null) {
+        const p = [0, 0, 0];
+        const v = [0, 0, 0];
+        stationState(game.bodies, game.states, STATIONS[ship.docked], game.time, p, v);
+        const host = game.states[game.bodies.findIndex((b) => b.name === STATIONS[ship.docked ?? 0].host)].position;
+        const out = p.map((x, k) => x - host[k]);
+        const l = Math.hypot(out[0], out[1], out[2]) || 1;
+        ship.position = p.map((x, k) => x + (out[k] / l) * UNDOCK_DISTANCE);
+        ship.velocity = v;
+        ship.docked = null;
+        game.overlay = null;
+        return 'Undocked';
+    }
+    const near = nearestStation(game);
+    if (near.distance > DOCK_RANGE) {
+        return `No station in docking range: ${STATIONS[near.index].name} is ${(near.distance / 1000).toFixed(0)} km away`;
+    }
+    if (near.speed > DOCK_SPEED) {
+        return `Too fast to dock: ${near.speed.toFixed(1)} m/s relative to ${STATIONS[near.index].name}`;
+    }
+    ship.docked = near.index;
+    ship.throttle = 0;
+    ship.omega.fill(0);
+    game.autopilot.mode = 'off';
+    game.career.mining.drilling = false;
+    game.overlay = 'market';
+    game.page = 'main';
+    game.saveRequested = true;
+    for (const message of dockedAt(game, near.index)) {
+        game.events.push(message);
+    }
+    return `Docked at ${STATIONS[near.index].name}`;
+}
+
+/**
+ * Keeps a docked ship at its station's hub.
+ * @param {Game} game
+ */
+export function rideStation(game) {
+    const ship = game.ship;
+    if (ship.docked === null) {
+        return;
+    }
+    stationState(game.bodies, game.states, STATIONS[ship.docked], game.time, ship.position, ship.velocity);
+}
+
+/**
+ * The nearest station, its distance and the relative speed.
+ * @param {Game} game
+ */
+export function nearestStation(game) {
+    const ship = game.ship;
+    let best = {index: 0, distance: Infinity, speed: Infinity};
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    for (const [index, station] of STATIONS.entries()) {
+        stationState(game.bodies, game.states, station, game.time, p, v);
+        const distance = Math.hypot(...p.map((x, k) => x - ship.position[k]));
+        if (distance < best.distance) {
+            best = {index, distance, speed: Math.hypot(...v.map((x, k) => x - ship.velocity[k]))};
+        }
+    }
+    return best;
+}
+
+/**
+ * The mine key: take a core sample if this site has none, then start or stop the drill. Returns a message.
+ * @param {Game} game
+ */
+export function mineAction(game) {
+    const ship = game.ship;
+    const mining = game.career.mining;
+    if (!ship.landed) {
+        return 'Mining needs the ship down on a small body';
+    }
+    if (!ship.anchored) {
+        return 'Anchor first (U): the drill would push the ship off';
+    }
+    const body = game.bodies[ship.landed.body];
+    if (!mining.sample || mining.sample.body !== body.name) {
+        const state = game.states[ship.landed.body];
+        const local = mulVecTransposed(
+            [0, 0, 0],
+            state.axes,
+            feetPosition(ship).map((x, k) => x - state.position[k]),
+        );
+        mining.sample = {body: body.name, grade: siteGrade(body, local)};
+        const c = compositionOf(body);
+        const parts = [
+            `Core sample from ${body.name}: grade ${mining.sample.grade.toFixed(2)}`,
+            `water ${pct(c.water * mining.sample.grade)}, nickel-iron ${pct(c['nickel-iron'] * mining.sample.grade)}, PGM ${(c.pgm * mining.sample.grade * 1e6).toFixed(1)} ppm`,
+        ];
+        for (const message of sampledBody(game, body.name)) {
+            parts.push(message);
+        }
+        for (const part of parts.slice(1)) {
+            game.events.push(part);
+        }
+        return parts[0];
+    }
+    mining.drilling = !mining.drilling;
+    return mining.drilling ? 'Drill running' : 'Drill stopped';
+}
+
+/**
+ * A number key while a screen is open. Returns a message, or null if no screen takes it.
+ * @param {Game} game
+ * @param {number} digit 0 to 9
+ */
+export function screenChoice(game, digit) {
+    if (game.overlay === 'comms') {
+        return digit >= 1 ? acceptOffer(game, digit - 1) : null;
+    }
+    if (game.overlay !== 'market' || game.ship.docked === null) {
+        return null;
+    }
+    if (game.page === 'upgrades') {
+        if (digit === 0) {
+            game.page = 'main';
+            return 'Back';
+        }
+        return buyUpgrade(game, digit - 1);
+    }
+    if (game.page === 'ships') {
+        if (digit === 0) {
+            game.page = 'main';
+            return 'Back';
+        }
+        return buyShip(game, digit - 1);
+    }
+    switch (digit) {
+        case 1: {
+            const earned = sellCargo(game);
+            return earned > 0 ? `Sold cargo for ${earned.toLocaleString('en-US')} cr` : 'Nothing to sell';
+        }
+        case 2:
+            return refuel(game) ? 'Refuelled and resupplied' : 'Not enough credits to refuel';
+        case 3:
+            return repair(game) ? 'All systems repaired' : 'Not enough credits for repairs';
+        case 4:
+            game.page = 'upgrades';
+            return 'Upgrades';
+        case 5:
+            if (!STATIONS[game.ship.docked].shipyard) {
+                return 'Only Tsiolkovsky Yard sells ships';
+            }
+            game.page = 'ships';
+            return 'Shipyard';
+        case 6:
+            return payDebt(game);
+        default:
+            return null;
+    }
+}
+
+/**
+ * Puts the company's ship for the pilot at the home station's hub.
+ * @param {Game} game
+ */
+export function deliverAtHome(game) {
+    const station = homeStation(game.career.home);
+    const host = game.bodies.findIndex((b) => b.name === STATIONS[station].host);
+    game.ship = createShip(game.bodies, game.states, host, game.shipClass);
+    game.ship.docked = station;
+    rideStation(game);
+}
+
+/**
+ * Pays as much of the lease debt as the credits allow.
+ * @param {Game} game
+ */
+function payDebt(game) {
+    const career = game.career;
+    const amount = Math.min(career.debt, career.credits);
+    if (amount <= 0) {
+        return career.debt === 0 ? 'The ship is yours: no debt' : 'No credits to pay with';
+    }
+    career.debt -= amount;
+    career.credits -= amount;
+    return career.debt === 0 ? 'Debt paid off: the ship is yours' : `Paid ${amount.toLocaleString('en-US')} cr off the debt`;
+}
+
+/**
+ * Buys a ship at the yard, once the lease is paid. The new ship is delivered docked; the old one is sold to the yard.
+ * @param {Game} game
+ * @param {number} index
+ */
+function buyShip(game, index) {
+    const classId = /** @type {const} */ (['tug', 'hauler', 'torch'])[index];
+    if (!classId) {
+        return 'No such ship';
+    }
+    if (game.career.debt > 0) {
+        return 'Pay off the lease first (6 on the main page)';
+    }
+    const price = SHIP_PRICES[classId];
+    if (price > game.career.credits) {
+        return `${SHIP_CLASSES[classId].name}: not enough credits`;
+    }
+    game.career.credits -= price;
+    game.shipClass = classId;
+    const station = /** @type {number} */ (game.ship.docked);
+    const cargo = game.ship.cargo;
+    deliverAtHome(game);
+    game.ship.docked = station;
+    game.ship.cargo = cargo;
+    rideStation(game);
+    return `${SHIP_CLASSES[classId].name} delivered`;
+}
+
+/**
+ * Takes lease payments as they fall due; a missed one adds a fee to the debt and costs points.
+ * @param {Game} game
+ */
+function payLease(game) {
+    const career = game.career;
+    while (career.debt > 0 && game.time >= career.nextPayment) {
+        const due = Math.min(LEASE_PAYMENT, career.debt);
+        if (career.credits >= due) {
+            career.credits -= due;
+            career.debt -= due;
+            game.events.push(`Lease payment: ${due.toLocaleString('en-US')} cr`);
+        } else {
+            career.debt += Math.round(due * LATE_FEE);
+            career.points -= LATE_POINTS;
+            game.events.push('Lease payment missed: a late fee is added to the debt');
+        }
+        career.nextPayment += LEASE_PERIOD;
+    }
+}
+
+/**
+ * A spectrometer pass: in range of the target small body, the survey builds up over an hour.
+ * @param {Game} game
+ * @param {number} dt
+ */
+function stepSurvey(game, dt) {
+    const mining = game.career.mining;
+    const target = game.target;
+    if (target?.kind !== 'body') {
+        return;
+    }
+    const body = game.bodies[target.index];
+    if (!body.look.shape || mining.surveyed.includes(body.name)) {
+        return;
+    }
+    const range = SURVEY_RANGE * game.ship.kit.sensor * body.radius;
+    const distance = Math.hypot(...game.states[target.index].position.map((x, k) => x - game.ship.position[k]));
+    if (distance > range) {
+        return;
+    }
+    if (!mining.survey || mining.survey.body !== body.name) {
+        mining.survey = {body: body.name, progress: 0};
+    }
+    mining.survey.progress += dt * game.ship.condition.sensors;
+    if (mining.survey.progress >= SURVEY_TIME) {
+        mining.surveyed.push(body.name);
+        mining.survey = null;
+        game.events.push(`Survey of ${body.name} complete`);
+    }
+}
+
+/**
+ * The drill, while running on an anchored ship: digs, fills the hold, and stops when full. Returns its heat, W.
+ * @param {Game} game
+ * @param {number} dt
+ */
+function stepDrill(game, dt) {
+    const mining = game.career.mining;
+    const ship = game.ship;
+    if (!mining.drilling) {
+        return 0;
+    }
+    if (!ship.landed || !ship.anchored || !mining.sample) {
+        mining.drilling = false;
+        return 0;
+    }
+    dig(ship, game.bodies[ship.landed.body], mining.sample.grade, dt);
+    if (ship.cargoMass >= ship.kit.cargoCapacity - 1 || ship.condition.rig <= 0) {
+        mining.drilling = false;
+        game.events.push(ship.condition.rig <= 0 ? 'Drill worn out: repair at a station' : 'Hold full: drill stopped');
+    }
+    return RIG_HEAT;
+}
+
+/** @param {number} x */
+function pct(x) {
+    return `${(x * 100).toFixed(1)}%`;
+}

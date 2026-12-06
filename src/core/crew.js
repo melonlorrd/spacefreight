@@ -25,8 +25,8 @@ export const FATAL_STRAIN = 3;
 export function updateCrew(ship, acceleration, dt) {
     const g = acceleration / G0;
     const hours = dt / 3600;
-    if (g > COUCH_TOLERANCE) {
-        ship.strain += STRAIN_RATE * (g - COUCH_TOLERANCE) ** 2 * hours;
+    if (g > ship.kit.couch) {
+        ship.strain += STRAIN_RATE * (g - ship.kit.couch) ** 2 * hours;
     } else if (g < 1) {
         ship.strain = Math.max(0, ship.strain - RECOVERY_RATE * hours);
     }

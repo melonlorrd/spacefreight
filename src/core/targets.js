@@ -6,6 +6,7 @@ import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {stateFromElements} from './kepler.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
+import {STATIONS, stationTrack} from './stations.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -13,6 +14,8 @@ import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
  * @typedef {import('../types.js').Vec3} Vec3
  */
 
+/** A station's size for ranges, m: its ring. */
+const STATION_RADIUS = 200;
 /** How many of the nearest charted bodies the target list offers. */
 const NEAREST = 12;
 const MU_SUN = 1.32712440041e20;
@@ -25,10 +28,21 @@ const MU_SUN = 1.32712440041e20;
 export function targetList(game) {
     /** @type {TargetRef[]} */
     const list = [];
+    for (let i = 0; i < STATIONS.length; i++) {
+        list.push({kind: 'station', index: i});
+    }
     for (let i = 1; i < game.bodies.length; i++) {
         list.push({kind: 'body', index: i});
     }
     const loaded = new Set(game.bodies.map((b) => b.name));
+    // Contract sites come first among charted bodies, wherever they are.
+    for (const contract of game.career.contracts) {
+        const index = contract.body ? chartedIndex(contract.body) : -1;
+        if (index >= 0 && !loaded.has(contract.body ?? '')) {
+            list.push({kind: 'charted', index});
+            loaded.add(contract.body ?? '');
+        }
+    }
     for (const index of nearestCharted(game, NEAREST)) {
         if (!loaded.has(allCharted()[index].name)) {
             list.push({kind: 'charted', index});
@@ -58,6 +72,9 @@ export function selectTarget(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetName(game, ref) {
+    if (ref.kind === 'station') {
+        return STATIONS[ref.index].name;
+    }
     return ref.kind === 'charted' ? allCharted()[ref.index].name : game.bodies[ref.index].name;
 }
 
@@ -67,6 +84,9 @@ export function targetName(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetRadius(game, ref) {
+    if (ref.kind === 'station') {
+        return STATION_RADIUS;
+    }
     return ref.kind === 'charted' ? (allCharted()[ref.index].diameter * 1000) / 2 : game.bodies[ref.index].radius;
 }
 
@@ -76,6 +96,9 @@ export function targetRadius(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetMu(game, ref) {
+    if (ref.kind === 'station') {
+        return 0;
+    }
     return ref.kind === 'charted' ? chartedBody(allCharted()[ref.index]).mu : game.bodies[ref.index].mu;
 }
 
@@ -87,6 +110,9 @@ export function targetMu(game, ref) {
  * @returns {(t: number, outPosition: Vec3, outVelocity: Vec3) => void}
  */
 export function targetTrack(game, ref) {
+    if (ref.kind === 'station') {
+        return stationTrack(game.bodies, STATIONS[ref.index]);
+    }
     if (ref.kind === 'charted') {
         const el = elementsOf(allCharted()[ref.index]);
         return (t, outPosition, outVelocity) => chartedState(el, t, outPosition, outVelocity);
@@ -138,4 +164,18 @@ export function nearestCharted(game, count) {
 function chartedState(el, t, outPosition, outVelocity) {
     const n = Math.sqrt(MU_SUN / el.a ** 3);
     stateFromElements({...el, meanAnomaly: el.meanAnomaly + n * (t - CATALOGUE_EPOCH)}, MU_SUN, outPosition, outVelocity);
+}
+
+/** @type {Map<string, number> | null} */
+let byName = null;
+
+/**
+ * The catalogue index of a charted body by name, or -1.
+ * @param {string} name
+ */
+export function chartedIndex(name) {
+    if (!byName) {
+        byName = new Map(allCharted().map((b, i) => [b.name, i]));
+    }
+    return byName.get(name) ?? -1;
 }

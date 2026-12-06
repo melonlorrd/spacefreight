@@ -81,12 +81,29 @@ export function drawHud(ctx, hud, width, height) {
     for (const [i, line] of hud.lines.help.entries()) {
         ctx.fillText(line, width - MARGIN, height - MARGIN - 12 - i * 13);
     }
+    if (hud.screen) {
+        drawScreen(ctx, hud.screen, width, height);
+    }
     ctx.font = FONT;
     ctx.textAlign = 'center';
     for (const [i, line] of hud.lines.center.entries()) {
         ctx.fillStyle = i === 0 ? (hud.alert ? ALERT : ACCENT) : INK;
         ctx.fillText(line, width / 2, height * 0.3 + i * (LINE + 4));
     }
+}
+
+/**
+ * A central screen: the comms board or a station's market.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{title: string, lines: string[]}} screen
+ * @param {number} width
+ * @param {number} height
+ */
+function drawScreen(ctx, screen, width, height) {
+    ctx.font = FONT;
+    const w = Math.min(width - 2 * MARGIN, Math.max(420, ...screen.lines.map((l) => ctx.measureText(l).width + 40)));
+    const h = (screen.lines.length + 2) * LINE + 16;
+    drawPanel(ctx, screen, (width - w) / 2, Math.max(MARGIN, (height - h) / 2 - 60), true, w, h);
 }
 
 /**

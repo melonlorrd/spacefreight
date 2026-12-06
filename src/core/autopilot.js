@@ -47,6 +47,8 @@ const TOUCHDOWN_DRIFT = 0.2;
 const DRIFT_DEADBAND = 0.05;
 /** The gear comes down below this height, m. */
 const GEAR_HEIGHT = 3000;
+/** Arrival distance from a station's hub, m: inside docking range. */
+const STATION_STANDOFF = 1000;
 /** Departure burns on until the ship is unbound and this many radii out. */
 const DEPARTURE_CLEARANCE = 3;
 /** Departure burns tolerate frames this long, s. */
@@ -351,8 +353,10 @@ function planFrom(game) {
     const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
     const track = targetTrack(game, ref);
     const radius = targetRadius(game, ref);
-    const air = game.bodies[ref.index]?.look.atmosphere?.height ?? 0;
-    const standoff = radius < 100 * KM ? radius + Math.max(2 * KM, radius) : radius * 1.25 + air;
+    const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
+    // A station's hub is met 1 km off, inside docking range; bodies from a parking orbit.
+    const standoff =
+        ref.kind === 'station' ? STATION_STANDOFF : radius < 100 * KM ? radius + Math.max(2 * KM, radius) : radius * 1.25 + air;
     const speed = Math.sqrt(targetMu(game, ref) / standoff);
     const {side, along} = game.autopilot;
     const cache = new Map();

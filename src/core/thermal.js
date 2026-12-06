@@ -22,9 +22,10 @@ const DAMAGE_RATE = 0.2;
  * @param {import('../types.js').ShipClass} cls
  * @param {number} solarIrradiance W/m^2 after eclipses
  * @param {number} jetPower W
+ * @param {number} [extra] other waste heat aboard, W (a working mining rig)
  */
-export function heatInput(cls, solarIrradiance, jetPower) {
-    return ABSORPTIVITY * solarIrradiance * (cls.hullArea / 4) + cls.wasteFraction * jetPower + cls.hotelPower;
+export function heatInput(cls, solarIrradiance, jetPower, extra = 0) {
+    return ABSORPTIVITY * solarIrradiance * (cls.hullArea / 4) + cls.wasteFraction * jetPower + cls.hotelPower + extra;
 }
 
 /**
@@ -33,7 +34,7 @@ export function heatInput(cls, solarIrradiance, jetPower) {
  * @param {import('../types.js').Ship} ship
  */
 export function radiatingArea(cls, ship) {
-    return cls.hullArea + (ship.radiators ? 2 * cls.radiatorArea * ship.condition.radiators : 0);
+    return cls.hullArea + (ship.radiators ? 2 * cls.radiatorArea * ship.kit.radiatorScale * ship.condition.radiators : 0);
 }
 
 /**
@@ -52,10 +53,11 @@ export function equilibriumTemperature(power, area) {
  * @param {number} solarIrradiance
  * @param {number} jetPower
  * @param {number} dt
+ * @param {number} [extra] other waste heat, W
  */
-export function updateHeat(cls, ship, solarIrradiance, jetPower, dt) {
+export function updateHeat(cls, ship, solarIrradiance, jetPower, dt, extra = 0) {
     const area = radiatingArea(cls, ship);
-    const target = equilibriumTemperature(heatInput(cls, solarIrradiance, jetPower), area);
+    const target = equilibriumTemperature(heatInput(cls, solarIrradiance, jetPower, extra), area);
     const t = Math.max(ship.hullTemperature, 1);
     const tau = cls.heatCapacity / (4 * EMISSIVITY * SIGMA * area * t ** 3);
     ship.hullTemperature = target + (ship.hullTemperature - target) * Math.exp(-dt / tau);

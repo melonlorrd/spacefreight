@@ -221,7 +221,7 @@ function spectralClass(code, a, u) {
  */
 function longitudes(name) {
     const body = BODIES.find((b) => b.name === name);
-    if (!body || body.orbit?.kind !== 'standish') {
+    if (body?.orbit?.kind !== 'standish') {
         throw new Error(`no Standish orbit for "${name}"`);
     }
     const T = CATALOGUE_EPOCH / SECONDS_PER_CENTURY;

@@ -7,7 +7,7 @@ import {createStates, updateStates} from './ephemeris.js';
 import {advanceShip} from './flight.js';
 import {elementsFromState} from './kepler.js';
 import {between} from './math/quat.js';
-import {createShip, deltaV, massOf} from './ship.js';
+import {createShip, massOf} from './ship.js';
 import {DEG, KM, SECONDS_PER_DAY} from './units.js';
 
 const COAST = {command: [0, 0, 0], rails: false, holdAttitude: true};

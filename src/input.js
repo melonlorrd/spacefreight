@@ -6,8 +6,6 @@
 
 /** Radians the camera turns per pixel dragged. */
 const DRAG_SPEED = 0.005;
-/** Number keys 1 to 8 pick these attitude holds. */
-const HOLD_KEYS = /** @type {const} */ (['prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'target', 'antitarget']);
 /** Zoom factor per wheel pixel. */
 const WHEEL_ZOOM = 1.0015;
 
@@ -32,7 +30,13 @@ export function createInput(surface) {
             pressed.add(event.code);
         }
         held.add(event.code);
-        if (event.code === 'Tab' || event.code.startsWith('Arrow') || event.code === 'Space') {
+        if (
+            event.code === 'Tab' ||
+            event.code.startsWith('Arrow') ||
+            event.code === 'Space' ||
+            event.code === 'F2' ||
+            event.code === 'Slash'
+        ) {
             event.preventDefault();
         }
     });
@@ -65,11 +69,11 @@ export function createInput(surface) {
     const axis = (code) => (held.has(code) ? 1 : 0);
     /** @param {string} code */
     const once = (code) => pressed.has(code);
-    /** @returns {import('./types.js').HoldMode | null} */
-    const holdKey = () => {
-        for (const [i, mode] of HOLD_KEYS.entries()) {
-            if (once(`Digit${i + 1}`)) {
-                return mode;
+    /** @returns {number | null} */
+    const digitKey = () => {
+        for (let d = 0; d <= 9; d++) {
+            if (once(`Digit${d}`)) {
+                return d;
             }
         }
         return null;
@@ -101,7 +105,7 @@ export function createInput(surface) {
                 zoom: WHEEL_ZOOM ** wheel,
                 start: once('Digit1') ? 'earth' : once('Digit2') ? 'mars' : null,
                 cycleClass: once('KeyC'),
-                hold: holdKey(),
+                digit: digitKey(),
                 flip: once('KeyF'),
                 targetNext: once('Tab'),
                 targetPrev: once('Backquote'),
@@ -115,6 +119,11 @@ export function createInput(surface) {
                 gear: once('KeyG'),
                 anchor: once('KeyU'),
                 land: once('KeyP'),
+                dock: once('Space'),
+                comms: once('KeyO'),
+                mine: once('Slash'),
+                save: once('F2'),
+                resume: once('Digit3'),
             };
             pressed.clear();
             dragX = 0;

@@ -60,20 +60,55 @@
  * @typedef {{pitch: number, yaw: number, roll: number, throttleUp: boolean, throttleDown: boolean, throttleFull: boolean,
  *   throttleCut: boolean, toggleSas: boolean, warpUp: boolean, warpDown: boolean, focusNext: boolean,
  *   focusPrev: boolean, toggleView: boolean, pause: boolean, respawn: boolean, orbitDx: number, orbitDy: number,
- *   zoom: number, start: Home | null, cycleClass: boolean, hold: HoldMode | null, flip: boolean, targetNext: boolean,
+ *   zoom: number, start: Home | null, cycleClass: boolean, digit: number | null, flip: boolean, targetNext: boolean,
  *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
- *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean}} Controls
+ *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean, dock: boolean, comms: boolean,
+ *   mine: boolean, save: boolean, resume: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
  *
- * The pilot's record with the Combine: standing points (the score), ships lost, and the home port.
- * @typedef {{home: Home, points: number, shipsLost: number}} Career
+ * A contract: survey a body (land and take a core sample), extract tonnes of a product to the client station, or
+ * haul freight from the client to another station; all by a deadline. Masses in kg, times in s since J2000, pay in
+ * integer credits. arrives is when the offer's signal reaches the ship.
+ * @typedef {{id: number, kind: 'survey' | 'extract' | 'haul', rush: boolean, client: number, body: string | null,
+ *   ore: Ore | null, mass: number, destination: number | null, pay: number, points: number, deadline: number,
+ *   offered: number, arrives: number, loaded: boolean}} Contract
+ *
+ * Price state per station and product: a random walk factor and a glut of recent sales in tonnes.
+ * @typedef {{drift: number[][], glut: number[][], day: number}} Market
+ *
+ * Mining progress: bodies surveyed, a spectrometer pass under way, the last core sample, and whether the rig runs.
+ * @typedef {{surveyed: string[], survey: {body: string, progress: number} | null,
+ *   sample: {body: string, grade: number} | null, drilling: boolean}} Mining
+ *
+ * The pilot's record with the Combine: standing points (the score), ships lost, home port, money and the lease
+ * debt in integer credits, when the next lease payment falls due, reputation per station, contracts held and
+ * offered, the markets and mining.
+ * @typedef {{home: Home, points: number, shipsLost: number, credits: number, debt: number, nextPayment: number,
+ *   reputation: number[], contracts: Contract[], offers: Contract[], nextOffers: number, nextId: number,
+ *   market: Market, mining: Mining}} Career
  *
  * A named small body: JPL SBDB osculating elements (a in AU, angles in deg) at epoch (JD TDB), with physical data.
  * @typedef {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number,
  *   epoch: number, extent: Vec3, mu: number, albedo: number, rotationHours: number, spectral: string,
  *   group: string}} NamedAsteroid
+ *
+ * A product a station trades.
+ * @typedef {'water' | 'nickel-iron' | 'pgm'} Ore
+ *
+ * What the hold carries, kg: mined products and contract freight.
+ * @typedef {Record<Ore | 'freight', number>} Cargo
+ *
+ * The ship's upgradable capacities: reaction mass and cargo in kg, and factors on radiator area, crash-couch g
+ * tolerance (in g), drill rate and spectrometer range.
+ * @typedef {{reactionCapacity: number, cargoCapacity: number, radiatorScale: number, couch: number, drill: number,
+ *   sensor: number}} Kit
+ *
+ * A station: its host body and placement (Earth–Moon L1 or a circular orbit of radius m), its market's price factors
+ * on the base prices, and factors for reaction mass and helium-3 fuel.
+ * @typedef {{name: string, host: string, placement: 'L1' | 'orbit', radius: number, role: string,
+ *   prices: Record<Ore, number>, fuel: number, helium: number, shipyard: boolean}} Station
  *
  * @typedef {'tug' | 'hauler' | 'torch'} ShipClassId
  *
@@ -85,7 +120,7 @@
  *   hotelPower: number, hullArea: number, radiatorArea: number, heatCapacity: number}} ShipClass
  *
  * How worn each system is, 1 (new) to 0 (dead).
- * @typedef {{drive: number, rcs: number, radiators: number, sensors: number, gear: number, hull: number}} Condition
+ * @typedef {{drive: number, rcs: number, radiators: number, sensors: number, gear: number, hull: number, rig: number}} Condition
  *
  * What the attitude controller points the nose at, or 'kill' to just stop rotation.
  * @typedef {'kill' | 'prograde' | 'retrograde' | 'normal' | 'antinormal' | 'radial' | 'antiradial' | 'target' |
@@ -94,7 +129,8 @@
  * The ship: heliocentric state, attitude (body +z is the nose and the thrust direction), mass budget, drive and the
  * state of its crew and systems. step is the integrator's next step size; lost is why the ship was lost, if it was.
  * @typedef {{classId: ShipClassId, position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number,
- *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, thrust: number,
+ *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, cargo: Cargo, kit: Kit,
+ *   upgrades: string[], docked: number | null, thrust: number,
  *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
  *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
  *   lifeSupport: number, condition: Condition, step: number, crashed: string | null, gear: boolean, anchored: boolean,
@@ -126,11 +162,13 @@
  * Everything the HUD draws this frame, as finished strings, markers and paths. panels are titled blocks of text.
  * @typedef {{lines: {left: string[], right: string[], top: string[], center: string[], help: string[]},
  *   panels: {title: string, lines: string[]}[], markers: Marker[], paths: ScreenPath[], view: 'external' | 'cockpit' | 'map',
- *   alert: boolean}} Hud
+ *   alert: boolean, screen: {title: string, lines: string[]} | null}} Hud
  *
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
- *   autopilot: Autopilot, events: string[], view: {width: number, height: number}}} Game
+ *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
+ *   overlay: 'comms' | 'market' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
+ *   saveAvailable: boolean}} Game
  */
 
 export {};

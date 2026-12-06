@@ -2,6 +2,7 @@
 
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
 import {feetAltitude, surfaceVelocity} from './contact.js';
+import {describe} from './contracts.js';
 import {BLACKOUT_STRAIN} from './crew.js';
 import {SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
@@ -9,8 +10,11 @@ import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY} from './game.js';
 import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
 import {orbitPath} from './map.js';
+import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
+import {SURVEY_TIME} from './mining.js';
 import {deltaV, jetPower, thrustG} from './ship.js';
+import {STATIONS} from './stations.js';
 import {targetName, targetRadius, targetTrack} from './targets.js';
 import {DAMAGE_TEMPERATURE} from './thermal.js';
 import {formatDate, formatDuration, WARP_LEVELS} from './time.js';
@@ -46,8 +50,9 @@ export function buildHud(game) {
                     '',
                     `C  Ship: ${SHIP_CLASSES[game.shipClass].name}`,
                     '',
-                    '1  Depart from Earth orbit',
-                    '2  Depart from Mars orbit',
+                    '1  Start at Tsiolkovsky Yard, Earth',
+                    '2  Start at Hall Dock, Mars',
+                    ...(game.saveAvailable ? ['3  Continue the saved career'] : []),
                 ],
                 help: [],
             },
@@ -56,6 +61,7 @@ export function buildHud(game) {
             paths: [],
             view: game.camera.view,
             alert: false,
+            screen: null,
         };
     }
     const ship = game.ship;
@@ -104,7 +110,7 @@ export function buildHud(game) {
         `POINTS ${game.career.points}`,
         `LOST   ${game.career.shipsLost}`,
     ];
-    const panels = [systemsPanel(game), ...surfacePanel(game), ...targetPanels(game)];
+    const panels = [careerPanel(game), systemsPanel(game), ...surfacePanel(game), ...targetPanels(game)];
     const center = [...game.events];
     if (ship.crashed) {
         center.unshift(
@@ -132,7 +138,11 @@ export function buildHud(game) {
         const p = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
         const at = project(pose, view, p);
-        if (at && game.bodies[game.target.index].kind === 'asteroid') {
+        if (
+            at &&
+            game.target.kind !== 'charted' &&
+            (game.target.kind === 'station' || game.bodies[game.target.index].kind === 'asteroid')
+        ) {
             markers.push({
                 x: at.x,
                 y: at.y,
@@ -167,13 +177,129 @@ export function buildHud(game) {
         paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
         view: game.camera.view,
         alert: Boolean(ship.crashed) || ship.blackout || ship.hullTemperature > DAMAGE_TEMPERATURE,
+        screen: screenOf(game),
     };
 }
 
 const HELP_LINES = [
     'TAB target · B autopilot · N accel · Y plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp',
-    'IJKL HN RCS translate · P autoland · G gear · U anchor',
+    'IJKL HN RCS translate · P autoland · G gear · U anchor · / sample and drill · SPACE dock · O comms · F2 save',
 ];
+
+/**
+ * Money, the lease, the hold and the mining state.
+ * @param {Game} game
+ */
+function careerPanel(game) {
+    const career = game.career;
+    const ship = game.ship;
+    const mining = career.mining;
+    const hold = ['water', 'nickel-iron', 'pgm', 'freight']
+        .filter((k) => ship.cargo[/** @type {keyof import('../types.js').Cargo} */ (k)] > 0)
+        .map((k) => `${k} ${formatMass(ship.cargo[/** @type {keyof import('../types.js').Cargo} */ (k)])}`)
+        .join(', ');
+    const drill = mining.drilling
+        ? 'DRILLING'
+        : mining.sample
+          ? `sample ${mining.sample.body} grade ${mining.sample.grade.toFixed(2)}`
+          : 'no sample';
+    const survey = mining.survey ? `   survey ${Math.round((100 * mining.survey.progress) / SURVEY_TIME)}%` : '';
+    return {
+        title: 'CAREER',
+        lines: [
+            `CREDITS ${career.credits.toLocaleString('en-US')} cr   DEBT ${career.debt.toLocaleString('en-US')} cr`,
+            career.debt > 0 ? `LEASE   next payment ${formatDate(career.nextPayment).slice(0, 10)}` : 'LEASE   paid off: the ship is yours',
+            `HOLD    ${formatMass(ship.cargoMass)} of ${formatMass(ship.kit.cargoCapacity)}${hold ? `: ${hold}` : ''}`,
+            `MINING  ${drill}${survey}   CONTRACTS ${career.contracts.length}`,
+        ],
+    };
+}
+
+/**
+ * The comms board or the docked station's market, as a central screen.
+ * @param {Game} game
+ * @returns {{title: string, lines: string[]} | null}
+ */
+function screenOf(game) {
+    const career = game.career;
+    if (game.overlay === 'comms') {
+        const heard = career.offers.filter((o) => o.arrives <= game.time);
+        const coming = career.offers.length - heard.length;
+        return {
+            title: 'COMMS BOARD',
+            lines: [
+                'HELD',
+                ...(career.contracts.length > 0
+                    ? career.contracts.map((c) => `   ${describe(c)}: due ${formatDuration(c.deadline - game.time)}`)
+                    : ['   none']),
+                '',
+                'OFFERS (number key to accept)',
+                ...heard
+                    .slice(0, 9)
+                    .map(
+                        (o, i) =>
+                            `${i + 1}  ${describe(o)}: ${o.pay.toLocaleString('en-US')} cr, ${o.points} pts, ${formatDuration(o.deadline - game.time)}`,
+                    ),
+                ...(coming > 0 ? [`   ${coming} more on their way at the speed of light`] : []),
+                '',
+                'O close',
+            ],
+        };
+    }
+    const station = game.ship.docked;
+    if (game.overlay !== 'market' || station === null) {
+        return null;
+    }
+    const s = STATIONS[station];
+    if (game.page === 'upgrades') {
+        return {
+            title: `${s.name.toUpperCase()}: UPGRADES`,
+            lines: [
+                ...UPGRADES.map(
+                    (u, i) =>
+                        `${i + 1}  ${u.name}: ${game.ship.upgrades.includes(u.id) ? 'fitted' : `${u.price.toLocaleString('en-US')} cr`}`,
+                ),
+                '',
+                '0 back',
+            ],
+        };
+    }
+    if (game.page === 'ships') {
+        return {
+            title: `${s.name.toUpperCase()}: SHIPYARD`,
+            lines: [
+                .../** @type {const} */ (['tug', 'hauler', 'torch']).map(
+                    (id, i) => `${i + 1}  ${SHIP_CLASSES[id].name}: ${SHIP_PRICES[id].toLocaleString('en-US')} cr`,
+                ),
+                career.debt > 0 ? '   Pay off the lease before buying a ship' : '',
+                '',
+                '0 back',
+            ].filter((line) => line !== ''),
+        };
+    }
+    const refuel = refuelQuote(game);
+    return {
+        title: s.name.toUpperCase(),
+        lines: [
+            s.role,
+            `Prices: water ${priceOf(game, station, 'water')} cr/t, nickel-iron ${priceOf(game, station, 'nickel-iron')} cr/t, PGM ${(priceOf(game, station, 'pgm') / 1000).toLocaleString('en-US')} cr/kg`,
+            '',
+            `1  Sell the hold (${formatMass(game.ship.cargoMass - game.ship.cargo.freight)})`,
+            `2  Refuel and resupply: ${refuel.cost.toLocaleString('en-US')} cr`,
+            `3  Repair everything: ${repairQuote(game).toLocaleString('en-US')} cr`,
+            '4  Upgrades',
+            ...(s.shipyard ? ['5  Shipyard'] : []),
+            `6  Pay off debt (${career.debt.toLocaleString('en-US')} cr)`,
+            '',
+            'SPACE undock · O comms board · ESC close',
+        ],
+    };
+}
+
+/** @param {number} kg */
+function formatMass(kg) {
+    return kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg.toFixed(1)} kg`;
+}
 
 /**
  * Hull heat, crew and life support.
@@ -305,7 +431,7 @@ function mapPaths(game, pose) {
     paths.push(
         screenPath(pose, game.view, orbitPath(centre, r, v, effectiveMu(game.bodies, game.states, c, ship.position), reach), 'ship'),
     );
-    if (game.target && game.bodies[game.target.index]?.kind === 'asteroid') {
+    if (game.target && game.target.kind === 'body' && game.bodies[game.target.index].kind === 'asteroid') {
         const p = [0, 0, 0];
         const tv = [0, 0, 0];
         targetTrack(game, game.target)(game.time, p, tv);

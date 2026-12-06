@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {noControls} from '../testing.js';
+import {noControls, orbiting} from '../testing.js';
 import {cameraPose, project, SHIP_FOCUS} from './camera.js';
 import {BURN_WARP, createGame, SHIP_LOSS_PENALTY, stepGame, warpLimit} from './game.js';
 import {buildHud, formatDistance, formatPower, formatSpeed} from './hud.js';
@@ -14,7 +14,7 @@ const FRAME = 1 / 60;
 function started(home = 'earth') {
     const game = createGame();
     stepGame(game, noControls({start: home}), FRAME);
-    return game;
+    return orbiting(game);
 }
 
 /** @param {import('../types.js').Hud} hud */
@@ -27,6 +27,14 @@ function allText(hud) {
         ...hud.markers.flatMap((m) => [m.label, m.detail]),
     ].join('\n');
 }
+
+test('a new career starts docked at the home station with a lease', () => {
+    const game = createGame();
+    stepGame(game, noControls({start: 'mars'}), FRAME);
+    assert.equal(game.ship.docked, 1);
+    assert.equal(game.career.credits, 1_000_000);
+    assert.equal(game.career.debt, 25_000_000);
+});
 
 test('the career starts at the chosen home', async (t) => {
     for (const [home, name] of /** @type {const} */ ([
@@ -204,6 +212,6 @@ test('losing the ship costs points and Enter brings a replacement', () => {
     stepGame(game, noControls({respawn: true}), FRAME);
     assert.equal(game.ship.crashed, null);
     assert.equal(game.career.home, 'mars');
-    const d = Math.hypot(...game.ship.position.map((p, k) => p - game.states[4].position[k]));
-    assert.ok(Math.abs(d - game.bodies[4].radius - 400e3) < 10e3);
+    // The replacement waits docked at the home station, Hall Dock.
+    assert.equal(game.ship.docked, 1);
 });

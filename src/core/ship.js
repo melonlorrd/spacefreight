@@ -1,5 +1,6 @@
 // The player's ship: built from its class, placed on a parking orbit, and its mass and drive figures.
 
+import {COUCH_TOLERANCE} from './crew.js';
 import {cylinderInertia, jetPowerOf, rocketDeltaV, SHIP_CLASSES} from './drives.js';
 import {effectiveMu} from './gravity.js';
 import {between} from './math/quat.js';
@@ -53,6 +54,17 @@ export function createShip(bodies, states, home, classId = 'torch') {
         fusionFuel: cls.fusionFuel,
         rcsGas: cls.rcsGas,
         cargoMass: 0,
+        cargo: {water: 0, 'nickel-iron': 0, pgm: 0, freight: 0},
+        kit: {
+            reactionCapacity: cls.reactionMass,
+            cargoCapacity: cls.cargoCapacity,
+            radiatorScale: 1,
+            couch: COUCH_TOLERANCE,
+            drill: 1,
+            sensor: 1,
+        },
+        upgrades: [],
+        docked: null,
         thrust: cls.thrust,
         exhaustVelocity: cls.exhaustVelocity,
         throttle: 0,
@@ -67,7 +79,7 @@ export function createShip(bodies, states, home, classId = 'torch') {
         strain: 0,
         blackout: false,
         lifeSupport: cls.lifeSupportDays * SECONDS_PER_DAY,
-        condition: {drive: 1, rcs: 1, radiators: 1, sensors: 1, gear: 1, hull: 1},
+        condition: {drive: 1, rcs: 1, radiators: 1, sensors: 1, gear: 1, hull: 1, rig: 1},
         step: 1,
         crashed: null,
         gear: false,

@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {noControls, orbiting} from '../testing.js';
+import {LEASE_PAYMENT, START_CREDITS} from './career.js';
+import {createGame, stepGame} from './game.js';
+import {priceOf, UPGRADES} from './market.js';
+import {between} from './math/quat.js';
+import {buildSave, restoreGame} from './save.js';
+import {shapeModel} from './shapes.js';
+import {STATIONS, stationState} from './stations.js';
+import {SECONDS_PER_DAY} from './units.js';
+
+const FRAME = 1 / 60;
+
+/** A career at Earth with its ship docked at Tsiolkovsky Yard. */
+function docked() {
+    const game = createGame();
+    stepGame(game, noControls({start: 'earth'}), FRAME);
+    stepGame(game, noControls(), FRAME);
+    return game;
+}
+
+/**
+ * Steps a frame with one control.
+ * @param {import('../types.js').Game} game
+ * @param {Partial<import('../types.js').Controls>} controls
+ */
+function press(game, controls) {
+    stepGame(game, noControls(controls), FRAME);
+}
+
+test('offers arrive after light-time and can be accepted', () => {
+    const game = docked();
+    assert.ok(game.career.offers.length >= STATIONS.length, 'every station posts offers');
+    const far = game.career.offers.filter((o) => o.arrives > game.time);
+    assert.ok(far.length > 0, 'offers from the outer stations are still on their way');
+    const heard = game.career.offers.filter((o) => o.arrives <= game.time).length;
+    press(game, {digit: 1});
+    assert.equal(game.career.contracts.length, 1);
+    assert.equal(game.career.offers.filter((o) => o.arrives <= game.time).length, heard - 1);
+});
+
+test('the lease is paid monthly, and a missed payment costs a fee and points', () => {
+    const game = docked();
+    game.career.nextPayment = game.time;
+    press(game, {});
+    assert.equal(game.career.credits, START_CREDITS - LEASE_PAYMENT);
+    game.career.credits = 0;
+    const debt = game.career.debt;
+    game.career.nextPayment = game.time;
+    press(game, {});
+    assert.ok(game.career.debt > debt, 'late fee added');
+    assert.ok(game.career.points < 0, 'points lost');
+});
+
+test('prices drift within bounds and fall when a station is flooded', () => {
+    const game = docked();
+    const before = priceOf(game, 2, 'water');
+    game.time += 400 * SECONDS_PER_DAY;
+    press(game, {});
+    for (const row of game.career.market.drift) {
+        for (const x of row) {
+            assert.ok(x >= 0.7 && x <= 1.4, `drift ${x}`);
+        }
+    }
+    game.career.market.glut[2][0] = 500;
+    assert.ok(priceOf(game, 2, 'water') < before * 1.4 * 0.6, 'a 500 t glut about halves the price');
+});
+
+test('the whole loop: contract, land, sample, drill, deliver, get paid, upgrade, save and reload', () => {
+    const game = docked();
+    game.overlay = null;
+    game.career.offers = [];
+    game.career.nextOffers = game.time + 1e9;
+    // A contract for 1 t of water from Ryugu to Tsiolkovsky Yard, and a survey of it.
+    const common = {rush: false, client: 0, body: 'Ryugu', destination: null, offered: game.time, arrives: game.time, loaded: false};
+    game.career.contracts.push(
+        {
+            ...common,
+            id: 1,
+            kind: 'extract',
+            ore: 'water',
+            mass: 1000,
+            pay: 2_000_000,
+            points: 60,
+            deadline: game.time + 90 * SECONDS_PER_DAY,
+        },
+        {...common, id: 2, kind: 'survey', ore: null, mass: 0, pay: 500_000, points: 40, deadline: game.time + 90 * SECONDS_PER_DAY},
+    );
+    // Put the ship 1 km over Ryugu and let the autoland set it down.
+    orbiting(game);
+    const index = game.bodies.findIndex((b) => b.name === 'Ryugu');
+    const state = game.states[index];
+    const up = [state.axes[0], state.axes[1], state.axes[2]];
+    const r = shapeModel(/** @type {any} */ (game.bodies[index].look.shape)).radiusAt([1, 0, 0]);
+    game.ship.position = state.position.map((p, k) => p + up[k] * (r + 1000));
+    game.ship.velocity = [...state.velocity];
+    game.ship.attitude = between([0, 0, 1], up);
+    press(game, {land: true});
+    for (let i = 0; i < 20_000 && !game.ship.landed && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+    }
+    assert.ok(game.ship.landed, game.ship.crashed ?? game.autopilot.status);
+    press(game, {mine: true});
+    assert.equal(game.career.mining.sample, null, 'no sample without anchors');
+    press(game, {anchor: true});
+    assert.ok(game.ship.anchored);
+    const points0 = game.career.points;
+    press(game, {mine: true});
+    assert.ok(game.career.mining.sample, 'core sample taken');
+    assert.equal(game.career.contracts.length, 1, 'the survey is done');
+    assert.ok(game.career.points > points0);
+    press(game, {mine: true});
+    assert.ok(game.career.mining.drilling);
+    for (let i = 0; i < 2000 && game.ship.cargo.water < 1000; i++) {
+        stepGame(game, noControls({warpUp: i % 20 === 0}), 0.1);
+    }
+    assert.ok(game.ship.cargo.water >= 1000, `water ${game.ship.cargo.water} kg`);
+    assert.ok(game.ship.condition.rig < 1, 'the rig wears');
+    // Fly home by fiat (the transfer is tested elsewhere) and dock: the contract pays out.
+    press(game, {mine: true, anchor: true});
+    game.ship.landed = null;
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    stationState(game.bodies, game.states, STATIONS[0], game.time, p, v);
+    game.ship.position = p.map((x) => x + 400);
+    game.ship.velocity = v;
+    const credits = game.career.credits;
+    press(game, {dock: true});
+    assert.equal(game.ship.docked, 0);
+    assert.equal(game.career.contracts.length, 0, 'extract delivered');
+    assert.ok(game.career.credits >= credits + 2_000_000, `paid: ${game.career.credits - credits}`);
+    // Spend some of it.
+    const thrust = game.ship.thrust;
+    press(game, {digit: 4});
+    press(game, {digit: 1});
+    assert.ok(game.ship.thrust > thrust, 'drive upgrade fitted');
+    assert.ok(game.ship.upgrades.includes(UPGRADES[0].id));
+    // Save, reload, and get the same career back.
+    const doc = JSON.parse(JSON.stringify(buildSave(game)));
+    const restored = restoreGame(doc);
+    assert.deepEqual(restored.career, game.career);
+    assert.deepEqual(restored.ship, game.ship);
+    assert.equal(restored.time, game.time);
+    stepGame(restored, noControls(), FRAME);
+    assert.equal(restored.ship.docked, 0);
+});
+
+test('bad saves are rejected with a reason', async (t) => {
+    const good = buildSave(docked());
+    const cases = [
+        ['not an object', null],
+        ['wrong version', {...good, version: 99}],
+        ['no time', {...good, time: 'soon'}],
+        ['unknown class', {...good, shipClass: 'yacht'}],
+        ['fractional credits', {...good, career: {...good.career, credits: 1.5}}],
+        ['broken position', {...good, ship: {...good.ship, position: [1, 2]}}],
+        ['unknown body', {...good, loaded: 'Nowhere'}],
+    ];
+    for (const [name, doc] of cases) {
+        await t.test(String(name), () => assert.throws(() => restoreGame(doc)));
+    }
+    assert.doesNotThrow(() => restoreGame(good));
+});

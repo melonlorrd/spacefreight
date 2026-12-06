@@ -105,6 +105,7 @@ export const BODIES = [
         locked: false,
         look: lookOf({
             style: 'earth',
+            // biome-ignore lint/suspicious/noApproximativeNumericConstant: Earth's geometric albedo (NSSDC), not 1 / ln 10.
             albedo: 0.434,
             base: [0.02, 0.05, 0.12],
             accent: [0.24, 0.22, 0.14],

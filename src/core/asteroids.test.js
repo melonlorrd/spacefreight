@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {noControls} from '../testing.js';
+import {noControls, orbiting} from '../testing.js';
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
 import {judgeTouchdown, MAX_SINK} from './contact.js';
 import {createStates, updateStates} from './ephemeris.js';
@@ -173,6 +173,7 @@ function landOn(game, index, height) {
 test('autoland sets a ship down on a 1 km rubble pile', () => {
     const game = createGame();
     stepGame(game, noControls({start: 'earth'}), 1 / 60);
+    orbiting(game);
     const rubble = allCharted().find((b) => b.form === 'rubble' && b.diameter > 0.8 && b.diameter < 1.5);
     assert.ok(rubble, 'a charted rubble pile about 1 km across');
     selectTarget(game, {kind: 'charted', index: allCharted().indexOf(rubble)});
@@ -188,6 +189,7 @@ test('autoland sets a ship down on a 1 km rubble pile', () => {
 test('autoland sets a ship down on Eros', () => {
     const game = createGame();
     stepGame(game, noControls({start: 'earth'}), 1 / 60);
+    orbiting(game);
     landOn(
         game,
         game.bodies.findIndex((b) => b.name === 'Eros'),

@@ -16,6 +16,7 @@ import {
 } from './autopilot.js';
 import {bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
+import {createCareer, deliverAtHome, mineAction, rideStation, screenChoice, stepCareer, toggleDock} from './career.js';
 import {updateCrew} from './crew.js';
 import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
@@ -50,15 +51,17 @@ export const ROTATION_WARP = 10;
 /** A frame at warp may cover at most this fraction of the time to reach the surface. */
 const IMPACT_FRACTION = 0.05;
 const NOMINAL_FRAME = 1 / 60;
+/** Number keys 1 to 8 pick these attitude holds when no screen is open. */
+const HOLD_KEYS = /** @type {const} */ (['prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'target', 'antitarget']);
 /** Standing points lost with a company ship. */
 export const SHIP_LOSS_PENALTY = 500;
 
 /**
  * A new game showing the home system. The career starts when the pilot picks Earth or Mars.
- * @param {{time?: number}} [options]
+ * @param {{time?: number, seed?: number}} [options] seed drives markets and contract offers
  * @returns {Game}
  */
-export function createGame({time = secondsSinceJ2000(START_DATE)} = {}) {
+export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} = {}) {
     const bodies = SOLAR_SYSTEM;
     const states = updateStates(bodies, time, createStates(bodies));
     const ship = createShip(bodies, states, bodyIndex(bodies, 'Earth'));
@@ -71,12 +74,17 @@ export function createGame({time = secondsSinceJ2000(START_DATE)} = {}) {
         started: false,
         shipClass: 'torch',
         ship,
-        career: {home: 'earth', points: 0, shipsLost: 0},
+        career: createCareer('earth', time),
         camera: createRig(),
         target: null,
         autopilot: createAutopilot(),
         events: [],
         view: {width: 1280, height: 800},
+        rng: seed >>> 0,
+        overlay: null,
+        page: 'main',
+        saveRequested: false,
+        saveAvailable: false,
     };
 }
 
@@ -99,7 +107,15 @@ export function stepGame(game, controls, realDt) {
         return;
     }
     if (controls.pause) {
-        game.paused = !game.paused;
+        if (game.overlay) {
+            game.overlay = null;
+        } else {
+            game.paused = !game.paused;
+        }
+    }
+    if (controls.save) {
+        game.saveRequested = true;
+        game.events.push('Saved');
     }
     if (controls.respawn && game.ship.crashed) {
         respawn(game);
@@ -121,17 +137,21 @@ export function stepGame(game, controls, realDt) {
     const intact = !ship.crashed;
     const acceleration = thrustAcceleration(ship);
     const power = jetPower(ship);
-    advanceShip(game.bodies, game.states, ship, game.time, simDt, {
-        command,
-        rails: warp >= RAILS_WARP,
-        holdAttitude: warp > ROTATION_WARP,
-        aim: holdDirection(game, ship.hold),
-        translate,
-    });
+    if (ship.docked === null) {
+        advanceShip(game.bodies, game.states, ship, game.time, simDt, {
+            command,
+            rails: warp >= RAILS_WARP,
+            holdAttitude: warp > ROTATION_WARP,
+            aim: holdDirection(game, ship.hold),
+            translate,
+        });
+    }
     game.time += simDt;
     updateStates(game.bodies, game.time, game.states);
+    rideStation(game);
+    const rig = game.started ? stepCareer(game, simDt) : 0;
     if (!ship.crashed) {
-        stepSystems(game, acceleration, power, simDt);
+        stepSystems(game, acceleration, power, simDt, rig);
     }
     if (intact && ship.crashed) {
         loseShip(game);
@@ -188,12 +208,13 @@ function levelFor(seconds) {
  * @param {number} acceleration proper acceleration felt during the frame, m/s^2
  * @param {number} power jet power during the frame, W
  * @param {number} dt
+ * @param {number} extra other waste heat, W
  */
-function stepSystems(game, acceleration, power, dt) {
+function stepSystems(game, acceleration, power, dt, extra) {
     const ship = game.ship;
     const cls = SHIP_CLASSES[ship.classId];
     const light = sunlight(game.bodies, game.states, ship.position);
-    if (updateHeat(cls, ship, light.irradiance, power, dt)) {
+    if (updateHeat(cls, ship, light.irradiance, power, dt, extra)) {
         ship.crashed = 'Hull failed from overheating';
     } else if (updateCrew(ship, acceleration, dt)) {
         ship.crashed = 'Crew lost to sustained g-load';
@@ -215,9 +236,10 @@ function stepSystems(game, acceleration, power, dt) {
  * @param {import('../types.js').Home} home
  */
 function begin(game, home) {
-    game.career = {home, points: 0, shipsLost: 0};
+    game.career = createCareer(home, game.time);
     game.started = true;
     deliverShip(game);
+    game.overlay = 'comms';
 }
 
 /**
@@ -242,8 +264,7 @@ function respawn(game) {
 
 /** @param {Game} game */
 function deliverShip(game) {
-    const index = bodyIndex(game.bodies, game.career.home === 'earth' ? 'Earth' : 'Mars');
-    game.ship = createShip(game.bodies, game.states, index, game.shipClass);
+    deliverAtHome(game);
     game.camera = createRig();
     game.autopilot = {...createAutopilot(), accel: game.autopilot.accel, stretch: game.autopilot.stretch};
     game.warpIndex = 0;
@@ -279,6 +300,9 @@ function stepPilot(game, controls, dt) {
     if (ship.crashed || ship.blackout) {
         return;
     }
+    if (controls.autopilot && ship.docked !== null) {
+        game.events.push(toggleDock(game));
+    }
     if (controls.autopilot) {
         if (pilot.mode === 'transfer') {
             disengage(game);
@@ -293,6 +317,22 @@ function stepPilot(game, controls, dt) {
     }
     if (controls.radiators) {
         ship.radiators = !ship.radiators;
+    }
+    if (controls.dock) {
+        game.events.push(toggleDock(game));
+    }
+    if (controls.comms) {
+        game.overlay = game.overlay === 'comms' ? (ship.docked !== null ? 'market' : null) : 'comms';
+        game.page = 'main';
+    }
+    if (controls.digit !== null && game.overlay) {
+        const message = screenChoice(game, controls.digit);
+        if (message) {
+            game.events.push(message);
+        }
+    }
+    if (controls.mine) {
+        game.events.push(mineAction(game));
     }
     if (controls.gear) {
         ship.gear = !ship.gear;
@@ -317,11 +357,12 @@ function stepPilot(game, controls, dt) {
             game.events.push(pilot.status);
         }
     }
-    if (controls.hold) {
+    const hold = controls.digit !== null && !game.overlay ? HOLD_KEYS[controls.digit - 1] : undefined;
+    if (hold) {
         if (pilot.mode === 'transfer') {
             disengage(game);
         }
-        ship.hold = controls.hold;
+        ship.hold = hold;
     }
     if (controls.flip) {
         if (pilot.mode === 'transfer') {

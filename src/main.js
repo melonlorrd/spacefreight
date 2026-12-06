@@ -2,12 +2,16 @@
 
 import {createGame, stepGame} from './core/game.js';
 import {buildHud} from './core/hud.js';
+import {buildSave, restoreGame} from './core/save.js';
 import {createInput} from './input.js';
 import {startLoop} from './platform/frame.js';
 import {openGpu, reportShader} from './platform/gpu.js';
+import {loadSave, storeSave} from './platform/storage.js';
 import {drawHud} from './ui/hud.js';
 import {createRenderer} from './ui/renderer.js';
 
+/** Autosave at least this often, real seconds. */
+const AUTOSAVE_INTERVAL = 600;
 /** Highest device pixel ratio rendered, to keep the per-pixel shading affordable on very dense screens. */
 const MAX_PIXEL_RATIO = 2;
 /** The 3D scene renders at this fraction of the canvas resolution, adapting between the limits to hold the frame rate. */
@@ -48,7 +52,9 @@ try {
     const renderer = createRenderer(gpu, (module, label) => {
         reportShader(module, label);
     });
-    const game = createGame();
+    let game = createGame();
+    game.saveAvailable = loadSave() !== null;
+    let lastSave = 0;
     const input = createInput(overlay);
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
@@ -69,14 +75,35 @@ try {
                 c.height = pixels.height;
             }
         }
+        const controls = input.read();
+        if (controls.resume && !game.started) {
+            const saved = loadSave();
+            if (saved) {
+                try {
+                    game = restoreGame(saved);
+                    exposeForDevelopment();
+                } catch (error) {
+                    message.hidden = false;
+                    message.textContent = `The saved career could not be loaded: ${error.message}`;
+                }
+            }
+        }
         game.view = {width, height};
-        stepGame(game, input.read(), dt);
+        stepGame(game, controls, dt);
+        if (game.started && (game.saveRequested || seconds - lastSave > AUTOSAVE_INTERVAL)) {
+            storeSave(buildSave(game));
+            game.saveRequested = false;
+            lastSave = seconds;
+        }
         scale = adaptScale(scale, dt);
         renderer.render(game, pixels, scale, seconds, dt);
         hud.setTransform(ratio, 0, 0, ratio, 0, 0);
         drawHud(hud, buildHud(game), width, height);
     };
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    const exposeForDevelopment = () => {
+        if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+            return;
+        }
         // Development only: the game state, and stepping frames by hand while the page is hidden and the browser has
         // paused animation frames (as it does under automation).
         Object.assign(window, {
@@ -88,7 +115,8 @@ try {
                 }
             },
         });
-    }
+    };
+    exposeForDevelopment();
     startLoop(frame);
 } catch (error) {
     message.hidden = false;
