@@ -185,7 +185,7 @@ test('autoland sets a ship down on a 1 km rubble pile', () => {
 
 // Open (docs/roadmap.md): from above Eros's long-axis tip, where co-rotation needs almost as much push as gravity
 // gives, the autoland closes too slowly and drifts. The 1 km rubble pile above lands.
-test('autoland sets a ship down on Eros', {todo: 'descent from the long-axis tip drifts'}, () => {
+test('autoland sets a ship down on Eros', () => {
     const game = createGame();
     stepGame(game, noControls({start: 'earth'}), 1 / 60);
     landOn(
