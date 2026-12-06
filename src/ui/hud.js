@@ -29,8 +29,11 @@ const PATH_COLOURS = {
  * @param {Hud} hud
  * @param {number} width
  * @param {number} height
+ * @param {{top: number, bottom: number}} [inset] space taken by on-screen controls, kept clear
  */
-export function drawHud(ctx, hud, width, height) {
+export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
+    const top = Math.max(MARGIN, inset.top + 8);
+    const bottom = height - Math.max(0, inset.bottom);
     ctx.clearRect(0, 0, width, height);
     ctx.font = FONT;
     ctx.textBaseline = 'top';
@@ -52,33 +55,43 @@ export function drawHud(ctx, hud, width, height) {
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
     for (const [i, line] of hud.lines.top.entries()) {
-        ctx.fillText(line, MARGIN, MARGIN + i * LINE);
+        ctx.fillText(line, MARGIN, top + i * LINE);
     }
     ctx.textAlign = 'right';
     for (const [i, line] of hud.lines.right.entries()) {
-        ctx.fillText(line, width - MARGIN, MARGIN + i * LINE);
+        ctx.fillText(line, width - MARGIN, top + i * LINE);
     }
     if (hud.view === 'cockpit') {
-        drawConsole(ctx, hud, width, height);
+        drawConsole(ctx, hud, width, bottom);
     } else {
-        const leftTop = height - MARGIN - 24 - hud.lines.left.length * LINE;
-        if (hud.lines.left.length > 0) {
-            panel(ctx, MARGIN - 8, leftTop - 8, 290, hud.lines.left.length * LINE + 12, false);
+        // The flight readout sits above the bottom controls and below the top lines, cut short if it cannot fit.
+        const floor = top + (hud.lines.top.length + 1) * LINE;
+        const room = Math.max(0, Math.floor((bottom - MARGIN - 24 - floor) / LINE));
+        const left = hud.lines.left.slice(0, room);
+        const leftTop = bottom - MARGIN - 24 - left.length * LINE;
+        if (left.length > 0) {
+            panel(ctx, MARGIN - 8, leftTop - 8, 290, left.length * LINE + 12, false);
         }
         ctx.fillStyle = INK;
         ctx.textAlign = 'left';
-        for (const [i, line] of hud.lines.left.entries()) {
+        for (const [i, line] of left.entries()) {
             ctx.fillText(line, MARGIN, leftTop + i * LINE);
         }
-        let y = MARGIN + (hud.lines.right.length + 1) * LINE;
+        // Panels stack down the right, and any that would run into the controls below are left out.
+        let y = top + (hud.lines.right.length + 1) * LINE;
         for (const block of hud.panels) {
+            if (y + (block.lines.length + 1) * LINE + 16 > bottom - MARGIN) {
+                break;
+            }
             y += drawPanel(ctx, block, width - MARGIN - PANEL_WIDTH, y, false) + 10;
         }
     }
     ctx.font = SMALL;
     ctx.fillStyle = DIM;
     ctx.textAlign = 'right';
-    for (const [i, line] of hud.lines.help.entries()) {
+    // Key help is for keyboards; with on-screen controls the buttons are labelled.
+    const help = inset.bottom > 0 ? [] : hud.lines.help;
+    for (const [i, line] of help.entries()) {
         ctx.fillText(line, width - MARGIN, height - MARGIN - 12 - i * 13);
     }
     if (hud.screen) {

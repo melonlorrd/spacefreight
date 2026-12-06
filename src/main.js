@@ -13,6 +13,9 @@ import {createTouchControls} from './touch.js';
 import {drawHud} from './ui/hud.js';
 import {createRenderer} from './ui/renderer.js';
 
+/** Screen space kept clear for on-screen controls, CSS px: none without touch controls. */
+const NO_INSET = {top: 0, bottom: 0};
+
 /** Autosave at least this often, real seconds. */
 const AUTOSAVE_INTERVAL = 600;
 /** Highest device pixel ratio rendered, to keep the per-pixel shading affordable on very dense screens. */
@@ -61,7 +64,7 @@ try {
     const audio = createAudio();
     const heard = {alarmCount: 0};
     const input = createInput(overlay);
-    createTouchControls();
+    const touchInset = createTouchControls();
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
     let scale = START_SCALE;
@@ -108,7 +111,7 @@ try {
         scale = adaptScale(scale, dt);
         renderer.render(game, pixels, scale, seconds, dt);
         hud.setTransform(ratio, 0, 0, ratio, 0, 0);
-        drawHud(hud, buildHud(game), width, height);
+        drawHud(hud, buildHud(game), width, height, touchInset?.() ?? NO_INSET);
     };
     const exposeForDevelopment = () => {
         if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {

@@ -40,14 +40,18 @@ const BUTTONS = [
         ['FLIP', 'KeyF'],
     ],
 ];
-/** Stick deflection past this share of its radius presses the key. */
+/** Stick deflection past this share of its throw presses the key; the throw is this share of the stick's width. */
 const STICK_THRESHOLD = 0.35;
-const STICK_RADIUS = 60;
+const STICK_THROW = 0.4;
 
-/** Adds the touch controls to the page if this device's main pointer is a finger. */
+/**
+ * Adds the touch controls to the page if this device's main pointer is a finger. Returns a function giving the
+ * screen space they take, in CSS pixels from the top and the bottom, so the HUD can keep clear; null without them.
+ * @returns {(() => {top: number, bottom: number}) | null}
+ */
 export function createTouchControls() {
     if (!window.matchMedia('(pointer: coarse)').matches) {
-        return;
+        return null;
     }
     const style = document.createElement('style');
     style.textContent = STYLE;
@@ -66,6 +70,10 @@ export function createTouchControls() {
     const left = element('div', 'touch-left');
     left.append(stick(), button(['ROLL L', 'KeyQ', true]), button(['ROLL R', 'KeyE', true]));
     document.body.append(bar, pad, left);
+    return () => ({
+        top: bar.getBoundingClientRect().bottom,
+        bottom: window.innerHeight - Math.min(pad.getBoundingClientRect().top, left.getBoundingClientRect().top),
+    });
 }
 
 /**
@@ -135,14 +143,15 @@ function stick() {
     };
     const move = (/** @type {PointerEvent} */ event) => {
         const rect = base.getBoundingClientRect();
-        let dx = (event.clientX - rect.left - rect.width / 2) / STICK_RADIUS;
-        let dy = (event.clientY - rect.top - rect.height / 2) / STICK_RADIUS;
+        const throw_ = rect.width * STICK_THROW;
+        let dx = (event.clientX - rect.left - rect.width / 2) / throw_;
+        let dy = (event.clientY - rect.top - rect.height / 2) / throw_;
         const length = Math.hypot(dx, dy);
         if (length > 1) {
             dx /= length;
             dy /= length;
         }
-        knob.style.transform = `translate(${dx * STICK_RADIUS}px, ${dy * STICK_RADIUS}px)`;
+        knob.style.transform = `translate(${dx * throw_}px, ${dy * throw_}px)`;
         const want = new Set();
         // Pushing up lowers the nose, as W does.
         if (dy < -STICK_THRESHOLD) want.add('KeyW');
@@ -178,7 +187,7 @@ const STYLE = `
     user-select: none;
     -webkit-user-select: none;
 }
-.touch-bar { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); grid-auto-flow: column; }
+.touch-bar { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); }
 .touch-pad { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); grid-template-columns: repeat(4, 64px); }
 .touch-left { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr; justify-items: center; }
 .touch-left .touch-stick { grid-column: 1 / 3; }
@@ -213,5 +222,12 @@ const STYLE = `
     border-radius: 50%;
     background: rgba(214, 226, 222, 0.3);
     pointer-events: none;
+}
+@media (max-height: 520px) {
+    .touch-bar, .touch-pad, .touch-left { gap: 4px; }
+    .touch-button { height: 32px; min-width: 36px; padding: 0 5px; font-size: 10px; }
+    .touch-pad { grid-template-columns: repeat(4, 52px); }
+    .touch-stick { width: 104px; height: 104px; }
+    .touch-knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
 }
 `;

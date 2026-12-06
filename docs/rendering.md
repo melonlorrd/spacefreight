@@ -176,6 +176,15 @@ A Canvas2D canvas sits over the WebGPU canvas. It draws:
 - orbit and transfer MFDs, the nav map
 - contract and market screens, alarms
 
+With touch controls on screen, the HUD keeps clear of them:
+
+- the readouts start below the button bar
+- the flight readout sits above the stick, cut short if it cannot fit
+- right-hand panels that would run into the pad are left out
+- key help is hidden
+
+On short screens the controls shrink.
+
 It only draws values and strings computed in `core/hud.js`. The visual style is clean monospace readouts with thin vector lines in a muted palette, like a working instrument, not a game UI.
 
 ## Performance budget
