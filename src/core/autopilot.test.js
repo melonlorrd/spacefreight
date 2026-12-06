@@ -220,3 +220,25 @@ test('engaged on a collision course with a rock, the autopilot brakes and holds 
     assert.equal(result.crashed, null, result.crashed ?? '');
     assert.equal(result.mode, 'holding', result.status);
 });
+
+test('a path through the Moon is bent round it: from beyond the Moon to Tsiolkovsky Yard', () => {
+    const game = undocked('earth');
+    const moon = game.bodies.findIndex((b) => b.name === 'Moon');
+    const earth = game.bodies.findIndex((b) => b.name === 'Earth');
+    const m = game.states[moon];
+    const out = m.position.map((x, k) => x - game.states[earth].position[k]);
+    const l = Math.hypot(...out);
+    // 100,000 km beyond the Moon, the Yard on the far side of it.
+    game.ship.position = m.position.map((x, k) => x + (out[k] / l) * 1e8);
+    game.ship.velocity = [...m.velocity];
+    selectTarget(game, {kind: 'station', index: 0});
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    let steered = false;
+    for (let i = 0; i < 200_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: true}), 1 / 60);
+        steered ||= game.autopilot.status.startsWith('Steering clear');
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.ok(steered, 'it steered round the Moon');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+});

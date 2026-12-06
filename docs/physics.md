@@ -218,7 +218,7 @@ The cruise:
 
 Holding station (stations and small bodies):
 
-- Cruise to the station-keeping point, which moves with the target. Beside a small body, in the last stretch, the trim takes over as soon as the ship closes faster than it could stop at the planned acceleration.
+- Cruise to the station-keeping point, which moves with the target. In the last stretch (or at any time on a Lambert arc, which matches position but not velocity), the trim takes over as soon as the ship closes faster than it could stop at the planned acceleration.
 - Trim: a wanted velocity that closes the distance at d/20 s, but never faster than it can brake from at half the planned acceleration, and a velocity loop on top over 5 s (never quicker than three steps, so long steps at high warp cannot ring). The drive gives the part along the nose and RCS the rest, as in the autoland. The drive fires only with the nose within 10° of its aim; a command too big for RCS waits for the turn.
 - Velocities and accelerations of the point are differences of its position (over 10 s and 60 s), so the trim agrees with its own goal and the ephemerides' fine-grained noise stays out of it.
 - Arrived: within 2% of the standoff (at least 5 m) and 2 cm/s, or 1% of the circular speed, whichever is more.
@@ -246,7 +246,7 @@ Orbit capture (large bodies):
 For every arrival:
 
 - Never on a collision course: holding needs the ship settled at centimetres per second on its point, and capture needs a periapsis above the surface.
-- Giving up: a trim that has not settled after 30 minutes stops the autopilot with the reason.
+- Giving up: a trim that has not settled after 2 hours stops the autopilot with the reason (killing 6 km/s at 0.3 g alone takes 35 minutes).
 
 Departure:
 

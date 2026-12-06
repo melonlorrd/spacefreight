@@ -70,7 +70,7 @@ const DRIFT_DEADBAND = 0.05;
 const GEAR_HEIGHT = 3000;
 /** The trim and the hold run in the last this many seconds, give up after this long, and fly frames this long, s. */
 const TRIM_TIME = 60;
-const TRIM_LIMIT = 1800;
+const TRIM_LIMIT = 2 * 3600;
 const HOLD_FRAME = 100 / 60;
 /** While the target is farther than this many gate radii (or standoffs), the arrival side follows the approach. */
 const APPROACH_FREEZE = 50;
@@ -106,6 +106,9 @@ const LOCAL_HOHMANNS = 2;
 const WELL_PULL = 0.1;
 /** Inside a planet's system the trip is flown in fixed time, at least this many times the fastest. */
 const LOCAL_STRETCH = 1.5;
+/** A pass by a planet or moon is kept this many radii (plus any air) from its centre, and at least this high, m. */
+const CLEARANCE_RADII = 1.5;
+const CLEARANCE_MIN = 200_000;
 /** Beyond this share of a moon's Hill radius, the ship departs from the moon's planet instead. */
 const EDGE_OF_MOON = 0.5;
 /** Departure burns on until the ship is unbound and this many radii out. */
@@ -343,6 +346,7 @@ export function stepAutopilot(game) {
     }
     if (pilot.phase === 'cruise') {
         if (cruise(game, arrival, accel, most)) {
+            steerClear(game, accel, most);
             return [0, 0, 0];
         }
     }
@@ -409,7 +413,9 @@ function cruise(game, arrival, accel, most) {
     }
     // Beside a small body or a station, in the last stretch, hand over to the trim once the ship closes faster than it
     // could stop; earlier, high speed is the plan.
-    const last = pilot.eta > 0 && pilot.tgo < TERMINAL;
+    // A Lambert cruise matches position, not velocity, so it hands over whenever it must start braking.
+    const lambertCruise = (pilot.stretch === 0 || inSystem(game, plan)) && pilot.eta > 0;
+    const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
         pilot.phase = 'trim';
         pilot.eta = game.time;
@@ -456,6 +462,59 @@ function cruise(game, arrival, accel, most) {
     ship.throttle = pointing(game, pilot.burn) && most > 0 ? Math.min(1, Math.min(wanted, accel) / most) : 0;
     pilot.status = pilot.deltaV > deltaV(ship) ? 'Not enough Δv for this plan' : `Transfer to ${targetName(game, ref)}`;
     return true;
+}
+
+/**
+ * Bends the cruise round a planet or moon (not the target) that its coasting path would pass too close to within the
+ * time to go (docs/physics.md, Bodies in the way): the earliest such pass is pushed out to the clearance, across the
+ * line of sight, by 2·(clearance − miss)/t² added to what the cruise commands.
+ * @param {Game} game
+ * @param {number} accel
+ * @param {number} most
+ */
+function steerClear(game, accel, most) {
+    const ship = game.ship;
+    const pilot = game.autopilot;
+    const target = game.target?.kind === 'body' ? game.target.index : -1;
+    const horizon = pilot.tgo > 0 ? pilot.tgo : Infinity;
+    /** @type {{when: number, push: Vec3} | null} */
+    let threat = null;
+    for (const [i, body] of game.bodies.entries()) {
+        if (i === 0 || i === target || (body.kind !== 'planet' && body.kind !== 'moon')) {
+            continue;
+        }
+        const s = game.states[i];
+        const r = s.position.map((x, k) => x - ship.position[k]);
+        const v = ship.velocity.map((x, k) => x - s.velocity[k]);
+        const speed2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
+        const when = speed2 > 0 ? (r[0] * v[0] + r[1] * v[1] + r[2] * v[2]) / speed2 : -1;
+        if (!(when > 0 && when < horizon) || (threat && when >= threat.when)) {
+            continue;
+        }
+        // Where the ship passes relative to the body, and the clearance it should keep.
+        const miss = v.map((x, k) => x * when - r[k]);
+        const distance = Math.hypot(miss[0], miss[1], miss[2]);
+        const surface = body.radius + (body.look.atmosphere?.height ?? 0);
+        const clearance = Math.max(CLEARANCE_RADII * surface, surface + CLEARANCE_MIN);
+        if (distance >= clearance) {
+            continue;
+        }
+        const away = distance > 1 ? miss.map((x) => x / distance) : unit(cross(v, [0, 0, 1]));
+        const size = (2 * (clearance - distance)) / (when * when);
+        threat = {when, push: away.map((x) => x * size)};
+    }
+    if (!threat) {
+        return;
+    }
+    const commanded = pilot.burn.map((x) => x * ship.throttle * most);
+    const total = commanded.map((x, k) => x + threat.push[k]);
+    const size = Math.hypot(total[0], total[1], total[2]);
+    if (size > 0) {
+        pilot.burn = total.map((x) => x / size);
+    }
+    ship.hold = 'burn';
+    ship.throttle = pointing(game, pilot.burn) && most > 0 ? Math.min(1, Math.min(size, accel) / most) : 0;
+    pilot.status = `Steering clear · ${targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target))}`;
 }
 
 /**
