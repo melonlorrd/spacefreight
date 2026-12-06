@@ -7,7 +7,7 @@ The simulation runs in SI units (m, s, kg, K, W) and float64. Every constant and
 - **Inertial frame:** heliocentric ecliptic and equinox of J2000 (ICRF-aligned). The x axis points to the vernal equinox and z to the ecliptic north pole. All state vectors live here.
 - **Body-fixed frames:** each planet, moon and asteroid rotates by its IAU pole (right ascension α₀, declination δ₀) and prime meridian W(t) = W₀ + Ẇ·d, where d is days since J2000. The source is the IAU WGCCRE report (Archinal et al. 2018). Contact and landing use the body-fixed frame.
 - **Proximity frame (Encke):** within 50 km of a small body, the ship's state is kept relative to that body's centre. This avoids subtracting two nearly equal heliocentric vectors when centimetres matter.
-- **Time:** the simulation clock is TDB seconds since J2000.0 (JD 2451545.0). UTC/TDB differences (about 69 s) are ignored, because nothing in the game needs them. The calendar shown on the HUD is derived from the Julian date. The default start epoch is 2210-01-01.
+- **Time:** the simulation clock is TDB seconds since J2000.0 (JD 2451545.0). UTC/TDB differences (about 69 s) are ignored, because nothing in the game needs them. The calendar shown on the HUD is derived from the Julian date. The default start epoch is 2210-01-01. Near 7×10⁹ s a float64 holds the clock to about a microsecond, so each frame's step is taken as (t + Δt) − t, the step the clock really makes. The ship and the ephemeris then share one clock at any frame rate.
 
 ## Constants
 

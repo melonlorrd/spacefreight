@@ -7,7 +7,7 @@
  */
 
 /** Material ids, read by the ship shader. */
-export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, livery: 5, screen: 6};
+export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, livery: 5, screen: 6, foil: 7};
 /** Added to a material id for surfaces inside the cabin, which the cabin lamps light. */
 export const INTERIOR = 8;
 
@@ -38,28 +38,25 @@ function upgradeParts(classId, upgrades) {
     const length = classId === 'tug' ? 30 : classId === 'hauler' ? 120 : 70;
     const radius = classId === 'tug' ? 4 : classId === 'hauler' ? 3 : 5;
     if (upgrades.includes('pods')) {
+        // Extra cargo pods clamped outboard, between the radiators.
         for (let k = 0; k < 4; k++) {
             const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
-            b.box(
-                [Math.cos(angle) * (radius + 1.6), Math.sin(angle) * (radius + 1.6), -length * 0.05],
-                [2.6, 2.6, length * 0.16],
-                angle,
-                MATERIAL.livery,
-            );
+            const at = [Math.cos(angle) * (radius + 1.9), Math.sin(angle) * (radius + 1.9), -length * 0.02];
+            b.roundedBox(at, [2.6, 2.6, length * 0.15], 0.4, angle, MATERIAL.livery);
         }
     }
     if (upgrades.includes('radiators')) {
-        for (let k = 0; k < 2; k++) {
-            b.fin(k * Math.PI, radius, radius + length * 0.18, -length * 0.3, -length * 0.08, 0.1, MATERIAL.radiator);
+        // A second pair of panels, square to the first, edge-on to the drive like them.
+        for (const angle of [Math.PI / 2, (3 * Math.PI) / 2]) {
+            b.fin(angle, radius + 0.4, radius + length * 0.16, -length * 0.26, -length * 0.08, 0.1, MATERIAL.radiator);
         }
     }
     if (upgrades.includes('tanks')) {
-        for (let k = 0; k < 3; k++) {
-            const angle = (k / 3) * Math.PI * 2 + 0.5;
-            b.lathe(sphereProfile(radius * 0.45, -length * 0.15), MATERIAL.metal, [
-                Math.cos(angle) * radius * 1.3,
-                Math.sin(angle) * radius * 1.3,
-            ]);
+        // Drop tanks: capsules strapped to the hull.
+        for (let k = 0; k < 2; k++) {
+            const angle = k * Math.PI + Math.PI / 4;
+            const centre = [Math.cos(angle) * radius * 1.35, Math.sin(angle) * radius * 1.35];
+            b.lathe(capsuleProfile(radius * 0.38, -length * 0.22, -length * 0.06), MATERIAL.foil, centre, true);
         }
     }
     return b.build();
@@ -155,198 +152,402 @@ export function stationMesh(ringRadius) {
  */
 function sphereProfile(radius, z) {
     const points = [];
-    for (let k = 0; k <= 12; k++) {
-        const a = -Math.PI / 2 + (k / 12) * Math.PI;
+    for (let k = 0; k <= 16; k++) {
+        const a = -Math.PI / 2 + (k / 16) * Math.PI;
         points.push([Math.max(1e-3, radius * Math.cos(a)), z + radius * Math.sin(a)]);
     }
     return points;
 }
 
 /**
- * The prospector tug, about 30 m: four spherical propellant tanks around a truss, a bell engine, a squat crew can
- * and long landing legs for rough rock.
+ * A pressure vessel from z0 to z1: a cylinder with 2:1 elliptical heads, the usual shape for tanks.
+ * @param {number} radius
+ * @param {number} z0
+ * @param {number} z1
+ */
+function capsuleProfile(radius, z0, z1) {
+    const head = Math.min(radius * 0.5, (z1 - z0) / 2);
+    const points = [];
+    for (let k = 0; k <= 8; k++) {
+        const a = (k / 8) * (Math.PI / 2);
+        points.push([Math.max(1e-3, radius * Math.sin(a)), z0 + head * (1 - Math.cos(a))]);
+    }
+    for (let k = 0; k <= 8; k++) {
+        const a = (k / 8) * (Math.PI / 2);
+        points.push([Math.max(1e-3, radius * Math.cos(a)), z1 - head * (1 - Math.sin(a))]);
+    }
+    return points;
+}
+
+/**
+ * A profile's corners rounded: each interior corner becomes a short curve, so lathed parts have filleted edges
+ * instead of knife edges.
+ * @param {number[][]} points
+ * @param {number} fillet greatest distance cut from each corner, m
+ */
+function rounded(points, fillet) {
+    const out = [points[0]];
+    for (let i = 1; i + 1 < points.length; i++) {
+        const [a, b, c] = [points[i - 1], points[i], points[i + 1]];
+        const ab = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+        const t1 = Math.min(fillet, ab / 2) / ab;
+        const t2 = Math.min(fillet, bc / 2) / bc;
+        const p1 = [b[0] + (a[0] - b[0]) * t1, b[1] + (a[1] - b[1]) * t1];
+        const p2 = [b[0] + (c[0] - b[0]) * t2, b[1] + (c[1] - b[1]) * t2];
+        // A quadratic Bezier through the corner: tangent to both edges.
+        for (let k = 0; k <= 4; k++) {
+            const u = k / 4;
+            out.push([
+                (1 - u) * (1 - u) * p1[0] + 2 * u * (1 - u) * b[0] + u * u * p2[0],
+                (1 - u) * (1 - u) * p1[1] + 2 * u * (1 - u) * b[1] + u * u * p2[1],
+            ]);
+        }
+    }
+    out.push(points[points.length - 1]);
+    return out;
+}
+
+/**
+ * Four landing legs at the drive end: a strut and a brace to each knee, a lower leg to a footpad at foot.
+ * @param {ReturnType<typeof builder>} b
+ * @param {{hip: number[], brace: number[], knee: number[], foot: number[]}} leg radius and z of each joint
+ * @param {number} thickness
+ */
+function legs(b, leg, thickness) {
+    for (let k = 0; k < 4; k++) {
+        const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const at = (/** @type {number[]} */ [r, z]) => [Math.cos(angle) * r, Math.sin(angle) * r, z];
+        b.tube(at(leg.hip), at(leg.knee), thickness, MATERIAL.metal);
+        b.tube(at(leg.brace), at(leg.knee), thickness * 0.7, MATERIAL.dark);
+        b.tube(at(leg.knee), at([leg.foot[0], leg.foot[1] + 0.35]), thickness * 0.8, MATERIAL.metal);
+        const pad = thickness * 4;
+        b.lathe(
+            rounded(
+                [
+                    [1e-3, leg.foot[1]],
+                    [pad, leg.foot[1]],
+                    [pad, leg.foot[1] + 0.2],
+                    [pad * 0.4, leg.foot[1] + 0.45],
+                ],
+                0.08,
+            ),
+            MATERIAL.dark,
+            [Math.cos(angle) * leg.foot[0], Math.sin(angle) * leg.foot[0]],
+            true,
+        );
+    }
+}
+
+/**
+ * Four RCS quads around the hull at z: a rounded pod with nozzles pointing fore, aft and both ways round.
+ * @param {ReturnType<typeof builder>} b
+ * @param {number} r
+ * @param {number} z
+ * @param {number} size
+ * @param {number} [offset] angle of the first quad
+ */
+function rcsQuads(b, r, z, size, offset = 0) {
+    for (let k = 0; k < 4; k++) {
+        const angle = offset + (k / 4) * Math.PI * 2;
+        const out = [Math.cos(angle), Math.sin(angle)];
+        const side = [-Math.sin(angle), Math.cos(angle)];
+        const c = [out[0] * (r + size * 0.4), out[1] * (r + size * 0.4), z];
+        b.roundedBox(c, [size, size, size], size * 0.25, angle, MATERIAL.dark);
+        for (const [dx, dy, dz] of [
+            [side[0], side[1], 0],
+            [-side[0], -side[1], 0],
+            [0, 0, 1],
+            [0, 0, -1],
+        ]) {
+            const from = [c[0] + dx * size * 0.5, c[1] + dy * size * 0.5, c[2] + dz * size * 0.5];
+            const to = [from[0] + dx * size * 0.3, from[1] + dy * size * 0.3, from[2] + dz * size * 0.3];
+            b.tube(from, to, size * 0.12, MATERIAL.metal);
+        }
+    }
+}
+
+/**
+ * A row of lit ports around a pressure hull at z, over the arc given (rad), facing outward.
+ * @param {ReturnType<typeof builder>} b
+ * @param {number} r
+ * @param {number} z
+ * @param {number} count
+ * @param {number} from
+ * @param {number} to
+ */
+function ports(b, r, z, count, from, to) {
+    for (let k = 0; k < count; k++) {
+        const angle = from + ((k + 0.5) / count) * (to - from);
+        b.panel(angle, r, z, 0.45, 0.3, MATERIAL.port);
+    }
+}
+
+/**
+ * The prospector tug, 30 m: a methalox lander. A regeneratively cooled bell under a thrust cone, a gold-foiled
+ * oxygen sphere and a white methane sphere (oxygen is the heavier, so it sits nearer the drive), a crew capsule with
+ * a docking port, ore bins either side, and long legs for rough rock. RCS quads at both ends.
  * @returns {Mesh}
  */
 export function tugMesh() {
     const b = builder();
+    // Engine: chamber, throat and bell (exit at the tail, z = -15).
+    b.lathe(capsuleProfile(0.85, -12.2, -10.2), MATERIAL.metal, [0, 0], true);
     b.lathe(
         [
-            [0.5, -15],
-            [3.2, -14.6],
-            [3.0, -13],
-            [1.6, -10.5],
-            [1.2, -9.5],
+            [0.45, -11.9],
+            [0.55, -12.4],
+            [1.1, -13.3],
+            [1.8, -14.2],
+            [2.45, -15],
         ],
         MATERIAL.dark,
+        [0, 0],
+        true,
     );
-    b.lathe(
-        [
-            [1.2, -9.5],
-            [2.4, -9.3],
-            [2.4, -7.6],
-            [1.8, -7.4],
-        ],
-        MATERIAL.metal,
-    );
-    b.lathe(
-        [
-            [1.4, -7.4],
-            [1.4, 6],
-        ],
-        MATERIAL.metal,
-    );
-    for (let k = 0; k < 4; k++) {
-        const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
-        b.lathe(sphereProfile(2.6, -2.5), MATERIAL.hull, [Math.cos(angle) * 3.3, Math.sin(angle) * 3.3]);
-        b.strut([0, 0, -2.5], [Math.cos(angle) * 3.3, Math.sin(angle) * 3.3, -2.5], 0.3, MATERIAL.metal);
+    for (let z = -12.6; z > -14.9; z -= 0.45) {
+        const r = 0.55 + ((-12.4 - z) / 2.6) * 1.9;
+        b.torus(r + 0.04, 0.035, z, MATERIAL.metal);
     }
     b.lathe(
-        [
-            [1.4, 6],
-            [3.2, 6.6],
-            [3.2, 11],
-            [2.6, 13.2],
-            [1.2, 14.6],
-            [0.3, 15],
-        ],
-        MATERIAL.hull,
-    );
-    b.lathe(
-        [
-            [3.22, 8],
-            [3.24, 8.1],
-            [3.24, 9.3],
-            [3.22, 9.4],
-        ],
-        MATERIAL.livery,
+        rounded(
+            [
+                [0.9, -10.4],
+                [3.0, -9.0],
+                [3.1, -8.6],
+            ],
+            0.3,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
     );
     for (let k = 0; k < 6; k++) {
-        b.panel((k / 6) * Math.PI * 2, 3.22, 10.4, 0.5, 0.3, MATERIAL.port);
+        const a = (k / 6) * Math.PI * 2;
+        b.tube([Math.cos(a) * 0.8, Math.sin(a) * 0.8, -11.4], [Math.cos(a) * 2.6, Math.sin(a) * 2.6, -9.0], 0.09, MATERIAL.dark);
     }
+    // Propellant: oxygen sphere (foil) aft, methane sphere forward, an intertank truss between.
+    b.lathe(sphereProfile(3.3, -5.4), MATERIAL.foil, [0, 0], true);
+    b.torus(3.32, 0.12, -5.4, MATERIAL.metal);
+    b.lathe(sphereProfile(3.0, 1.4), MATERIAL.hull, [0, 0], true);
+    b.torus(3.02, 0.12, 1.4, MATERIAL.metal);
     for (let k = 0; k < 4; k++) {
-        const angle = (k / 4) * Math.PI * 2;
-        b.box([Math.cos(angle) * 3.1, Math.sin(angle) * 3.1, 12], [0.7, 0.7, 0.9], angle, MATERIAL.dark);
-        b.box([Math.cos(angle) * 1.6, Math.sin(angle) * 1.6, -6], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
-        b.strut(
-            [Math.cos(angle) * 1.4, Math.sin(angle) * 1.4, -7],
-            [Math.cos(angle) * 6.5, Math.sin(angle) * 6.5, -15.5],
-            0.28,
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        b.tube([Math.cos(a) * 2.6, Math.sin(a) * 2.6, -3.6], [Math.cos(a) * 2.4, Math.sin(a) * 2.4, -0.4], 0.12, MATERIAL.metal);
+    }
+    // Ore bins either side.
+    for (const angle of [Math.PI / 2, (3 * Math.PI) / 2]) {
+        b.roundedBox([Math.cos(angle) * 4.6, Math.sin(angle) * 4.6, -1.5], [1.8, 2.8, 6], 0.45, angle, MATERIAL.livery);
+        b.tube(
+            [Math.cos(angle) * 2.9, Math.sin(angle) * 2.9, 0.5],
+            [Math.cos(angle) * 3.8, Math.sin(angle) * 3.8, 0.5],
+            0.14,
             MATERIAL.metal,
         );
-        b.box([Math.cos(angle) * 6.5, Math.sin(angle) * 6.5, -15.6], [1.4, 1.4, 0.25], angle, MATERIAL.dark);
+        b.tube(
+            [Math.cos(angle) * 3.0, Math.sin(angle) * 3.0, -3.5],
+            [Math.cos(angle) * 3.8, Math.sin(angle) * 3.8, -3.5],
+            0.14,
+            MATERIAL.metal,
+        );
     }
+    // Crew capsule, windows, livery band, docking port and antenna.
+    b.lathe(
+        rounded(
+            [
+                [0.9, 4.2],
+                [2.5, 4.8],
+                [2.75, 5.8],
+                [2.75, 10.8],
+                [2.2, 12.4],
+                [1.05, 13.2],
+            ],
+            0.5,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
+    b.lathe(
+        [
+            [2.77, 7.4],
+            [2.77, 8.2],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    ports(b, 2.6, 11.4, 6, -Math.PI / 3, Math.PI / 3);
+    ports(b, 2.75, 9.2, 4, Math.PI * 0.75, Math.PI * 1.25);
+    b.lathe(
+        rounded(
+            [
+                [0.9, 13.1],
+                [0.9, 14.1],
+                [1.15, 14.2],
+                [1.15, 14.6],
+                [0.7, 14.75],
+            ],
+            0.08,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.fin(0, 2.75, 4.2, 6.0, 10.0, 0.08, MATERIAL.radiator);
+    b.fin(Math.PI, 2.75, 4.2, 6.0, 10.0, 0.08, MATERIAL.radiator);
+    b.tube([0, 2.3, 12.2], [0, 3.4, 14.4], 0.05, MATERIAL.metal);
+    rcsQuads(b, 3.3, -6.4, 0.5);
+    rcsQuads(b, 2.7, 10.2, 0.45, Math.PI / 4);
+    legs(b, {hip: [3.0, -6.6], brace: [2.0, -10.0], knee: [5.4, -11.2], foot: [6.3, -15]}, 0.18);
     return b.build();
 }
 
 /**
- * The bulk hauler, about 120 m: a long truss spine with an ion thruster cluster and shadow-shielded reactor at the
- * stern, two great radiator wings, a stack of cargo containers amidships and a crew module at the bow.
+ * The bulk hauler, 120 m: a nuclear-electric plasma freighter. Four thrusters on a power processing block at the
+ * tail, the reactor right behind them under its shadow shield, gold-foiled argon tanks, then a long open truss
+ * carrying the radiator wings (nearest the reactor, edge-on to it) and two dozen ore containers, with the crew module
+ * as far from the reactor as the ship allows.
  * @returns {Mesh}
  */
 export function haulerMesh() {
     const b = builder();
-    for (let k = 0; k < 7; k++) {
-        const angle = (k / 7) * Math.PI * 2;
-        const centre = k === 6 ? [0, 0] : [Math.cos(angle) * 1.7, Math.sin(angle) * 1.7];
+    for (const [x, y] of [
+        [1.5, 1.5],
+        [-1.5, 1.5],
+        [1.5, -1.5],
+        [-1.5, -1.5],
+    ]) {
+        b.lathe(
+            rounded(
+                [
+                    [1e-3, -59.4],
+                    [1.25, -59.4],
+                    [1.3, -59.0],
+                    [1.3, -57.8],
+                    [0.8, -57.4],
+                ],
+                0.15,
+            ),
+            MATERIAL.metal,
+            [x, y],
+            true,
+        );
         b.lathe(
             [
-                [0.15, -60],
-                [0.75, -59.6],
-                [0.8, -58.2],
-                [0.7, -57.8],
+                [1e-3, -59.96],
+                [1.15, -59.96],
+                [1.15, -59.4],
             ],
             MATERIAL.dark,
-            centre,
+            [x, y],
+            true,
         );
     }
-    b.lathe(
-        [
-            [0.4, -57.8],
-            [3.0, -57.4],
-            [3.0, -54],
-            [1.2, -53.6],
-        ],
-        MATERIAL.metal,
-    );
-    b.lathe(
-        [
-            [1.2, -53.6],
-            [2.4, -53.2],
-            [2.4, -46],
-            [1.0, -45.6],
-        ],
-        MATERIAL.dark,
-    );
-    b.lathe(
-        [
-            [1.0, -45.6],
-            [3.4, -45.2],
-            [3.4, -44],
-            [0.7, -43.6],
-        ],
-        MATERIAL.metal,
-    );
-    for (let k = 0; k < 3; k++) {
-        const angle = (k / 3) * Math.PI * 2;
-        b.strut(
-            [Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, -43.6],
-            [Math.cos(angle) * 0.9, Math.sin(angle) * 0.9, 44],
-            0.25,
-            MATERIAL.metal,
-        );
+    b.roundedBox([0, 0, -56], [5.4, 5.4, 3], 0.5, 0, MATERIAL.dark);
+    // Reactor under its shield.
+    b.lathe(capsuleProfile(1.8, -54.5, -47.2), MATERIAL.dark, [0, 0], true);
+    for (const z of [-53, -51, -49]) {
+        b.torus(1.9, 0.12, z, MATERIAL.metal);
     }
-    for (let z = -40; z < 44; z += 6) {
-        b.lathe(
+    b.lathe(
+        rounded(
             [
-                [1.1, z],
-                [1.1, z + 0.3],
+                [0.4, -46.8],
+                [3.0, -46.5],
+                [3.2, -46.0],
+                [2.0, -45.5],
+                [0.4, -45.4],
             ],
-            MATERIAL.metal,
-        );
+            0.2,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    // Argon tanks.
+    for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        b.lathe(capsuleProfile(1.25, -45, -35.5), MATERIAL.foil, [Math.cos(a) * 1.55, Math.sin(a) * 1.55], true);
     }
-    b.fin(0, 1.2, 26, -40, -6, 0.1, MATERIAL.radiator);
-    b.fin(Math.PI, 1.2, 26, -40, -6, 0.1, MATERIAL.radiator);
-    for (let row = 0; row < 3; row++) {
-        for (let k = 0; k < 4; k++) {
-            const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
-            const livery = (row + k) % 3 === 0;
-            b.box(
-                [Math.cos(angle) * 2.3, Math.sin(angle) * 2.3, 2 + row * 8.4],
-                [2.4, 2.4, 8],
-                angle,
-                livery ? MATERIAL.livery : MATERIAL.hull,
+    // The spine and the radiator wings on booms.
+    b.truss(-45.5, 46, 1.0, 0.1, 28, MATERIAL.metal);
+    for (const angle of [0, Math.PI]) {
+        b.fin(angle, 2.2, 21, -43, -8, 0.12, MATERIAL.radiator);
+        for (const z of [-40, -25, -11]) {
+            b.tube(
+                [Math.cos(angle) * 1.0, Math.sin(angle) * 1.0, z],
+                [Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, z],
+                0.16,
+                MATERIAL.metal,
             );
         }
     }
+    // Ore containers in rows of four around the spine.
+    for (let row = 0; row < 6; row++) {
+        for (let k = 0; k < 4; k++) {
+            const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
+            const at = [Math.cos(angle) * 2.3, Math.sin(angle) * 2.3, 2 + row * 6.8];
+            b.roundedBox(at, [2.3, 2.3, 6.0], 0.3, angle, (row + k) % 3 === 0 ? MATERIAL.livery : MATERIAL.hull);
+        }
+    }
+    // Crew module, docking port, dish.
+    b.lathe(
+        rounded(
+            [
+                [0.8, 44.2],
+                [2.4, 44.8],
+                [2.85, 46.2],
+                [2.85, 55.4],
+                [2.1, 57.8],
+                [1.0, 58.5],
+            ],
+            0.5,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
     b.lathe(
         [
-            [0.9, 44],
-            [2.9, 44.6],
-            [2.9, 55.5],
-            [2.2, 58],
-            [0.8, 59.6],
-            [0.2, 60],
+            [2.87, 49.5],
+            [2.87, 50.4],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    ports(b, 2.85, 53.6, 8, -Math.PI / 2, Math.PI / 2);
+    ports(b, 2.85, 47.8, 6, Math.PI * 0.6, Math.PI * 1.4);
+    b.lathe(
+        rounded(
+            [
+                [0.85, 58.4],
+                [0.85, 59.3],
+                [1.1, 59.4],
+                [1.1, 59.8],
+                [0.6, 59.95],
+            ],
+            0.08,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.tube([0, 2.8, 51], [0, 5.0, 51], 0.1, MATERIAL.metal);
+    b.lathe(
+        [
+            [1e-3, 50.6],
+            [0.9, 50.85],
+            [1.3, 51.15],
         ],
         MATERIAL.hull,
+        [0, 5.2],
+        true,
     );
-    for (let k = 0; k < 8; k++) {
-        b.panel((k / 8) * Math.PI * 2, 2.92, 52, 0.5, 0.3, MATERIAL.port);
-    }
-    for (let k = 0; k < 4; k++) {
-        const angle = (k / 4) * Math.PI * 2;
-        b.box([Math.cos(angle) * 2.8, Math.sin(angle) * 2.8, 56], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
-        b.box([Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, -50], [0.6, 0.6, 0.8], angle, MATERIAL.dark);
-    }
-    b.strut([0, 2.9, 50], [0, 7, 54], 0.12, MATERIAL.metal);
-    b.lathe(
-        [
-            [0.01, 53.9],
-            [1.6, 54.2],
-            [1.7, 54.4],
-        ],
-        MATERIAL.metal,
-        [0, 7],
-    );
+    rcsQuads(b, 3.2, -46.2, 0.55);
+    rcsQuads(b, 2.85, 56.2, 0.5, Math.PI / 4);
+    legs(b, {hip: [2.7, -55.5], brace: [2.0, -57.6], knee: [4.8, -58], foot: [5.6, -60]}, 0.16);
     return b.build();
 }
 
@@ -427,144 +628,165 @@ export function cockpitMesh(seat) {
 }
 
 /**
- * The torch ship's hull, about 70 m long and 10 m across, from -35 m (drive) to +35 m (sensor mast).
+ * The torch ship, 70 m: a fusion torch. A magnetic nozzle of three superconducting coils at the tail, the reactor
+ * with its coolant rings, a shadow shield, then an open spine carrying four foil-wrapped water tanks and the radiator
+ * wings (in the shield's shadow, edge-on to the drive), the cargo section, and the crew decks forward with ports, a
+ * livery band, a docking collar and a dish. RCS quads at the shield's rim and the crew decks for the longest lever arm.
  * @returns {Mesh}
  */
 export function torchShipMesh() {
     const b = builder();
-    // Drive: a flared magnetic nozzle ring behind the shield.
+    // Magnetic nozzle: coils tied by longerons around an open throat.
+    b.torus(4.4, 0.42, -34.4, MATERIAL.metal);
+    b.torus(3.8, 0.38, -32.8, MATERIAL.metal);
+    b.torus(3.3, 0.34, -31.3, MATERIAL.metal);
     b.lathe(
         [
-            [0.8, -35],
-            [4.6, -34.2],
-            [4.8, -33.4],
-            [3.0, -31.5],
-            [2.4, -30.5],
+            [0.7, -35],
+            [1.9, -33.2],
+            [2.4, -31.2],
+            [2.7, -30.2],
         ],
         MATERIAL.dark,
+        [0, 0],
+        true,
     );
-    b.lathe(
-        [
-            [2.4, -30.5],
-            [5.2, -30.2],
-            [5.2, -28.6],
-            [2.6, -28.2],
-        ],
-        MATERIAL.metal,
-    );
-    // Reactor and its coolant rings.
-    b.lathe(
-        [
-            [2.6, -28.2],
-            [4.1, -27.8],
-            [4.1, -19.5],
-            [2.3, -19],
-        ],
-        MATERIAL.dark,
-    );
-    for (let z = -27; z < -19.5; z += 2.2) {
-        b.lathe(
-            [
-                [4.1, z],
-                [4.35, z + 0.15],
-                [4.35, z + 0.65],
-                [4.1, z + 0.8],
-            ],
-            MATERIAL.metal,
-        );
+    for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        b.tube([Math.cos(a) * 3.0, Math.sin(a) * 3.0, -30.2], [Math.cos(a) * 4.6, Math.sin(a) * 4.6, -34.6], 0.13, MATERIAL.dark);
     }
-    // Neck truss and the propellant tanks.
-    b.lathe(
-        [
-            [2.3, -19],
-            [2.3, -15.5],
-        ],
-        MATERIAL.metal,
-    );
-    b.lathe(
-        [
-            [2.3, -15.5],
-            [5.0, -14.5],
-            [5.0, 5.5],
-            [4.6, 6.2],
-        ],
-        MATERIAL.hull,
-    );
-    for (let z = -13.5; z < 5; z += 3.8) {
-        b.lathe(
-            [
-                [5.0, z],
-                [5.12, z + 0.1],
-                [5.12, z + 0.5],
-                [5.0, z + 0.6],
-            ],
-            MATERIAL.dark,
-        );
+    // Reactor and coolant.
+    b.lathe(capsuleProfile(3.4, -30.6, -21), MATERIAL.dark, [0, 0], true);
+    for (const z of [-28.4, -26.2, -24]) {
+        b.torus(3.48, 0.16, z, MATERIAL.metal);
     }
-    // Crew decks, a livery band and the nose.
+    for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.3;
+        b.tube([Math.cos(a) * 3.6, Math.sin(a) * 3.6, -29], [Math.cos(a) * 3.6, Math.sin(a) * 3.6, -21.6], 0.09, MATERIAL.metal);
+    }
+    // Fusion fuel spheres beside the reactor.
+    for (const angle of [Math.PI / 4, (5 * Math.PI) / 4]) {
+        b.lathe(sphereProfile(1.0, -25.5), MATERIAL.foil, [Math.cos(angle) * 4.5, Math.sin(angle) * 4.5], true);
+    }
+    // Shadow shield.
     b.lathe(
-        [
-            [4.6, 6.2],
-            [4.6, 15.5],
-        ],
+        rounded(
+            [
+                [0.5, -21.0],
+                [4.7, -20.7],
+                [4.9, -20.1],
+                [3.0, -19.4],
+                [0.5, -19.3],
+            ],
+            0.25,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    // Spine, water tanks and radiator wings.
+    b.truss(-19.4, -3.8, 1.3, 0.12, 8, MATERIAL.metal);
+    for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        b.lathe(capsuleProfile(1.85, -18.8, -5.2), MATERIAL.foil, [Math.cos(a) * 2.75, Math.sin(a) * 2.75], true);
+    }
+    for (const angle of [0, Math.PI]) {
+        b.fin(angle, 5.4, 15, -18.4, -6.2, 0.12, MATERIAL.radiator);
+        for (const z of [-16.5, -8]) {
+            b.tube(
+                [Math.cos(angle) * 1.3, Math.sin(angle) * 1.3, z],
+                [Math.cos(angle) * 5.6, Math.sin(angle) * 5.6, z],
+                0.18,
+                MATERIAL.metal,
+            );
+        }
+    }
+    // Cargo section: a core and four containers.
+    b.lathe(
+        rounded(
+            [
+                [1.3, -4],
+                [1.7, -3.6],
+                [1.7, 6.6],
+                [1.3, 7],
+            ],
+            0.2,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        b.roundedBox([Math.cos(a) * 3.15, Math.sin(a) * 3.15, 1.4], [2.7, 2.7, 9.6], 0.4, a, k % 2 ? MATERIAL.hull : MATERIAL.livery);
+    }
+    // Crew decks.
+    b.lathe(
+        rounded(
+            [
+                [1.6, 7],
+                [3.7, 8.1],
+                [4.2, 9.6],
+                [4.2, 26],
+                [3.4, 29],
+                [2.0, 30.6],
+                [1.4, 31],
+            ],
+            0.9,
+        ),
         MATERIAL.hull,
+        [0, 0],
+        true,
     );
     b.lathe(
         [
-            [4.6, 15.5],
-            [4.62, 15.6],
-            [4.62, 17.4],
-            [4.6, 17.5],
+            [4.22, 19.4],
+            [4.22, 20.9],
         ],
         MATERIAL.livery,
+        [0, 0],
+        true,
     );
+    b.torus(4.22, 0.08, 13.2, MATERIAL.metal);
+    b.torus(4.22, 0.08, 23.4, MATERIAL.metal);
+    ports(b, 4.2, 25.2, 10, -Math.PI / 2, Math.PI / 2);
+    ports(b, 4.2, 16.4, 8, -Math.PI / 3, Math.PI / 3);
+    ports(b, 4.2, 16.4, 8, Math.PI * 0.67, Math.PI * 1.33);
+    for (const angle of [Math.PI / 2, (3 * Math.PI) / 2]) {
+        b.roundedBox([Math.cos(angle) * 4.25, Math.sin(angle) * 4.25, 11], [0.3, 1.4, 2.0], 0.12, angle, MATERIAL.dark);
+    }
+    // Docking collar, sensor mast and dish.
+    b.lathe(
+        rounded(
+            [
+                [1.4, 30.9],
+                [1.4, 33.4],
+                [1.75, 33.6],
+                [1.75, 34.3],
+                [1.1, 34.6],
+                [0.5, 34.8],
+            ],
+            0.12,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.tube([0, 0, 34.7], [0, 0, 35], 0.08, MATERIAL.metal);
+    b.tube([3.6, 0, 22], [6.4, 0, 22], 0.12, MATERIAL.metal);
     b.lathe(
         [
-            [4.6, 17.5],
-            [4.6, 25],
-            [3.9, 28.5],
-            [2.2, 31.5],
-            [1.0, 32.6],
-            [0.4, 33],
+            [1e-3, 21.6],
+            [1.1, 21.85],
+            [1.6, 22.2],
         ],
         MATERIAL.hull,
+        [6.7, 0],
+        true,
     );
-    b.lathe(
-        [
-            [0.25, 33],
-            [0.25, 35],
-            [0.0, 35.1],
-        ],
-        MATERIAL.metal,
-    );
-    // Ports: small lit windows in rows around the crew decks.
-    for (let deck = 0; deck < 4; deck++) {
-        for (let k = 0; k < 10; k++) {
-            const angle = (k / 10) * Math.PI * 2 + deck * 0.3;
-            b.panel(angle, 4.62, 7.5 + deck * 2.4 + (deck > 2 ? 3.5 : 0), 0.55, 0.32, MATERIAL.port);
-        }
-    }
-    // Radiator fins in four directions along the tanks.
-    for (let k = 0; k < 4; k++) {
-        const angle = (k / 4) * Math.PI * 2 + Math.PI / 4;
-        b.fin(angle, 5.6, 13.5, -13, 4, 0.12, MATERIAL.radiator);
-        b.fin(angle, 4.9, 5.6, -13.5, 4.5, 0.5, MATERIAL.metal);
-    }
-    // RCS quads near each end, and landing legs at the tail.
-    for (let k = 0; k < 4; k++) {
-        const angle = (k / 4) * Math.PI * 2;
-        for (const z of [-23, 27]) {
-            const c = [Math.cos(angle) * (z > 0 ? 4.4 : 4.2), Math.sin(angle) * (z > 0 ? 4.4 : 4.2), z];
-            b.box(c, [0.9, 0.9, 1.2], angle, MATERIAL.dark);
-        }
-        b.strut(
-            [Math.cos(angle) * 4.0, Math.sin(angle) * 4.0, -20],
-            [Math.cos(angle) * 8.5, Math.sin(angle) * 8.5, -35.5],
-            0.35,
-            MATERIAL.metal,
-        );
-        b.box([Math.cos(angle) * 8.5, Math.sin(angle) * 8.5, -35.6], [1.8, 1.8, 0.3], angle, MATERIAL.dark);
-    }
+    rcsQuads(b, 4.9, -20.4, 0.65, Math.PI / 4);
+    rcsQuads(b, 4.0, 27.6, 0.55);
+    legs(b, {hip: [3.4, -22.2], brace: [3.4, -28.5], knee: [6.6, -30], foot: [7.3, -35]}, 0.24);
     return b.build();
 }
 
@@ -613,22 +835,179 @@ function builder() {
          * @param {number} material
          * @param {number[]} [centre] x, y of the axis
          */
-        lathe(profile, material, centre = [0, 0]) {
+        lathe(profile, material, centre = [0, 0], smooth = false) {
+            // Outward normal of each profile segment; smooth shading averages them at shared points.
+            const slopes = [];
+            for (let i = 0; i + 1 < profile.length; i++) {
+                const [r0, z0] = profile[i];
+                const [r1, z1] = profile[i + 1];
+                const l = Math.hypot(z1 - z0, r1 - r0) || 1;
+                slopes.push([(z1 - z0) / l, -(r1 - r0) / l]);
+            }
             for (let s = 0; s + 1 < profile.length; s++) {
                 const [r0, z0] = profile[s];
                 const [r1, z1] = profile[s + 1];
-                const slope = [z1 - z0, -(r1 - r0)];
+                const n0 = smooth && s > 0 ? [(slopes[s - 1][0] + slopes[s][0]) / 2, (slopes[s - 1][1] + slopes[s][1]) / 2] : slopes[s];
+                const n1 =
+                    smooth && s + 1 < slopes.length
+                        ? [(slopes[s][0] + slopes[s + 1][0]) / 2, (slopes[s][1] + slopes[s + 1][1]) / 2]
+                        : slopes[s];
                 const start = positions.length / 3;
                 for (let k = 0; k <= SEGMENTS; k++) {
                     const a = (k / SEGMENTS) * Math.PI * 2;
                     const c = Math.cos(a);
                     const sn = Math.sin(a);
-                    vertex([centre[0] + r0 * c, centre[1] + r0 * sn, z0], [slope[0] * c, slope[0] * sn, slope[1]], material);
-                    vertex([centre[0] + r1 * c, centre[1] + r1 * sn, z1], [slope[0] * c, slope[0] * sn, slope[1]], material);
+                    vertex([centre[0] + r0 * c, centre[1] + r0 * sn, z0], [n0[0] * c, n0[0] * sn, n0[1]], material);
+                    vertex([centre[0] + r1 * c, centre[1] + r1 * sn, z1], [n1[0] * c, n1[0] * sn, n1[1]], material);
                 }
                 for (let k = 0; k < SEGMENTS; k++) {
                     const i = start + k * 2;
                     indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+                }
+            }
+        },
+        /**
+         * A ring of round tube about the z axis: radius r to the tube's centre, tube radius t, at height z.
+         * @param {number} r
+         * @param {number} t
+         * @param {number} z
+         * @param {number} material
+         */
+        torus(r, t, z, material) {
+            const profile = [];
+            for (let k = 0; k <= 12; k++) {
+                const a = -Math.PI / 2 + (k / 12) * Math.PI * 2;
+                profile.push([r + t * Math.cos(a), z + t * Math.sin(a)]);
+            }
+            this.lathe(profile, material, [0, 0], true);
+        },
+        /**
+         * A round tube from a to b, smooth shaded.
+         * @param {number[]} a
+         * @param {number[]} b
+         * @param {number} radius
+         * @param {number} material
+         */
+        tube(a, b, radius, material) {
+            const axis = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            const length = Math.hypot(axis[0], axis[1], axis[2]);
+            const d = axis.map((x) => x / length);
+            const helper = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+            const u = normalize([
+                d[1] * helper[2] - d[2] * helper[1],
+                d[2] * helper[0] - d[0] * helper[2],
+                d[0] * helper[1] - d[1] * helper[0],
+            ]);
+            const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+            const sides = 10;
+            const start = positions.length / 3;
+            for (let k = 0; k <= sides; k++) {
+                const t = (k / sides) * Math.PI * 2;
+                const n = u.map((x, i) => x * Math.cos(t) + v[i] * Math.sin(t));
+                vertex(
+                    a.map((x, i) => x + n[i] * radius),
+                    n,
+                    material,
+                );
+                vertex(
+                    b.map((x, i) => x + n[i] * radius),
+                    n,
+                    material,
+                );
+            }
+            for (let k = 0; k < sides; k++) {
+                const i = start + k * 2;
+                indices.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+            }
+        },
+        /**
+         * An open square truss along z from z0 to z1: four longerons at +-half, a frame and a diagonal per face per bay.
+         * @param {number} z0
+         * @param {number} z1
+         * @param {number} half
+         * @param {number} rod
+         * @param {number} bays
+         * @param {number} material
+         */
+        truss(z0, z1, half, rod, bays, material) {
+            const corners = [
+                [half, half],
+                [-half, half],
+                [-half, -half],
+                [half, -half],
+            ];
+            for (const [x, y] of corners) {
+                this.tube([x, y, z0], [x, y, z1], rod, material);
+            }
+            for (let k = 0; k <= bays; k++) {
+                const z = z0 + ((z1 - z0) * k) / bays;
+                const next = z0 + ((z1 - z0) * (k + 1)) / bays;
+                for (let c = 0; c < 4; c++) {
+                    const [x0, y0] = corners[c];
+                    const [x1, y1] = corners[(c + 1) % 4];
+                    this.tube([x0, y0, z], [x1, y1, z], rod * 0.7, material);
+                    if (k < bays) {
+                        const flip = (k + c) % 2 === 0;
+                        this.tube([x0, y0, flip ? z : next], [x1, y1, flip ? next : z], rod * 0.6, material);
+                    }
+                }
+            }
+        },
+        /**
+         * A box with rounded edges and corners, at centre with size [x, y, z], turned about z by angle.
+         * @param {number[]} centre
+         * @param {number[]} size
+         * @param {number} radius of the rounding
+         * @param {number} angle
+         * @param {number} material
+         */
+        roundedBox(centre, size, radius, angle, material) {
+            const half = size.map((x) => x / 2);
+            const r = Math.min(radius, ...half);
+            const inner = half.map((h) => h - r);
+            // Samples bunch toward the edges so the rounding gets most of the vertices.
+            const axis = (/** @type {number} */ h, /** @type {number} */ i) =>
+                [-1, -0.97, -0.88, -0.7, 0.7, 0.88, 0.97, 1].map((t) =>
+                    Math.abs(t) === 1 ? t * h : Math.sign(t) * (i + ((Math.abs(t) - 0.7) / 0.3) * (h - i)),
+                );
+            const c = Math.cos(angle);
+            const s = Math.sin(angle);
+            const place = (/** @type {number[]} */ p) => {
+                const q = p.map((x, k) => Math.max(-inner[k], Math.min(inner[k], x)));
+                const n = normalize(p.map((x, k) => x - q[k]));
+                const at = q.map((x, k) => x + n[k] * r);
+                return {
+                    position: [centre[0] + at[0] * c - at[1] * s, centre[1] + at[0] * s + at[1] * c, centre[2] + at[2]],
+                    normal: [n[0] * c - n[1] * s, n[0] * s + n[1] * c, n[2]],
+                };
+            };
+            for (let f = 0; f < 6; f++) {
+                const k = f >> 1;
+                const sign = f % 2 ? -1 : 1;
+                const [ua, va] = [(k + 1) % 3, (k + 2) % 3];
+                const us = axis(half[ua], inner[ua]);
+                const vs = axis(half[va], inner[va]);
+                const start = positions.length / 3;
+                for (const u of us) {
+                    for (const v of vs) {
+                        const p = [0, 0, 0];
+                        p[k] = sign * half[k];
+                        p[ua] = u;
+                        p[va] = v;
+                        const {position, normal} = place(p);
+                        vertex(position, normal, material);
+                    }
+                }
+                const n = vs.length;
+                for (let i = 0; i + 1 < us.length; i++) {
+                    for (let j = 0; j + 1 < n; j++) {
+                        const a = start + i * n + j;
+                        if (sign > 0) {
+                            indices.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+                        } else {
+                            indices.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+                        }
+                    }
                 }
             }
         },

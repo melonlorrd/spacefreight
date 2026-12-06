@@ -84,17 +84,39 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
 
 ## Procedural ship design
 
-`core/shipgen.js` builds each ship from its class, its upgrade list and a seed. The layout follows a tall-ship arrangement: decks stacked along the thrust axis, so "down" under thrust is toward the drive.
+`core/shipgen.js` builds each hull from its class and fitted upgrades. Each layout follows from its drive, laid out as a tall ship: decks stack along the thrust axis, so "down" under thrust is toward the drive. The drive exit and the landing feet are at the tail (z = −L/2), and the cockpit is in the crew module near the nose.
 
-1. **Drive section.** A bell (chemical) or magnetic nozzle ring (torch), with a gridded ion thruster cluster for the hauler. It sits behind reactor shielding.
-2. **Engineering.** Reactor and tank cylinders or spheres, in sizes derived from the actual tank volumes.
-3. **Crew decks.** Pressurised cylinders with ports and hatches, ending in the operations deck and the cockpit at the nose.
-4. **External equipment:**
-    - Radiator panels, sized from the heat budget.
-    - RCS quads at the extremities, which maximise the lever arm.
-    - Landing legs and anchors.
-    - Cargo frames.
-    - Comms dish and sensor mast.
-5. **Greebles:** seeded conduits, handrails, antennas, access panels, tank straps and armour plates, at several sizes so the ship reads as detailed from far and near.
+- **Shapes as built:**
+    - pressure vessels are cylinders with 2:1 elliptical heads, or spheres
+    - lathed parts have filleted corners and smooth normals
+    - boxes are rounded
+    - struts are round tubes, and spines are open square trusses
+- **Prospector tug (30 m), methalox:**
+    - a regeneratively cooled bell under a thrust cone
+    - the oxygen sphere in gold foil, aft because it is heavier, and the white methane sphere forward of an intertank truss
+    - ore bins either side, and a crew capsule with ports, a livery band, small radiators and a docking port
+    - four long legs with footpads for rough rock
+    - RCS quads at both ends
+- **Bulk hauler (120 m), nuclear-electric:**
+    - four plasma thrusters on a power-processing block
+    - the reactor right behind them under a shadow shield, and three foiled argon tanks
+    - an open truss nearly the length of the ship, carrying radiator wings near the reactor (edge-on to it) and 24 ore containers
+    - the crew module as far from the reactor as the ship allows, with ports, a dish and a docking port
+- **Torch ship (70 m), fusion:**
+    - a magnetic nozzle of three superconducting coils tied by longerons around an open throat
+    - the reactor with coolant rings and pipes, fusion-fuel spheres beside it, and a shadow shield
+    - an open spine with four foiled water tanks and radiator wings in the shield's shadow
+    - a cargo section of four containers
+    - crew decks with port rows, hatches and a livery band, and a docking collar, sensor mast and dish
+    - RCS quads at the shield rim and the crew decks, for the longest lever arm
+    - four landing legs
+- **Materials:**
+    - white hull plate with panel seams and wear
+    - dark composite and bright metal
+    - dark high-emissivity radiators
+    - lit ports
+    - livery orange
+    - crinkled gold multilayer insulation (foil), which scatters sunlight broadly
+- **Upgrades that show:** cargo pods clamped outboard, a second pair of radiator panels square to the first, and foiled drop tanks.
 
-The inertia tensor and centre of mass come from the same part list. That makes attitude response match what you see.
+Attitude dynamics use the inertia of a uniform cylinder of the class's length and radius (`cylinderInertia` in `core/drives.js`), not the parts drawn. That is close enough for a long, slender stack.

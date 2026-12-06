@@ -137,7 +137,9 @@ export function stepGame(game, controls, realDt) {
     const landing = stepLanding(game);
     stepWarp(game, controls);
     const warp = WARP_LEVELS[game.warpIndex];
-    const simDt = dt * warp;
+    // The step the clock really takes: near 7e9 s a float64 holds about a microsecond, so (t + dt) - t differs from
+    // dt. Integrating by it keeps the ship and the ephemeris on the same clock at every frame rate.
+    const simDt = game.time + dt * warp - game.time;
     const ship = game.ship;
     const command = ship.blackout ? [0, 0, 0] : [controls.pitch, controls.yaw, controls.roll];
     const translate = game.autopilot.mode === 'landing' ? landing : ship.blackout ? [0, 0, 0] : controls.translate;

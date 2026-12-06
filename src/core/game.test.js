@@ -246,3 +246,26 @@ test('losing the ship costs points and Enter brings a replacement', () => {
     // The replacement waits docked at the home station, Hall Dock.
     assert.equal(game.ship.docked, 1);
 });
+
+test('the flight does not depend on the display frame rate', () => {
+    const run = (/** @type {number} */ hz) => {
+        const game = started();
+        const t0 = game.time;
+        for (let i = 0; i < 200 * hz; i++) {
+            stepGame(game, noControls(), 1 / hz);
+        }
+        const earth = game.states[game.bodies.findIndex((b) => b.name === 'Earth')];
+        return {
+            elapsed: game.time - t0,
+            r: game.ship.position.map((x, k) => x - earth.position[k]),
+            v: game.ship.velocity.map((x, k) => x - earth.velocity[k]),
+        };
+    };
+    const slow = run(30);
+    const fast = run(144);
+    // The two clocks round differently by a few milliseconds over the run; compare at the same instant.
+    const skew = fast.elapsed - slow.elapsed;
+    assert.ok(Math.abs(skew) < 0.01, `clocks differ by ${skew} s`);
+    const apart = Math.hypot(...slow.r.map((x, k) => x + slow.v[k] * skew - fast.r[k]));
+    assert.ok(apart < 0.05, `30 Hz and 144 Hz differ by ${apart} m after 200 s`);
+});

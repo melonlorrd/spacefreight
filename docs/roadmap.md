@@ -62,7 +62,7 @@ This is the only place where plans live. The other docs describe what has been d
     - A detailed, lamp-lit cockpit interior.
     - The HUD kept clear of the touch controls.
 
-## M6: Look and feel
+## M6: Look and feel (done)
 
 - **Type:** JetBrains Mono (SIL Open Font License), vendored in `fonts/` with its licence, for every HUD and screen.
 - **Stars as the eye sees them:** the sky gets its own exposure, dimmed only partly by glare from bright subjects, with gentle brightness compression so faint stars show. This is a bend, listed in [physics.md](physics.md).

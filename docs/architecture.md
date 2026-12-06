@@ -114,7 +114,14 @@ Budgets, measured in Node for the core and in Safari for the GPU, at 75% render 
 
 - Closed orbits that stay well inside their sphere of influence go on rails in one exact step per frame.
 - Crater normals use analytic gradients, one pass per octave instead of three.
-- The scene renders at an adaptive scale (50% to 100%) of the canvas, nudged by the smoothed frame time. The HUD stays at full resolution.
+- **Adaptive render scale:** the scene renders at 50% to 100% of the canvas, judged against the display's own refresh (30, 60, 120 Hz or variable).
+    - The refresh is learned as the fastest recent frame.
+    - The scale drops when frames run 30% behind it, and rises while they keep within 10%.
+    - The HUD stays at full resolution.
+- **Any frame rate:** everything steps by real elapsed time, capped at 0.1 s a frame. The ship is integrated by the step the clock actually takes, so it never drifts from the ephemeris. A test flies 200 s at 30 Hz and at 144 Hz and needs the two to agree within 5 cm.
+- **Any screen:**
+    - the canvas follows the window and the device pixel ratio (capped at 2) every frame
+    - the HUD reflows: two columns, one on narrow screens, around touch controls, or as the cockpit console
 
 ## Deployment
 

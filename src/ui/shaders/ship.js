@@ -113,6 +113,14 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
             m.roughness = 0.1;
             m.emission = vec3f(1.0, 0.78, 0.52) * 4.0;
         }
+        case 7u: {
+            // Multilayer insulation: crinkled gold foil, bright and patchy in sunlight.
+            let crinkle = fbm(p * 3.0, seed + 9u, 4.0);
+            m.albedo = vec3f(0.88, 0.66, 0.30) * (0.72 + 0.28 * crinkle);
+            // Crinkles face every way, so the foil scatters broadly: part diffuse, rough, rather than a mirror.
+            m.metallic = 0.55;
+            m.roughness = 0.42 + 0.2 * abs(crinkle);
+        }
         case 6u: {
             // A display: dark glass with a faint green glow and scan lines.
             m.albedo = vec3f(0.01);

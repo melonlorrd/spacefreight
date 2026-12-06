@@ -24,14 +24,17 @@ const MAX_PIXEL_RATIO = 2;
 const START_SCALE = 0.75;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1;
-/** Frame times that make the scale drop or rise, s. */
-const SLOW_FRAME = 1 / 45;
-const FAST_FRAME = 1 / 75;
+/** Frames slower than the display's refresh by this factor make the scale drop; within this one, rise. */
+const BEHIND = 1.3;
+const KEEPING_UP = 1.1;
 
 let smoothed = 1 / 60;
+/** The display's refresh interval, s: the fastest recent frame, drifting up slowly so a new display is learned. */
+let refresh = 1 / 60;
 
 /**
- * Nudges the render scale toward a steady frame rate, from a smoothed frame time.
+ * Nudges the render scale toward the display's own frame rate, whatever it is (30, 60, 120 Hz or variable): it
+ * drops when frames fall well behind the refresh and rises while they keep up.
  * @param {number} scale
  * @param {number} dt
  */
@@ -39,11 +42,12 @@ function adaptScale(scale, dt) {
     if (!(dt > 0 && dt < 0.5)) {
         return scale;
     }
+    refresh = Math.min(refresh * 1.002, Math.max(dt, 1 / 360));
     smoothed += (dt - smoothed) * 0.05;
-    if (smoothed > SLOW_FRAME) {
+    if (smoothed > refresh * BEHIND) {
         return Math.max(MIN_SCALE, scale * 0.98);
     }
-    if (smoothed < FAST_FRAME) {
+    if (smoothed < refresh * KEEPING_UP) {
         return Math.min(MAX_SCALE, scale * 1.005);
     }
     return scale;
