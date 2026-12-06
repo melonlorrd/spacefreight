@@ -1,4 +1,4 @@
-# SpaceFreight
+# Spacefreight
 
 **Fly mining ships through a true-scale solar system, in your browser.**
 

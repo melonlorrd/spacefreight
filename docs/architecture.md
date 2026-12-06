@@ -100,7 +100,7 @@ Each tool is here for a reason. Nothing is copied from another project by defaul
 | `node:test`, `node:assert/strict`            | Built in, so no test framework dependency                                                            |
 | `server.py`                                  | Static server with caching off. ES modules need HTTP, and stale caches mislead Safari checks         |
 | `scripts/build.js`                           | Copies `index.html`, `style.css`, `fonts/` and `src/` (without tests) to `dist/` for GitHub Pages    |
-| `.github/workflows/deploy.yml`               | On every push to `main`: `npm ci`, `check`, `build`, then publish `dist/` to GitHub Pages            |
+| `.github/workflows/deploy.yml`               | On every push to `main`: `build`, then publish `dist/` to GitHub Pages; no lint, types or tests, which run locally            |
 
 happy-dom is deliberately left out for now: the HUD is Canvas2D and tests use a recording context. It will be added if menus become DOM.
 
@@ -129,7 +129,7 @@ Budgets, measured in Node for the core and in Safari for the GPU, at 75% render 
 
 ## Deployment
 
-The game is a static site on GitHub Pages. Pushing to `main` runs the deploy workflow; a failing `check` stops the deploy. In the repository settings, Pages must use "GitHub Actions" as its source.
+The game is a static site on GitHub Pages. Pushing to `main` runs the deploy workflow, which only copies and publishes; `check` runs locally before each commit, not in CI, to save CI minutes. In the repository settings, Pages must use "GitHub Actions" as its source.
 
 ## Testing
 

@@ -67,7 +67,7 @@ These are rules for AI agents and humans. The game is a true-scale, physics-driv
     - `check`: lint, format check, types, tests
     - `fmt`: format and safe fixes
     - `build`: copy the deployable files to `dist/`
-- The game deploys to GitHub Pages from `main` through `.github/workflows/deploy.yml`, which runs `check` first. Keep the site static: no build step beyond copying.
+- The game deploys to GitHub Pages from `main` through `.github/workflows/deploy.yml`, which only copies and publishes. CI runs no lint, types or tests (they would use up free CI minutes): `check` runs locally before every commit. Keep the site static: no build step beyond copying.
 - Never install tools globally.
 
 ## Docs

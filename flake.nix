@@ -1,5 +1,5 @@
 {
-    description = "SpaceFreight dev shell";
+    description = "Spacefreight dev shell";
 
     inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

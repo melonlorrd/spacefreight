@@ -88,7 +88,7 @@ This is the only place where plans live. The other docs describe what has been d
 
 ## M7: Second pass (done)
 
-- Name: SpaceFreight (package and repository `spacefreight`).
+- Name: Spacefreight (package and repository `spacefreight`).
 - Keys: a key map with no function keys, Esc or Ctrl, which the browser would take. Shift turns the rotation keys into RCS translation. The controls card has one action per row, in two columns.
 - HUD: one notice box with a maximum width, and the warp range allowed here shown in the status strip.
 - Autopilot: the fastest plan flies a true flip-and-burn, with warp dropped while the ship turns.
