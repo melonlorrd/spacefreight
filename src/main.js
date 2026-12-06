@@ -9,6 +9,7 @@ import {createAudio} from './platform/audio.js';
 import {startLoop} from './platform/frame.js';
 import {openGpu, reportShader} from './platform/gpu.js';
 import {loadSave, storeSave} from './platform/storage.js';
+import {createTouchControls} from './touch.js';
 import {drawHud} from './ui/hud.js';
 import {createRenderer} from './ui/renderer.js';
 
@@ -60,6 +61,7 @@ try {
     const audio = createAudio();
     const heard = {alarmCount: 0};
     const input = createInput(overlay);
+    createTouchControls();
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
     let scale = START_SCALE;

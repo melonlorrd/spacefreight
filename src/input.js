@@ -8,6 +8,8 @@
 const DRAG_SPEED = 0.005;
 /** Zoom factor per wheel pixel. */
 const WHEEL_ZOOM = 1.0015;
+/** Wheel pixels per pixel of pinch. */
+const PINCH_ZOOM = 3;
 
 /**
  * Starts listening on the window and the canvas. read() returns this frame's controls and clears one-shot presses.
@@ -20,7 +22,6 @@ export function createInput(surface) {
     let dragX = 0;
     let dragY = 0;
     let wheel = 0;
-    let dragging = false;
     let muteRequested = false;
     /** Buttons held last frame, for edge detection. */
     const padState = {held: /** @type {boolean[]} */ ([])};
@@ -39,19 +40,41 @@ export function createInput(surface) {
     });
     window.addEventListener('keyup', (event) => held.delete(event.code));
     window.addEventListener('blur', () => held.clear());
+    /** Fingers or the mouse on the surface: one drags the camera, two pinch to zoom. */
+    /** @type {Map<number, {x: number, y: number}>} */
+    const pointers = new Map();
+    const spread = () => {
+        const [a, b] = [...pointers.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     surface.addEventListener('pointerdown', (event) => {
-        dragging = true;
+        pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
         surface.setPointerCapture(event.pointerId);
     });
-    surface.addEventListener('pointerup', (event) => {
-        dragging = false;
-        surface.releasePointerCapture(event.pointerId);
-    });
-    surface.addEventListener('pointermove', (event) => {
-        if (dragging) {
-            dragX += event.movementX;
-            dragY += event.movementY;
+    const lift = (/** @type {PointerEvent} */ event) => {
+        pointers.delete(event.pointerId);
+        if (surface.hasPointerCapture(event.pointerId)) {
+            surface.releasePointerCapture(event.pointerId);
         }
+    };
+    surface.addEventListener('pointerup', lift);
+    surface.addEventListener('pointercancel', lift);
+    surface.addEventListener('pointermove', (event) => {
+        const last = pointers.get(event.pointerId);
+        if (!last) {
+            return;
+        }
+        if (pointers.size === 2) {
+            const before = spread();
+            last.x = event.clientX;
+            last.y = event.clientY;
+            wheel += (before - spread()) * PINCH_ZOOM;
+            return;
+        }
+        dragX += event.clientX - last.x;
+        dragY += event.clientY - last.y;
+        last.x = event.clientX;
+        last.y = event.clientY;
     });
     surface.addEventListener(
         'wheel',
