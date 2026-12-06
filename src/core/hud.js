@@ -19,7 +19,7 @@ import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market
 import {mulVecTransposed} from './math/mat.js';
 import {rotate} from './math/quat.js';
 import {SURVEY_TIME} from './mining.js';
-import {deltaV, jetPower, thrustG} from './ship.js';
+import {deltaV, jetPower, maxAcceleration, thrustG} from './ship.js';
 import {STATIONS} from './stations.js';
 import {targetName, targetRadius, targetTrack} from './targets.js';
 import {DAMAGE_TEMPERATURE} from './thermal.js';
@@ -418,7 +418,7 @@ function targetPanels(game) {
     /** @type {Row[]} */
     const rows = [
         {label: 'MODE', value: pilot.mode.toUpperCase(), tone: pilot.mode === 'off' ? 'dim' : 'good'},
-        {label: 'ACCEL / PLAN', value: `${(pilot.accel / G0).toFixed(1)} g / ${planLabel}`},
+        {label: 'ACCEL / PLAN', value: `${formatAccel(Math.min(pilot.accel, maxAcceleration(game.ship)))} / ${planLabel}`},
     ];
     if (pilot.mode === 'transfer') {
         rows.push(
@@ -1086,6 +1086,15 @@ function conditionRows(condition) {
  */
 function toneOf(fraction) {
     return fraction >= 1 ? 'warning' : fraction >= CAUTION_AT ? 'caution' : 'normal';
+}
+
+/**
+ * An acceleration in g, or in milli-g for a weak drive.
+ * @param {number} metresPerSecond2
+ */
+function formatAccel(metresPerSecond2) {
+    const g = metresPerSecond2 / G0;
+    return g >= 0.095 ? `${g.toFixed(1)} g` : `${(g * 1000).toFixed(2)} milli-g`;
 }
 
 /** @param {number} kg */

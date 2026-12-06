@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {declutter} from './hud.js';
+import {noControls} from '../testing.js';
+import {createGame, stepGame} from './game.js';
+import {buildHud, declutter} from './hud.js';
 
 /**
  * @param {number} x
@@ -29,6 +31,26 @@ test('overlapping marker labels are thinned, the ship and target first', async (
                 want,
             );
             assert.equal(out.length, /** @type {any} */ (input).length, 'brackets are kept');
+        });
+    }
+});
+
+test('the autopilot panel shows the acceleration the drive can give: the limit for a torch, milli-g for the hauler', async (t) => {
+    const cases = [
+        ['torch', 'torch', /^0\.3 g \/ FASTEST$/],
+        ['hauler', 'hauler', /^0\.08 milli-g \/ FASTEST$/],
+    ];
+    for (const [name, shipClass, want] of cases) {
+        await t.test(String(name), () => {
+            const game = createGame();
+            for (let i = 0; i < 4 && game.shipClass !== shipClass; i++) {
+                stepGame(game, noControls({cycleClass: true}), 1 / 60);
+            }
+            stepGame(game, noControls({start: 'earth'}), 1 / 60);
+            game.overlay = null;
+            const rows = buildHud(game).right.flatMap((p) => p.rows);
+            const row = rows.find((r) => 'label' in r && r.label === 'ACCEL / PLAN');
+            assert.match(row && 'value' in row ? row.value : '', /** @type {RegExp} */ (want));
         });
     }
 });
