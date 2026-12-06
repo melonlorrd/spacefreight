@@ -90,17 +90,17 @@ Modules are added when a milestone needs them ([roadmap.md](roadmap.md)), not ah
 
 Each tool is here for a reason. Nothing is copied from another project by default.
 
-| Tool                                         | Why                                                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Nix flake (`flake.nix`, `.envrc`)            | Pins Node and Python, with no global installs. Exposes the `dev`, `check`, `fmt` and `build` helpers |
-| `package.json` scripts                       | The flake helpers and CI call them                                                                   |
-| Biome (recommended rules)                    | Formatting and linting                                                                               |
-| TypeScript (`tsc -p .`, `checkJs`, `strict`) | Checks the JSDoc types; emits nothing                                                                |
-| `@webgpu/types`                              | Lets `tsc` type `navigator.gpu`, `GPUDevice` and the rest. Types only, never shipped                 |
-| `node:test`, `node:assert/strict`            | Built in, so no test framework dependency                                                            |
-| `server.py`                                  | Static server with caching off. ES modules need HTTP, and stale caches mislead Safari checks         |
-| `scripts/build.js`                           | Copies `index.html`, `style.css`, `fonts/` and `src/` (without tests) to `dist/` for GitHub Pages    |
-| `.github/workflows/deploy.yml`               | On every push to `main`: `build`, then publish `dist/` to GitHub Pages; no lint, types or tests, which run locally            |
+| Tool                                         | Why                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Nix flake (`flake.nix`, `.envrc`)            | Pins Node and Python, with no global installs. Exposes the `dev`, `check`, `fmt` and `build` helpers               |
+| `package.json` scripts                       | The flake helpers call them                                                                                        |
+| Biome (recommended rules)                    | Formatting and linting                                                                                             |
+| TypeScript (`tsc -p .`, `checkJs`, `strict`) | Checks the JSDoc types; emits nothing                                                                              |
+| `@webgpu/types`                              | Lets `tsc` type `navigator.gpu`, `GPUDevice` and the rest. Types only, never shipped                               |
+| `node:test`, `node:assert/strict`            | Built in, so no test framework dependency                                                                          |
+| `server.py`                                  | Static server with caching off. ES modules need HTTP, and stale caches mislead Safari checks                       |
+| `scripts/build.js`                           | Copies `index.html`, `style.css`, `fonts/` and `src/` (without tests) to `dist/` for GitHub Pages                  |
+| `.github/workflows/deploy.yml`               | On every push to `main`: `build`, then publish `dist/` to GitHub Pages; no lint, types or tests, which run locally |
 
 happy-dom is deliberately left out for now: the HUD is Canvas2D and tests use a recording context. It will be added if menus become DOM.
 
