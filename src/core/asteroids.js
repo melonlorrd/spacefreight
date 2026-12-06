@@ -338,13 +338,14 @@ export function chartedBody(body) {
         spectral: body.spectral,
         form: body.form,
         topShaped: body.topShaped,
+        tumble: body.tumble,
     });
 }
 
 /**
  * @param {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number, epoch: number,
  *   semiAxes: number[], mu: number, albedo: number, rotationHours: number, spectral: string, form: Shape['form'],
- *   topShaped: boolean}} spec
+ *   topShaped: boolean, tumble?: {nutationDeg: number, precessionHours: number} | null}} spec
  * @returns {BodyDef}
  */
 function smallBody(spec) {
@@ -371,7 +372,19 @@ function smallBody(spec) {
             meanAnomaly: spec.meanAnomaly,
             epoch: spec.epoch,
         },
-        pole: {ra: hash3(seed, 4, 0, 5) * 360, dec, w: hash3(seed, 5, 0, 5) * 360, wRate: 360 / (spec.rotationHours / 24)},
+        pole: {
+            ra: hash3(seed, 4, 0, 5) * 360,
+            dec,
+            w: hash3(seed, 5, 0, 5) * 360,
+            wRate: spec.tumble ? tumbleSpinRate(spec.semiAxes, spec.tumble) : 360 / (spec.rotationHours / 24),
+            ...(spec.tumble && {
+                tumble: {
+                    nutation: spec.tumble.nutationDeg,
+                    precessionRate: 360 / (spec.tumble.precessionHours / 24),
+                    phase: hash3(seed, 6, 0, 5) * 360,
+                },
+            }),
+        },
         locked: false,
         look: {
             style: 'asteroid',
@@ -394,4 +407,18 @@ export const SOLAR_SYSTEM = [...BODIES, ...NAMED_ASTEROIDS.map(namedBody)];
 export function meanRadius(asteroid) {
     const [x, y, z] = asteroid.extent;
     return (Math.cbrt(x * y * z) * KM) / 2;
+}
+
+/**
+ * A tumbler's turn about its own short axis, deg/day, for its precession: torque-free symmetric top (Landau and
+ * Lifshitz, Mechanics §33), ψ̇ = φ̇ cos θ (I₁/I₃ − 1), with I₃ the short axis's moment and I₁ the mean of the other two
+ * of a uniform ellipsoid, I = m(b² + c²)/5.
+ * Bend: the procedural body is not exactly symmetric; with I₁ the mean, its long-axis wobble is left out.
+ * @param {number[]} semiAxes
+ * @param {{nutationDeg: number, precessionHours: number}} tumble
+ */
+function tumbleSpinRate([a, b, c], tumble) {
+    const i1 = (b * b + c * c + a * a + c * c) / 2;
+    const i3 = a * a + b * b;
+    return (360 / (tumble.precessionHours / 24)) * Math.cos(tumble.nutationDeg * DEG) * (i1 / i3 - 1);
 }

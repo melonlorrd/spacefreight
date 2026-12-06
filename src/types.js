@@ -24,7 +24,10 @@
  *
  * IAU rotation model: pole right ascension and declination in deg (rates per century), prime meridian W in deg
  * (rate per day), all in the ICRF equatorial frame.
- * @typedef {{ra: number, raRate?: number, dec: number, decRate?: number, w: number, wRate: number}} Pole
+ * A tumbling body (torque-free precession) adds its nutation angle in deg and the precession rate in deg per day; ra
+ * and dec are then its angular momentum's direction, and w and wRate its turn about its own short axis.
+ * @typedef {{ra: number, raRate?: number, dec: number, decRate?: number, w: number, wRate: number,
+ *   tumble?: {nutation: number, precessionRate: number, phase: number}}} Pole
  *
  * How a body is drawn. style picks the shader family; colors are linear RGB.
  * @typedef {'sun' | 'rocky' | 'venus' | 'earth' | 'mars' | 'gas' | 'ice-giant' | 'io' | 'icy' | 'titan' | 'asteroid'} SurfaceStyle

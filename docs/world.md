@@ -53,7 +53,7 @@ These are generated from published orbital-element distributions. Each populatio
 
     Each is named `KV-` (the Combine's survey), a population letter and an index. The target list offers the twelve nearest the ship.
 - **Bend:** the real belt has millions of bodies over 100 m. The game charts about 7,400, sized so the target search and the point field stay fast. Their distributions match reality, but the count is far lower.
-- **Spin:** periods are log-normal around six hours, with none under 2.2 h for bodies over 200 m. Tumbling (non-principal-axis rotation) is not modelled yet.
+- **Spin:** periods are log-normal around six hours, with none under 2.2 h for bodies over 200 m. 15% of charted bodies under 5 km tumble slowly ([physics.md](physics.md)).
 
 ## Procedural asteroid shapes
 

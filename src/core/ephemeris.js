@@ -122,7 +122,14 @@ export function poleAxes(body, t) {
     const alpha = (ra + raRate * centuries) * DEG;
     const delta = (dec + decRate * centuries) * DEG;
     const meridian = ((w + wRate * days) % 360) * DEG;
-    return mul(EQUATORIAL_TO_ECLIPTIC, mul(rotZ(Math.PI / 2 + alpha), mul(rotX(Math.PI / 2 - delta), rotZ(meridian))));
+    const momentum = mul(EQUATORIAL_TO_ECLIPTIC, mul(rotZ(Math.PI / 2 + alpha), rotX(Math.PI / 2 - delta)));
+    const tumble = body.pole.tumble;
+    if (!tumble) {
+        return mul(momentum, rotZ(meridian));
+    }
+    // Torque-free precession: the short axis cones about the fixed angular momentum (Landau and Lifshitz §33).
+    const precession = ((tumble.phase + tumble.precessionRate * days) % 360) * DEG;
+    return mul(momentum, mul(rotZ(precession), mul(rotX(tumble.nutation * DEG), rotZ(meridian))));
 }
 
 /**

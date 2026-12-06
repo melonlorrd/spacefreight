@@ -4,6 +4,7 @@
 // The legs are at the ship's tail (body -z). Contact is judged against the shape's radial function in the
 // asteroid's body frame, with the surface's own velocity from the body's spin, v = v_body + ω × r.
 
+import {equatorFrame} from './ephemeris.js';
 import {mulVec, mulVecTransposed} from './math/mat.js';
 import {rotate} from './math/quat.js';
 import {heightAbove, surfaceNormal} from './shapes.js';
@@ -41,7 +42,17 @@ export function feetPosition(ship) {
  */
 export function spinVector(body, state) {
     const rate = ((body.pole?.wRate ?? 0) * DEG) / 86_400;
-    return [state.axes[6] * rate, state.axes[7] * rate, state.axes[8] * rate];
+    const spin = [state.axes[6] * rate, state.axes[7] * rate, state.axes[8] * rate];
+    const tumble = body.pole?.tumble;
+    if (tumble && body.pole) {
+        // A tumbler also turns about its angular momentum: ω = φ̇ L̂ + ψ̇ ẑ (Landau and Lifshitz §33).
+        const momentum = mulVec([0, 0, 0], equatorFrame(body, 0), [0, 0, 1]);
+        const precession = (tumble.precessionRate * DEG) / 86_400;
+        for (let k = 0; k < 3; k++) {
+            spin[k] += momentum[k] * precession;
+        }
+    }
+    return spin;
 }
 
 /**

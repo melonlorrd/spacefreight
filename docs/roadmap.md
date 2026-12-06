@@ -55,9 +55,9 @@ This is the only place where plans live. The other docs describe what has been d
     - Gamepad.
     - Thruster dust and drill tailings.
     - Dynamic render scale.
+    - Tumbling small bodies.
 - Next:
     - Touch controls.
-    - Tumbling (non-principal-axis) small bodies.
     - A detailed cockpit interior.
     - Rescue and tow contracts.
 

@@ -198,6 +198,11 @@ Near a small body this frame is relative to the body's centre, and its own gravi
 - **Shape:** one radial function r(direction) per body (`core/shapes.js`). It is built from the body's semi-axes, its form (rubble pile, faceted monolith, contact binary, near-spheroid), craters at several scales, boulders, an equatorial ridge on fast-spinning rubble piles, and fine fbm relief. The render mesh, contact and gravity all come from it.
 - **Gravity:** within four bounding radii, the pull is summed over mascons. These are grid cells inside the shape sharing the body's GM, softened by half a cell, with their centre of mass at the origin. Farther out it is a point mass. The test bar: mascons agree with a point mass to 1% at 20 radii.
 - **Spin:** each body turns about a seeded pole at its measured (named) or drawn (charted) rotation period. Rubble piles over 200 m spin no faster than 2.2 h.
+- **Tumbling:** 15% of charted bodies under 5 km (not binaries) tumble, as torque-free symmetric tops (Landau and Lifshitz, Mechanics §33).
+    - The short axis cones about the fixed angular momentum at nutation θ (20° to 70°), precessing every 20 to 200 h.
+    - The turn about the short axis is ψ̇ = φ̇ cos θ (I₁/I₃ − 1), with the moments of a uniform ellipsoid, I = m(b² + c²)/5.
+    - The spin vector is ω = φ̇ L̂ + ψ̇ ẑ. Contact, autoland and the landed ride all use it.
+    - **Bend:** I₁ is the mean of the two smaller moments, so the long-axis wobble of a real triaxial tumbler is left out. The share and periods are drawn loosely after Pravec et al. 2005 (Icarus 173), not fitted to it.
 - **Contact:**
     - The landing legs are at the ship's tail. Contact is judged against the shape in the body frame.
     - The ground's velocity is v_body + ω × r, so a touch is measured against the turning surface.

@@ -12,12 +12,17 @@ import {hash3} from './noise.js';
 import {START_DATE, secondsSinceJ2000} from './time.js';
 import {AU, DEG, SECONDS_PER_CENTURY} from './units.js';
 
+/** Charted bodies smaller than this may tumble, km, and this share of them do. */
+const TUMBLER_MAX_KM = 5;
+const TUMBLER_SHARE = 0.15;
+
 /**
  * @typedef {import('../types.js').BodyDef} BodyDef
  * @typedef {import('../types.js').Shape} Shape
  * @typedef {{population: number, index: number, name: string, a: number, e: number, i: number, node: number,
  *   peri: number, meanAnomaly: number, diameter: number, spectral: string, albedo: number, density: number,
- *   rotationHours: number, form: Shape['form'], topShaped: boolean}} Charted
+ *   rotationHours: number, form: Shape['form'], topShaped: boolean,
+ *   tumble: {nutationDeg: number, precessionHours: number} | null}} Charted
  */
 
 /** Elements are given at the start of the career, when the formations are laid out. */
@@ -148,6 +153,10 @@ export function charted(population, index) {
     const formRoll = random();
     /** @type {Shape['form']} */
     const form = diameter > 200 ? 'spheroid' : formRoll < 0.6 ? 'rubble' : formRoll < 0.85 ? 'monolith' : 'binary';
+    // Bend: small bodies whose spin has not damped tumble, slowly (Pravec et al. 2005, Icarus 173). The share and
+    // periods here are drawn loosely after that survey, not fitted to it; only population statistics are affected.
+    const tumbles = diameter < TUMBLER_MAX_KM && form !== 'binary' && random() < TUMBLER_SHARE;
+    const tumble = tumbles ? {nutationDeg: 20 + random() * 50, precessionHours: 20 + random() * 180} : null;
     return {
         population,
         index,
@@ -164,7 +173,8 @@ export function charted(population, index) {
         density: props.density,
         rotationHours,
         form,
-        topShaped: form === 'rubble' && rotationHours < 4,
+        topShaped: form === 'rubble' && rotationHours < 4 && !tumble,
+        tumble,
     };
 }
 

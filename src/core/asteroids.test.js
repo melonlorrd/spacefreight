@@ -3,8 +3,8 @@ import {test} from 'node:test';
 
 import {noControls, orbiting} from '../testing.js';
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
-import {judgeTouchdown, MAX_SINK} from './contact.js';
-import {createStates, updateStates} from './ephemeris.js';
+import {judgeTouchdown, MAX_SINK, spinVector} from './contact.js';
+import {createStates, poleAxes, updateStates} from './ephemeris.js';
 import {createGame, stepGame} from './game.js';
 import {between} from './math/quat.js';
 import {allCharted, catalogue, charted, POPULATIONS, powerLawDiameter} from './populations.js';
@@ -197,4 +197,32 @@ test('autoland sets a ship down on Eros', () => {
     );
     assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
     assert.ok(game.ship.landed, game.autopilot.status);
+});
+
+test('tumblers precess: the spin vector is the rate of change of the attitude, and some small bodies tumble', () => {
+    const tumblers = allCharted().filter((b) => b.tumble);
+    assert.ok(tumblers.length > 0, 'some charted bodies tumble');
+    assert.ok(
+        tumblers.every((b) => b.diameter < 5),
+        'only small ones',
+    );
+    const body = chartedBody(tumblers[0]);
+    const t = 1e6;
+    const h = 1;
+    const before = poleAxes(body, t - h);
+    const after = poleAxes(body, t + h);
+    const now = poleAxes(body, t);
+    // ω× = Ṙ Rᵀ, from central differences of the axes (column-major: column j is axes[3j..3j+2]).
+    const dot = (/** @type {number} */ i, /** @type {number} */ j) => {
+        let sum = 0;
+        for (let k = 0; k < 3; k++) {
+            sum += ((after[3 * k + i] - before[3 * k + i]) / (2 * h)) * now[3 * k + j];
+        }
+        return sum;
+    };
+    const omega = [dot(2, 1), dot(0, 2), dot(1, 0)];
+    const spin = spinVector(body, {position: [0, 0, 0], velocity: [0, 0, 0], axes: now});
+    for (let k = 0; k < 3; k++) {
+        assert.ok(Math.abs(omega[k] - spin[k]) < 1e-9 + 1e-6 * Math.hypot(...spin), `ω ${omega} vs spin ${spin}`);
+    }
 });
