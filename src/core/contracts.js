@@ -6,6 +6,7 @@ import {createStates, updateStates} from './ephemeris.js';
 import {stateFromElements} from './kepler.js';
 import {cargoTotal} from './mining.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
+import {voyage} from './reach.js';
 import {random} from './rng.js';
 import {BASE_PRICE, DOCK_RANGE, DOCK_SPEED, STATIONS, stationState} from './stations.js';
 import {AU, C, G0, SECONDS_PER_DAY} from './units.js';
@@ -33,6 +34,11 @@ const POINTS_PER_AU = 30;
 const FAIL_POINTS = 80;
 /** Deadlines allow three times a 0.3 g brachistochrone, at least five days; a rush half that, at most two days less. */
 const PLANNING_ACCEL = 0.3 * G0;
+/** Offers fit the ship: drafts are redrawn this many times, and deadlines are this multiple of the ship's own
+ * estimated voyage (a rush this tighter one). */
+const FIT_TRIES = 24;
+const SLACK = 1.5;
+const RUSH_SLACK = 1.1;
 const NEAREST_BODIES = 20;
 /** A crew's air lasts this long after their ship is disabled; a hulk waits longer. */
 const RESCUE_TIME = 3 * SECONDS_PER_DAY;
@@ -56,7 +62,10 @@ export function postOffers(game) {
     const states = updateStates(SOLAR_SYSTEM, game.time, createStates(SOLAR_SYSTEM));
     for (const [client] of STATIONS.entries()) {
         for (let k = 0; k < OFFERS_PER_STATION; k++) {
-            career.offers.push(makeOffer(game, states, client));
+            const offer = fittingOffer(game, states, client);
+            if (offer) {
+                career.offers.push(offer);
+            }
         }
     }
 }
@@ -291,6 +300,36 @@ function fail(game, contract) {
 }
 
 /**
+ * An offer the ship flown now can do (docs/career.md, Contracts): drafts are drawn until one fits, its deadline set
+ * from the ship's own estimated voyage; null if none does in a few tries (a hauler deep in a planet's well, say).
+ * @param {Game} game
+ * @param {import('../types.js').BodyState[]} states
+ * @param {number} client
+ * @returns {Contract | null}
+ */
+function fittingOffer(game, states, client) {
+    for (let k = 0; k < FIT_TRIES; k++) {
+        const offer = makeOffer(game, states, client);
+        const trip = voyage(game, game.ship, offer);
+        if (!trip.fits) {
+            continue;
+        }
+        if (offer.kind === 'rescue' || offer.kind === 'tow') {
+            // A crew's air and a hulk's patience are what they are: only a ship that makes it in time is asked.
+            if (game.time + trip.time <= offer.deadline) {
+                return offer;
+            }
+            continue;
+        }
+        const allowed = offer.rush
+            ? Math.max(2 * SECONDS_PER_DAY, RUSH_SLACK * trip.time)
+            : Math.max(5 * SECONDS_PER_DAY, SLACK * trip.time);
+        return {...offer, deadline: game.time + allowed};
+    }
+    return null;
+}
+
+/**
  * @param {Game} game
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
@@ -354,7 +393,7 @@ function makeOffer(game, states, client) {
 }
 
 /**
- * A body for a job near a station: one of the twenty charted bodies nearest it, or a named one.
+ * A body for a job near a station: one of the twenty charted bodies nearest it, a named one, or a small moon.
  * @param {Game} game
  * @param {Vec3} from
  * @param {import('../types.js').BodyState[]} states
@@ -369,7 +408,8 @@ function nearbyBody(game, from, states) {
         return {name: body.name, distance: Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2])};
     });
     for (const [i, def] of SOLAR_SYSTEM.entries()) {
-        if (def.kind === 'asteroid') {
+        // Named rocks, and small landable moons (Phobos and Deimos, by Mars's stations).
+        if (def.kind === 'asteroid' || (def.kind === 'moon' && def.look.shape)) {
             const s = states[i].position;
             ranked.push({name: def.name, distance: Math.hypot(s[0] - from[0], s[1] - from[1], s[2] - from[2])});
         }

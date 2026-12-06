@@ -17,6 +17,8 @@ import {heightAbove, masconAcceleration} from './shapes.js';
 const MOON_REACH = 20;
 /** A shaped small body pulls through its mascons within this many bounding radii, as a point mass beyond. */
 const MASCON_REACH = 4;
+/** A ship within this many radii of a small body is beside it: landing and contact are judged against it. */
+const SMALL_BODY_REACH = 5;
 /** J2 is applied within this many equatorial radii. */
 const J2_REACH = 20;
 
@@ -91,6 +93,29 @@ export function dominantBody(bodies, states, r) {
         }
         current = next;
     }
+}
+
+/**
+ * The small body (one with a shape) the ship is beside, within a few of its radii, or -1: the one it lands on and
+ * touches. Usually it is the dominant body too, but a moon whose sphere of influence lies inside it (Phobos) never is.
+ * @param {BodyDef[]} bodies
+ * @param {BodyState[]} states
+ * @param {Vec3} r
+ */
+export function smallBodyNear(bodies, states, r) {
+    let best = -1;
+    let nearest = Infinity;
+    for (const [i, body] of bodies.entries()) {
+        if (!body.look.shape) {
+            continue;
+        }
+        const d = distance(states[i].position, r);
+        if (d < SMALL_BODY_REACH * body.radius && d < nearest) {
+            best = i;
+            nearest = d;
+        }
+    }
+    return best;
 }
 
 /**

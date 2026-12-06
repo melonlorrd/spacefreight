@@ -313,6 +313,7 @@ Near a small body this frame is relative to the body's centre, and its own gravi
     - The landing legs are at the ship's tail. Contact is judged against the shape in the body frame.
     - The ground's velocity is v_body + ω × r, so a touch is measured against the turning surface.
 - Touchdown limits: with gear down, sink under 2 m/s, slide under 0.5 m/s and tilt under 15°. With gear up, a sink over 0.3 m/s wrecks the hull. Anything over the limits loses the ship.
+- Beside: contact and autoland are judged against the small body the ship is within five radii of, whether or not it dominates there. Phobos's sphere of influence lies inside it, so at its surface Mars still dominates the orbit.
 - Landed: the ship rides the body: its offset and attitude are fixed in the body frame as the body turns. It lifts off when drive and RCS push up harder than the body pulls. Anchoring (only when landed) holds it down regardless.
 - RCS translation: two thrusters per axis push 2F/m. Bipropellant is spent as for rotation.
 - Autoland:

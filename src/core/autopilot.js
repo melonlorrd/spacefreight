@@ -15,7 +15,7 @@ import {
 import {leadPoint} from './combat.js';
 import {feetAltitude, spinVector, surfaceVelocity} from './contact.js';
 import {createStates, updateStates} from './ephemeris.js';
-import {accelerationAt, dominantBody, effectiveMu} from './gravity.js';
+import {accelerationAt, dominantBody, effectiveMu, smallBodyNear} from './gravity.js';
 import {coaster, command, dipsBelow, economyTof, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
@@ -905,8 +905,8 @@ function departureBody(game) {
  */
 export function engageLanding(game) {
     const pilot = game.autopilot;
-    const c = dominantBody(game.bodies, game.states, game.ship.position);
-    if (!game.bodies[c].look.shape) {
+    const c = smallBodyNear(game.bodies, game.states, game.ship.position);
+    if (c < 0) {
         pilot.status = 'Landing needs a small body close by';
         return;
     }
@@ -935,14 +935,14 @@ export function stepLanding(game) {
         ship.throttle = 0;
         return [0, 0, 0];
     }
-    const c = dominantBody(game.bodies, game.states, ship.position);
-    const body = game.bodies[c];
-    const state = game.states[c];
-    if (!body.look.shape) {
+    const c = smallBodyNear(game.bodies, game.states, ship.position);
+    if (c < 0) {
         pilot.mode = 'off';
         pilot.status = 'Landing aborted: no small body below';
         return [0, 0, 0];
     }
+    const body = game.bodies[c];
+    const state = game.states[c];
     const {height, normal: slope, feet} = feetAltitude(body, state, ship);
     // Fly against the steady direction from the body's centre: the local surface normal flips at every facet edge.
     const fromCentre = feet.map((x, k) => x - state.position[k]);

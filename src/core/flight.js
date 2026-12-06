@@ -10,7 +10,7 @@ import {advanceAttitude, controlTorque} from './attitude.js';
 import {feetAltitude, judgeTouchdown, ride, settle} from './contact.js';
 import {FUSION_ENERGY, RCS_EXHAUST, SHIP_CLASSES} from './drives.js';
 import {createStates, treeOf, updateStates} from './ephemeris.js';
-import {accelerationAt, bodyContaining, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
+import {accelerationAt, bodyContaining, dominantBody, effectiveMu, smallBodyNear, sphereOfInfluence} from './gravity.js';
 import {integrate} from './integrator.js';
 import {elementsFromState, propagate} from './kepler.js';
 import {between, rotate, rotateInverse} from './math/quat.js';
@@ -67,8 +67,9 @@ export function advanceShip(bodies, states, ship, t, dt, {command, rails, holdAt
         integrateRelative(bodies, states, ship, central, t, dt, push);
     }
     const scratch = updateStates(bodies, t + dt, createStates(bodies));
-    if (bodies[central].look.shape && touchesDown(bodies, scratch, ship, central)) {
-        return ship.crashed ? central : -1;
+    const near = smallBodyNear(bodies, scratch, ship.position);
+    if (near >= 0 && touchesDown(bodies, scratch, ship, near)) {
+        return ship.crashed ? near : -1;
     }
     const hit = bodyContaining(bodies, scratch, ship.position);
     if (hit >= 0) {

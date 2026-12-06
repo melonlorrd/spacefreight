@@ -31,7 +31,12 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Rescue and tow pay: a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
 - A hulk in tow trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
 - Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
-- Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do. Each offer's round trip is estimated with the class's own plan: the torch's fastest at 0.3 g, the tug's and the hauler's economy. Its Δv must be under 80% of the ship's full Δv, and its time, with the work at the site, within the ship's life support. The deadline is 1.5 times that estimated round trip, at least five days. An offer that does not fit is not drawn; another is drawn in its place.
+- Sites: one of the twenty bodies nearest the client among the charted rocks, the named asteroids and the small landable moons (Phobos and Deimos, by Hall Dock).
+- Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do.
+    - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the hauler's Edelbaum spirals.
+    - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, and its time, with the work at the site, at most 90% of the life support.
+    - Deadlines are 1.5 times the estimated voyage (a rush 1.1 times), at least five days (two for a rush). A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
+    - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
 
 ## Economy
 

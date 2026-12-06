@@ -5,7 +5,7 @@ The game's solar system is the real one at true scale. Physics and ephemerides a
 ## Real bodies
 
 - Sun, planets, Pluto: Standish elements (Tables 2a and 2b), IAU poles and rotation.
-- Moons: the Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon, on JPL's mean elements (see [physics.md](physics.md)).
+- Moons: the Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon, on JPL's mean elements (see [physics.md](physics.md)). Phobos and Deimos are small, lumpy and landable: procedural rubble shapes on their measured extents (26 × 22.8 × 18.2 km and 15 × 12.2 × 11 km; Thomas 1989), with gravity from the shape like the charted rocks, and sites for Mars's contracts.
 - Named small bodies: heliocentric osculating elements, size, GM, albedo, rotation and spectral class from the JPL Small-Body Database (fetched 2026-12-05). Hilda, Patroclus and Arrokoth could not be fetched and are left to the procedural populations.
 
 | Body          | Group               | Class | Size (km)             | GM (m³/s²)       | Notes                                     |

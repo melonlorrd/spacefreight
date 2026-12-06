@@ -28,7 +28,7 @@ The Δv rows use the full cargo loads listed above.
 
 What the numbers mean in play:
 
-- Tug. A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every trip should use the economy plan, which finds the cheapest arrival time from a scan of Lambert transfers.
+- Tug. A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. Even a near-Earth asteroid, moving 5 to 15 km/s relative to Earth, needs more than the tug's 5.6 km/s to reach and match, so it is not offered asteroid jobs from Earth or Mars. It works inside a planet's system: Phobos and Deimos from Hall Dock, and rescues near Mars, on the economy plan.
 - Hauler. It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. It needs the economy plan and long warps.
 - Torch. This is the fast-torch fantasy, with its own limits:
     - Reaction mass. Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.

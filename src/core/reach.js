@@ -1,0 +1,277 @@
+// What a ship can reach: the planner's estimate of a job's legs for a ship class (docs/career.md, Contracts), used to
+// draw and time offers that fit the ship, and to schedule fleet ships' voyages.
+
+import {SHIP_CLASSES} from './drives.js';
+import {lambert} from './lambert.js';
+import {STATIONS, stationState, stationTrack} from './stations.js';
+import {chartedIndex, targetTrack} from './targets.js';
+import {G0, SECONDS_PER_DAY} from './units.js';
+import {wreckTrack} from './wrecks.js';
+
+/**
+ * @typedef {import('../types.js').Game} Game
+ * @typedef {import('../types.js').Ship} Ship
+ * @typedef {import('../types.js').Contract} Contract
+ * @typedef {import('../types.js').Vec3} Vec3
+ */
+
+/** The torch flies its fastest plan at this acceleration. */
+const TORCH_ACCEL = 0.3 * G0;
+/** Impulsive transfers miss plane changes and phasing: this margin on their Δv. */
+const IMPULSIVE_MARGIN = 1.2;
+/** A job fits when it uses at most this share of the reaction mass and of the life support. */
+const PROPELLANT_SHARE = 0.8;
+const LIFE_SHARE = 0.9;
+/** A survey's sample and a rescue's or tow's work at the site, s. */
+const SITE_WORK = SECONDS_PER_DAY / 4;
+/** The drill's raw rate, kg/s, and the share of it that ends up as ore. */
+const DIG_RATE = 60_000 / 3600;
+const ORE_SHARE = 0.3;
+const MU_SUN = 1.32712440041e20;
+/** Times of flight tried for a chemical Lambert arc, log-spaced from the shortest, s, to the leg's share of the life
+ * support; the quickest within this factor of the cheapest is flown. */
+const ARC_TIMES = 16;
+const SHORTEST_ARC = 2 * SECONDS_PER_DAY;
+const ARC_SLACK = 1.05;
+/** A point within this many radii of a planet counts as in its well (the Moon's distance is 60 Earth radii). */
+const WELL_RADII = 300;
+
+/**
+ * The estimated voyage for a ship to do a contract from where it is now: its legs' time and propellant, whether it
+ * fits (propellant and life support to spare), and how long a deadline it needs.
+ * @param {Game} game
+ * @param {Ship} ship
+ * @param {Pick<Contract, 'kind' | 'client' | 'body' | 'destination' | 'mass' | 'ore' | 'wreck'>} job
+ */
+export function voyage(game, ship, job) {
+    const start = placeOfShip(game, ship);
+    const client = placeOfStation(game, job.client);
+    /** @type {{from: Place, to: Place, cargo: number}[]} */
+    const legs = [];
+    if (job.kind === 'haul') {
+        legs.push({from: start, to: client, cargo: 0}, {from: client, to: placeOfStation(game, job.destination ?? 0), cargo: job.mass});
+    } else if (job.kind === 'rescue' || job.kind === 'tow') {
+        const site = job.wreck ? placeOfWreck(game, job.wreck) : client;
+        legs.push({from: start, to: site, cargo: 0}, {from: site, to: client, cargo: job.kind === 'tow' ? job.mass : 0});
+    } else {
+        const site = placeOfBody(game, job.body ?? '');
+        legs.push({from: start, to: site, cargo: 0});
+        if (job.kind === 'extract') {
+            legs.push({from: site, to: client, cargo: job.mass});
+        }
+    }
+    const cls = SHIP_CLASSES[ship.classId];
+    let reaction = ship.kit.reactionCapacity;
+    let time = 0;
+    for (const leg of legs) {
+        const mass = ship.dryMass + reaction + cls.fusionFuel + cls.rcsGas + leg.cargo;
+        const longest = (LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY) / legs.length;
+        const {deltaV, seconds} = legOf(game, cls.drive, leg.from, leg.to, ship.thrust / mass, longest, game.time + time);
+        reaction -= mass * (1 - Math.exp(-deltaV / ship.exhaustVelocity));
+        time += seconds;
+    }
+    time += job.kind === 'extract' && job.ore !== 'pgm' ? job.mass / (DIG_RATE * ship.kit.drill * ORE_SHARE) : SITE_WORK;
+    const propellant = ship.kit.reactionCapacity - reaction;
+    const fits = propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity && time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY;
+    return {time, propellant, fits};
+}
+
+/**
+ * @typedef {{position: Vec3, velocity: Vec3, host: number, hostRadius: number, track: Track}} Place where something is
+ *   and how it moves now and later, and the planet it circles (host, or -1 for the Sun) at what radius
+ * @typedef {(t: number, outPosition: Vec3, outVelocity: Vec3) => void} Track
+ */
+
+/**
+ * One leg's Δv and time for a kind of drive.
+ * @param {Game} game
+ * @param {'chemical' | 'ion' | 'fusion'} drive
+ * @param {Place} from
+ * @param {Place} to
+ * @param {number} accel the drive's acceleration at full throttle, m/s²
+ * @param {number} longest the longest the leg may take, s
+ * @param {number} start when the leg begins
+ */
+function legOf(game, drive, from, to, accel, longest, start) {
+    if (drive === 'fusion') {
+        const a = Math.min(TORCH_ACCEL, accel);
+        const d = Math.hypot(...to.position.map((x, k) => x - from.position[k]));
+        return {deltaV: 2 * Math.sqrt(a * d), seconds: 2 * Math.sqrt(d / a)};
+    }
+    const local = from.host >= 0 && from.host === to.host;
+    const mu = local ? game.bodies[from.host].mu : MU_SUN;
+    const r1 = local ? from.hostRadius : Math.hypot(...from.position);
+    const r2 = local ? to.hostRadius : Math.hypot(...to.position);
+    if (drive === 'ion') {
+        // Edelbaum's low-thrust spiral between circular orbits: |v₁ − v₂|, plus spirals out of and into a planet's well.
+        const spiral = Math.abs(Math.sqrt(mu / r1) - Math.sqrt(mu / r2));
+        const wells = local ? 0 : circular(game, from) + circular(game, to);
+        const deltaV = spiral + wells;
+        return {deltaV, seconds: deltaV / accel};
+    }
+    if (local) {
+        // Hohmann about the planet both ends circle: falling in or climbing out, gravity does much of the work that
+        // a straight-line estimate would charge for.
+        const a = (r1 + r2) / 2;
+        const depart = Math.abs(Math.sqrt(mu * (2 / r1 - 1 / a)) - Math.sqrt(mu / r1));
+        const arrive = Math.abs(Math.sqrt(mu / r2) - Math.sqrt(mu * (2 / r2 - 1 / a)));
+        return {deltaV: IMPULSIVE_MARGIN * (depart + arrive), seconds: Math.PI * Math.sqrt(a ** 3 / mu)};
+    }
+    // Lambert arcs about the Sun in a range of times of flight, from where the leg starts to where its end will be;
+    // an end deep in a planet's well is its planet, and the burn there leaves or enters its parking orbit (Oberth).
+    // The quickest arc nearly as cheap as the cheapest is flown.
+    const fromTrack = from.host >= 0 ? planetTrack(game, from.host) : from.track;
+    const toTrack = to.host >= 0 ? planetTrack(game, to.host) : to.track;
+    const sun = game.states[0].position;
+    const p1 = [0, 0, 0];
+    const v1 = [0, 0, 0];
+    const p2 = [0, 0, 0];
+    const v2 = [0, 0, 0];
+    fromTrack(start, p1, v1);
+    const departure = p1.map((x, k) => x - sun[k]);
+    const options = [];
+    for (let i = 0; i < ARC_TIMES; i++) {
+        const seconds = SHORTEST_ARC * (longest / SHORTEST_ARC) ** (i / (ARC_TIMES - 1));
+        toTrack(start + seconds, p2, v2);
+        const solution = lambert(
+            departure,
+            p2.map((x, k) => x - sun[k]),
+            seconds,
+            MU_SUN,
+        );
+        if (!solution) {
+            continue;
+        }
+        const depart = Math.hypot(...solution.v1.map((x, k) => x - v1[k]));
+        const arrive = Math.hypot(...solution.v2.map((x, k) => x - v2[k]));
+        options.push({deltaV: IMPULSIVE_MARGIN * (oberth(game, from, depart) + oberth(game, to, arrive)), seconds});
+    }
+    if (options.length === 0) {
+        return {deltaV: Infinity, seconds: longest};
+    }
+    const cheapest = Math.min(...options.map((o) => o.deltaV));
+    return options.find((o) => o.deltaV <= ARC_SLACK * cheapest + 1) ?? options[options.length - 1];
+}
+
+/**
+ * The burn from a planet's parking orbit that leaves it with a hyperbolic excess speed (or arrives with one):
+ * √(v∞² + v_esc²) − v_circ; v∞ itself away from any planet.
+ * @param {Game} game
+ * @param {Place} place
+ * @param {number} vInfinity
+ */
+function oberth(game, place, vInfinity) {
+    if (place.host < 0) {
+        return vInfinity;
+    }
+    const mu = game.bodies[place.host].mu;
+    return Math.sqrt(vInfinity ** 2 + (2 * mu) / place.hostRadius) - Math.sqrt(mu / place.hostRadius);
+}
+
+/**
+ * Circular speed at a place's planet, or 0 in free space: what a low-thrust spiral spends to leave or reach it.
+ * @param {Game} game
+ * @param {Place} place
+ */
+function circular(game, place) {
+    return place.host < 0 ? 0 : Math.sqrt(game.bodies[place.host].mu / place.hostRadius);
+}
+
+/**
+ * @param {Game} game
+ * @param {Ship} ship
+ * @returns {Place}
+ */
+function placeOfShip(game, ship) {
+    if (ship.docked !== null) {
+        return placeOfStation(game, ship.docked);
+    }
+    const p = [...ship.position];
+    const v = [...ship.velocity];
+    const now = game.time;
+    /** @type {Track} */
+    const drift = (t, outP, outV) => {
+        for (let k = 0; k < 3; k++) {
+            outP[k] = p[k] + v[k] * (t - now);
+            outV[k] = v[k];
+        }
+    };
+    return placeAt(game, p, v, drift);
+}
+
+/**
+ * @param {Game} game
+ * @param {number} index
+ * @returns {Place}
+ */
+function placeOfStation(game, index) {
+    const station = STATIONS[index];
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    stationState(game.bodies, game.states, station, game.time, p, v);
+    const host = game.bodies.findIndex((b) => b.name === station.host);
+    const hostRadius = Math.hypot(...p.map((x, k) => x - game.states[host].position[k]));
+    return {position: p, velocity: v, host, hostRadius, track: stationTrack(game.bodies, station)};
+}
+
+/**
+ * @param {Game} game
+ * @param {string} name
+ * @returns {Place}
+ */
+function placeOfBody(game, name) {
+    const named = game.bodies.findIndex((b) => b.name === name);
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    const ref =
+        named >= 0
+            ? {kind: /** @type {const} */ ('body'), index: named}
+            : {kind: /** @type {const} */ ('charted'), index: chartedIndex(name)};
+    const track = targetTrack(game, ref);
+    track(game.time, p, v);
+    return placeAt(game, p, v, track);
+}
+
+/**
+ * Where a disabled ship drifts.
+ * @param {Game} game
+ * @param {import('../types.js').Wreck} wreck
+ * @returns {Place}
+ */
+function placeOfWreck(game, wreck) {
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    const track = wreckTrack(game.bodies, wreck);
+    track(game.time, p, v);
+    return placeAt(game, p, v, track);
+}
+
+/**
+ * A point in space: heliocentric unless it sits deep in a planet's well (its parking orbits, its stations).
+ * @param {Game} game
+ * @param {Vec3} position
+ * @param {Vec3} velocity
+ * @param {Track} track
+ * @returns {Place}
+ */
+function placeAt(game, position, velocity, track) {
+    for (const [i, body] of game.bodies.entries()) {
+        if (body.kind !== 'planet') {
+            continue;
+        }
+        const r = Math.hypot(...position.map((x, k) => x - game.states[i].position[k]));
+        if (r < WELL_RADII * body.radius) {
+            return {position, velocity, host: i, hostRadius: r, track};
+        }
+    }
+    return {position, velocity, host: -1, hostRadius: 0, track};
+}
+
+/**
+ * @param {Game} game
+ * @param {number} index
+ * @returns {Track}
+ */
+function planetTrack(game, index) {
+    return targetTrack(game, {kind: 'body', index});
+}

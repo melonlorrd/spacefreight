@@ -10,7 +10,7 @@ import {BLACKOUT_STRAIN} from './crew.js';
 import {PD_ROUNDS, SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY, warpLimit} from './game.js';
-import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
+import {altitude, dominantBody, effectiveMu, smallBodyNear, sphereOfInfluence} from './gravity.js';
 import {nextStep, STEPS} from './guide.js';
 import {elementsFromState} from './kepler.js';
 import {orbitPath} from './map.js';
@@ -367,11 +367,11 @@ function systemsPanel(game) {
  */
 function surfacePanel(game) {
     const ship = game.ship;
-    const c = ship.landed ? ship.landed.body : dominantBody(game.bodies, game.states, ship.position);
-    const body = game.bodies[c];
-    if (!body.look.shape) {
+    const c = ship.landed ? ship.landed.body : smallBodyNear(game.bodies, game.states, ship.position);
+    if (c < 0) {
         return [];
     }
+    const body = game.bodies[c];
     const state = game.states[c];
     const {height, normal, feet} = feetAltitude(body, state, ship);
     const surface = surfaceVelocity(body, state, feet);
@@ -627,7 +627,17 @@ function screenOf(game) {
                     text: describe(o),
                     detail: `${o.pay.toLocaleString('en-US')} cr · ${o.points} pts · ${formatDuration(o.deadline - game.time)}`,
                 })),
-                ...(heard.length === 0 ? [{text: 'Nothing heard yet', tone: /** @type {Tone} */ ('dim')}] : []),
+                ...(heard.length === 0 && coming === 0
+                    ? [
+                          {
+                              // Offers are drawn for what this ship can do; a tug at Earth can reach no rock in its 90 days.
+                              text: `No work a ${SHIP_CLASSES[game.ship.classId].name.toLowerCase()} can reach from here this week`,
+                              tone: /** @type {Tone} */ ('dim'),
+                          },
+                      ]
+                    : heard.length === 0
+                      ? [{text: 'Nothing heard yet', tone: /** @type {Tone} */ ('dim')}]
+                      : []),
                 ...(coming > 0 ? [{text: `${coming} more on their way at the speed of light`, tone: /** @type {Tone} */ ('dim')}] : []),
             ],
             footer: 'Number to accept · C or Enter close',

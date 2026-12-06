@@ -277,21 +277,31 @@ export const BODIES = [
         },
         lookOf({style: 'rocky', albedo: 0.12, base: [0.36, 0.35, 0.33], accent: [0.16, 0.16, 0.16], seed: 21}),
     ),
-    moon(
-        'Phobos',
-        'Mars',
-        7.087e5,
-        11.08,
-        equatorial(9375, 0.015, 216.3, 189.7, 1.1, 169.2),
-        lookOf({style: 'rocky', albedo: 0.071, base: [0.22, 0.2, 0.18], seed: 22}),
+    // Phobos and Deimos are small, lumpy and landable: their shapes are procedural on their measured triaxial
+    // extents (Phobos 26 × 22.8 × 18.2 km, Deimos 15 × 12.2 × 11 km; Thomas 1989, Icarus 77), like the named rocks.
+    smallMoon(
+        moon(
+            'Phobos',
+            'Mars',
+            7.087e5,
+            11.08,
+            equatorial(9375, 0.015, 216.3, 189.7, 1.1, 169.2),
+            lookOf({style: 'rocky', albedo: 0.071, base: [0.22, 0.2, 0.18], seed: 22}),
+        ),
+        [13.0, 11.4, 9.1],
+        2201,
     ),
-    moon(
-        'Deimos',
-        'Mars',
-        9.62e4,
-        6.2,
-        equatorial(23_457, 0.0, 0.0, 205.0, 1.8, 54.3),
-        lookOf({style: 'rocky', albedo: 0.068, base: [0.26, 0.23, 0.2], seed: 23}),
+    smallMoon(
+        moon(
+            'Deimos',
+            'Mars',
+            9.62e4,
+            6.2,
+            equatorial(23_457, 0.0, 0.0, 205.0, 1.8, 54.3),
+            lookOf({style: 'rocky', albedo: 0.068, base: [0.26, 0.23, 0.2], seed: 23}),
+        ),
+        [7.5, 6.1, 5.5],
+        2302,
     ),
     moon(
         'Io',
@@ -437,4 +447,22 @@ function moon(name, parent, mu, radiusKm, orbit, look) {
  */
 function equatorial(aKm, e, peri, meanAnomaly, iDeg, node) {
     return {kind: 'mean', frame: 'equator', a: aKm, e, i: iDeg, node, longPeri: node + peri, meanLongitude: node + peri + meanAnomaly};
+}
+
+/**
+ * A moon with a procedural shape on its triaxial semi-axes (km), so it can be landed on and mined: its bounding
+ * radius is the longest axis.
+ * @param {BodyDef} body
+ * @param {number[]} semiAxesKm
+ * @param {number} seed
+ * @returns {BodyDef}
+ */
+function smallMoon(body, semiAxesKm, seed) {
+    const semiAxes = semiAxesKm.map((x) => x * KM);
+    return {
+        ...body,
+        radius: Math.max(...semiAxes),
+        polarRadius: Math.min(...semiAxes),
+        look: {...body.look, shape: {seed, extent: semiAxes, form: 'rubble', topShaped: false, spectral: 'C'}},
+    };
 }
