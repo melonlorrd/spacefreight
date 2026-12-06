@@ -7,11 +7,12 @@ import {SHIP_CLASSES} from '../core/drives.js';
 import {dominantBody} from '../core/gravity.js';
 import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
-import {toMat3} from '../core/math/quat.js';
+import {fromAxisAngle, toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {thrustAcceleration} from '../core/ship.js';
 import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
+import {wreckState} from '../core/wrecks.js';
 import {ORBIT_FLOATS} from './shaders/belt.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
 import {DUST_FLOATS} from './shaders/dust.js';
@@ -325,3 +326,60 @@ export function dustUniforms(game, pose, seconds) {
     tailings.set([...sun.direction, 0], 16);
     return [thruster, tailings];
 }
+
+/** At most this many hulks are under contract at once. */
+export const MAX_WRECKS = 3;
+/** A hulk in tow trails this far behind the ship's tail, m. */
+const TOW_LENGTH = 120;
+/** Hulks tumble slowly, rad/s. */
+const WRECK_TUMBLE = 0.01;
+
+/**
+ * Ship-shader uniforms for each disabled ship under contract that is near enough to see: adrift and tumbling, or in
+ * tow behind the ship. The crew's ship is left behind once they are aboard.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @returns {Float32Array<ArrayBuffer>[]}
+ */
+export function wreckUniforms(game, pose) {
+    const out = [];
+    const ship = game.ship;
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    for (const contract of game.career.contracts) {
+        const wreck = contract.wreck;
+        if (!wreck || out.length >= MAX_WRECKS || (contract.loaded && contract.kind === 'rescue')) {
+            continue;
+        }
+        /** @type {number[]} */
+        let m;
+        if (contract.loaded) {
+            m = toMat3(ship.attitude);
+            const reach = ship.length / 2 + TOW_LENGTH + HULK_LENGTH / 2;
+            for (let k = 0; k < 3; k++) {
+                p[k] = ship.position[k] - m[6 + k] * reach;
+            }
+        } else {
+            wreckState(game.bodies, game.states, wreck, game.time, p, v);
+            const a = WRECK_TUMBLE * (game.time % 1e6) + contract.id;
+            const axis = unit3([Math.sin(contract.id), Math.cos(contract.id * 1.7), 0.5]);
+            m = toMat3(fromAxisAngle(axis, a));
+        }
+        const rel = p.map((x, k) => x - pose.eye[k]);
+        if (Math.hypot(rel[0], rel[1], rel[2]) > STATION_DRAW_RANGE) {
+            continue;
+        }
+        const data = new Float32Array(28);
+        data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+        const sun = sunlight(game.bodies, game.states, p);
+        data.set([...sun.direction, sun.irradiance], 16);
+        const shine = planetshine(game.bodies, game.states, p);
+        data.set([...shine.direction, shine.irradiance], 20);
+        data.set([1, 1, 1, 21 + contract.id], 24);
+        out.push(data);
+    }
+    return out;
+}
+
+/** The hulks are haulers, this long, m. */
+const HULK_LENGTH = 120;

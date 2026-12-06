@@ -62,6 +62,9 @@ export function restoreGame(doc) {
     if (!Array.isArray(save.ship.position) || save.ship.position.length !== 3 || !save.ship.position.every(Number.isFinite)) {
         throw new Error('save has a malformed ship position');
     }
+    if (typeof save.ship.towMass !== 'number' || !Number.isFinite(save.ship.towMass)) {
+        throw new Error(`save has a malformed tow mass ${JSON.stringify(save.ship.towMass)}`);
+    }
     if (!Number.isInteger(save.career.credits) || !Number.isInteger(save.career.debt)) {
         throw new Error('save money is not whole credits');
     }

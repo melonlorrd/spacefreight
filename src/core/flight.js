@@ -187,7 +187,7 @@ function integrateRelative(bodies, states, ship, c, t, dt, push = [0, 0, 0]) {
     const direction = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
     const thrust = availableThrust(ship) * ship.throttle;
     // Everything but reaction mass stays aboard; fusion fuel is under 4% of it and is drawn down after the step.
-    const dryMass = ship.dryMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass;
+    const dryMass = ship.dryMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass + ship.towMass;
     const flow = thrust / ship.exhaustVelocity;
     const absolute = [0, 0, 0];
     const onShip = [0, 0, 0];

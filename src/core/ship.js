@@ -54,6 +54,7 @@ export function createShip(bodies, states, home, classId = 'torch') {
         fusionFuel: cls.fusionFuel,
         rcsGas: cls.rcsGas,
         cargoMass: 0,
+        towMass: 0,
         cargo: {water: 0, 'nickel-iron': 0, pgm: 0, freight: 0},
         kit: {
             reactionCapacity: cls.reactionMass,
@@ -89,11 +90,11 @@ export function createShip(bodies, states, home, classId = 'torch') {
 }
 
 /**
- * Everything the drive pushes: dry mass, propellants and cargo.
+ * Everything the drive pushes: dry mass, propellants, cargo and anything in tow.
  * @param {Ship} ship
  */
 export function massOf(ship) {
-    return ship.dryMass + ship.reactionMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass;
+    return ship.dryMass + ship.reactionMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass + ship.towMass;
 }
 
 /**

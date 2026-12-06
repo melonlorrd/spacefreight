@@ -158,8 +158,9 @@ export function buildHud(game) {
         const at = project(pose, view, p);
         if (
             at &&
-            game.target.kind !== 'charted' &&
-            (game.target.kind === 'station' || game.bodies[game.target.index].kind === 'asteroid')
+            (game.target.kind === 'station' ||
+                game.target.kind === 'wreck' ||
+                (game.target.kind === 'body' && game.bodies[game.target.index].kind === 'asteroid'))
         ) {
             markers.push({
                 x: at.x,
@@ -228,6 +229,7 @@ function careerPanel(game) {
             `CREDITS ${career.credits.toLocaleString('en-US')} cr   DEBT ${career.debt.toLocaleString('en-US')} cr`,
             career.debt > 0 ? `LEASE   next payment ${formatDate(career.nextPayment).slice(0, 10)}` : 'LEASE   paid off: the ship is yours',
             `HOLD    ${formatMass(ship.cargoMass)} of ${formatMass(ship.kit.cargoCapacity)}${hold ? `: ${hold}` : ''}`,
+            ...(ship.towMass > 0 ? [`TOW     ${formatMass(ship.towMass)} in tow`] : []),
             `MINING  ${drill}${survey}   CONTRACTS ${career.contracts.length}`,
         ],
     };

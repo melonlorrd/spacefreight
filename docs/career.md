@@ -13,19 +13,24 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 
 Each station posts two offers a week on the comms board (O). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts.
 
-| Type    | Task                                                                                                    | Done when                                                             |
-| ------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Survey  | Take a core sample on a named or charted body near the client                                           | The sample is taken (its data is radioed back)                        |
-| Extract | Mine tonnes of water or nickel-iron, or kilograms of PGM, from a body near the client, and deliver them | Docked at the client with the cargo                                   |
-| Haul    | Carry 20 to 80 t of freight from the client to another station                                          | Docked at the destination; the freight loads on docking at the client |
-| Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                           |
+| Type    | Task                                                                                                    | Done when                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Survey  | Take a core sample on a named or charted body near the client                                           | The sample is taken (its data is radioed back)                                                             |
+| Extract | Mine tonnes of water or nickel-iron, or kilograms of PGM, from a body near the client, and deliver them | Docked at the client with the cargo                                                                        |
+| Haul    | Carry 20 to 80 t of freight from the client to another station                                          | Docked at the destination; the freight loads on docking at the client                                      |
+| Rescue  | Take the crew off a disabled ship drifting near the client's host body and bring them in, within 3 days | Docked at the client with the crew aboard; Space alongside the ship (within 2 km and 2 m/s) takes them off |
+| Tow     | Make a tow fast to a 300 to 1,500 t hulk near the client's host body and bring it in, within 12 days    | Docked at the client with the hulk in tow                                                                  |
+| Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                                                                |
 
 - **Bodies:** the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies appear in the target list wherever they are.
 - **Pay:** 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
 - **Deadline:** three times a 0.3 g brachistochrone over the distance, at least five days.
 - **Points:** 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
 - **Reputation** with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
-- Rescue and tow contracts are planned ([roadmap.md](roadmap.md)).
+- **Disabled ships** drift on circular orbits in their host's equator, between 2 and 8 host radii. They are targets while under contract, and the autopilot stops 1 km off.
+- **Rescue and tow pay:** a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
+- **A hulk in tow** trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
+- **Offer mix:** 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
 
 ## Economy
 

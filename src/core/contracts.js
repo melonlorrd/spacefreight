@@ -7,8 +7,9 @@ import {stateFromElements} from './kepler.js';
 import {cargoTotal} from './mining.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
 import {random} from './rng.js';
-import {BASE_PRICE, STATIONS, stationState} from './stations.js';
+import {BASE_PRICE, DOCK_RANGE, DOCK_SPEED, STATIONS, stationState} from './stations.js';
 import {AU, C, G0, SECONDS_PER_DAY} from './units.js';
+import {makeWreck, wreckState} from './wrecks.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -33,6 +34,13 @@ const FAIL_POINTS = 80;
 /** Deadlines allow three times a 0.3 g brachistochrone, at least five days; a rush half that, at most two days less. */
 const PLANNING_ACCEL = 0.3 * G0;
 const NEAREST_BODIES = 20;
+/** A crew's air lasts this long after their ship is disabled; a hulk waits longer. */
+const RESCUE_TIME = 3 * SECONDS_PER_DAY;
+const TOW_TIME = 12 * SECONDS_PER_DAY;
+/** Rescues and tows are local but pay for the risk: multiples of the base fee, plus this per tonne towed. */
+const RESCUE_FEE = 4;
+const TOW_FEE = 3;
+const TOW_FEE_PER_TONNE = 1_500;
 
 /**
  * Posts the week's offers when it is time: from every station, for nearby bodies and other stations.
@@ -111,6 +119,11 @@ export function dockedAt(game, station) {
             ship.cargo.freight = Math.max(0, ship.cargo.freight - contract.mass);
             ship.cargoMass = cargoTotal(ship);
             messages.push(complete(game, contract));
+        } else if (contract.kind === 'rescue' && contract.loaded && contract.client === station) {
+            messages.push(complete(game, contract));
+        } else if (contract.kind === 'tow' && contract.loaded && contract.client === station) {
+            ship.towMass = Math.max(0, ship.towMass - contract.mass);
+            messages.push(complete(game, contract));
         } else if (contract.kind === 'extract' && contract.client === station) {
             const ore = /** @type {Ore} */ (contract.ore);
             if (ship.cargo[ore] >= contract.mass) {
@@ -142,11 +155,104 @@ export function describe(contract) {
     if (contract.kind === 'survey') {
         return `${rush}Survey ${contract.body} for ${client}`;
     }
+    if (contract.kind === 'rescue' || contract.kind === 'tow') {
+        const wreck = /** @type {import('../types.js').Wreck} */ (contract.wreck);
+        const what =
+            contract.kind === 'rescue'
+                ? `Rescue the crew of the ${wreck.name}`
+                : `Tow the hulk ${wreck.name} (${(wreck.mass / 1000).toFixed(0)} t)`;
+        return `${rush}${what} near ${wreck.host} to ${client}`;
+    }
     if (contract.kind === 'haul') {
         return `${rush}Haul ${(contract.mass / 1000).toFixed(0)} t from ${client} to ${STATIONS[/** @type {number} */ (contract.destination)].name}`;
     }
     const amount = contract.ore === 'pgm' ? `${contract.mass.toFixed(0)} kg` : `${(contract.mass / 1000).toFixed(0)} t`;
     return `${rush}Extract ${amount} ${contract.ore} from ${contract.body} to ${client}`;
+}
+
+/**
+ * Alongside a disabled ship of a held contract, within docking range and speed: take its crew aboard or make the tow
+ * fast. Returns a message, or null when no hulk is in reach.
+ * @param {Game} game
+ * @returns {string | null}
+ */
+export function boardWreck(game) {
+    const ship = game.ship;
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    for (const contract of game.career.contracts) {
+        if (!contract.wreck || contract.loaded) {
+            continue;
+        }
+        wreckState(game.bodies, game.states, contract.wreck, game.time, p, v);
+        const distance = Math.hypot(...p.map((x, k) => x - ship.position[k]));
+        if (distance > DOCK_RANGE) {
+            continue;
+        }
+        const speed = Math.hypot(...v.map((x, k) => x - ship.velocity[k]));
+        if (speed > DOCK_SPEED) {
+            return `Too fast to come alongside: ${speed.toFixed(1)} m/s relative to the ${contract.wreck.name}`;
+        }
+        contract.loaded = true;
+        forgetWreck(game, contract);
+        if (contract.kind === 'tow') {
+            ship.towMass += contract.mass;
+            return `Tow made fast: ${(contract.mass / 1000).toFixed(0)} t of ${contract.wreck.name}. Take it to ${STATIONS[contract.client].name}`;
+        }
+        return `Crew of the ${contract.wreck.name} aboard. Take them to ${STATIONS[contract.client].name}`;
+    }
+    return null;
+}
+
+/**
+ * Whole seconds of light-time from a point to the ship: an offer from the station next door is heard at once.
+ * @param {Game} game
+ * @param {Vec3} from
+ */
+function lightDelay(game, from) {
+    const ship = game.ship.position;
+    return Math.floor(Math.hypot(...from.map((x, k) => x - ship[k])) / C);
+}
+
+/**
+ * A rescue or tow offer: a hulk near the client, a short deadline for a crew, pay for the risk and the mass.
+ * @param {Game} game
+ * @param {Vec3} from
+ * @param {number} client
+ * @param {'rescue' | 'tow'} kind
+ * @returns {Contract}
+ */
+function wreckOffer(game, from, client, kind) {
+    const wreck = makeWreck(game, client, kind);
+    const pay = kind === 'rescue' ? RESCUE_FEE * BASE_FEE : Math.round(TOW_FEE * BASE_FEE + (TOW_FEE_PER_TONNE * wreck.mass) / 1000);
+    return {
+        id: game.career.nextId++,
+        kind,
+        rush: kind === 'rescue',
+        client,
+        body: null,
+        ore: null,
+        mass: kind === 'tow' ? wreck.mass : 0,
+        destination: null,
+        pay,
+        points: kind === 'rescue' ? 3 * BASE_POINTS : 2 * BASE_POINTS,
+        deadline: game.time + (kind === 'rescue' ? RESCUE_TIME : TOW_TIME),
+        offered: game.time,
+        arrives: game.time + lightDelay(game, from),
+        loaded: false,
+        wreck,
+    };
+}
+
+/**
+ * Drops the target when it is a hulk that is now aboard, in tow or no longer under contract.
+ * @param {Game} game
+ * @param {Contract} contract
+ */
+function forgetWreck(game, contract) {
+    if (game.target?.kind === 'wreck' && game.target.index === contract.id) {
+        game.target = null;
+    }
 }
 
 /**
@@ -161,6 +267,7 @@ function complete(game, contract) {
     career.points += contract.points;
     career.reputation[contract.client] += 1;
     career.contracts = career.contracts.filter((c) => c !== contract);
+    forgetWreck(game, contract);
     return `Contract complete: ${describe(contract)}  +${pay.toLocaleString('en-US')} cr  +${contract.points} points`;
 }
 
@@ -176,7 +283,11 @@ function fail(game, contract) {
         game.ship.cargo.freight = Math.max(0, game.ship.cargo.freight - contract.mass);
         game.ship.cargoMass = cargoTotal(game.ship);
     }
+    if (contract.kind === 'tow' && contract.loaded) {
+        game.ship.towMass = Math.max(0, game.ship.towMass - contract.mass);
+    }
     career.contracts = career.contracts.filter((c) => c !== contract);
+    forgetWreck(game, contract);
 }
 
 /**
@@ -191,7 +302,10 @@ function makeOffer(game, states, client) {
     const roll = random(game);
     const rush = random(game) < 0.2;
     /** @type {Contract['kind']} */
-    const kind = roll < 0.5 ? 'extract' : roll < 0.8 ? 'survey' : 'haul';
+    const kind = roll < 0.42 ? 'extract' : roll < 0.67 ? 'survey' : roll < 0.84 ? 'haul' : roll < 0.92 ? 'rescue' : 'tow';
+    if (kind === 'rescue' || kind === 'tow') {
+        return wreckOffer(game, from, client, kind);
+    }
     let distance;
     let body = null;
     let destination = null;
@@ -219,9 +333,7 @@ function makeOffer(game, states, client) {
     const trip = 2 * Math.sqrt(distance / PLANNING_ACCEL);
     const allowed = rush ? Math.max(2 * SECONDS_PER_DAY, 1.5 * trip) : Math.max(5 * SECONDS_PER_DAY, 3 * trip);
     const pay = Math.round((BASE_FEE + FEE_PER_AU * au + 1.6 * value) * (rush ? 1.8 : 1));
-    const ship = game.ship.position;
-    // Whole seconds of light-time: an offer from the station next door is heard at once.
-    const delay = Math.floor(Math.hypot(...from.map((x, k) => x - ship[k])) / C);
+    const delay = lightDelay(game, from);
     const id = game.career.nextId++;
     return {
         id,

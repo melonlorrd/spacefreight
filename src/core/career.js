@@ -2,7 +2,7 @@
 // and mining (survey, core samples, drilling).
 
 import {feetPosition} from './contact.js';
-import {acceptOffer, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
+import {acceptOffer, boardWreck, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
 import {SHIP_CLASSES} from './drives.js';
 import {stepGuide} from './guide.js';
 import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
@@ -88,6 +88,10 @@ export function toggleDock(game) {
         ship.docked = null;
         game.overlay = null;
         return 'Undocked';
+    }
+    const boarded = boardWreck(game);
+    if (boarded) {
+        return boarded;
     }
     const near = nearestStation(game);
     if (near.distance > DOCK_RANGE) {

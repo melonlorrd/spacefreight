@@ -356,7 +356,11 @@ function planFrom(game) {
     const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
     // A station's hub is met 1 km off, inside docking range; bodies from a parking orbit.
     const standoff =
-        ref.kind === 'station' ? STATION_STANDOFF : radius < 100 * KM ? radius + Math.max(2 * KM, radius) : radius * 1.25 + air;
+        ref.kind === 'station' || ref.kind === 'wreck'
+            ? STATION_STANDOFF
+            : radius < 100 * KM
+              ? radius + Math.max(2 * KM, radius)
+              : radius * 1.25 + air;
     const speed = Math.sqrt(targetMu(game, ref) / standoff);
     const {side, along} = game.autopilot;
     const cache = new Map();

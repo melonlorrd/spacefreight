@@ -10,8 +10,11 @@ import {priceOf, UPGRADES} from './market.js';
 import {between} from './math/quat.js';
 import {buildSave, restoreGame} from './save.js';
 import {shapeModel} from './shapes.js';
+import {deltaV} from './ship.js';
 import {STATIONS, stationState} from './stations.js';
+import {targetList} from './targets.js';
 import {SECONDS_PER_DAY} from './units.js';
+import {makeWreck, wreckState} from './wrecks.js';
 
 const FRAME = 1 / 60;
 
@@ -160,6 +163,69 @@ test('the guide ticks off steps as they happen, and alarms stay quiet when docke
     assert.equal(guidePanel(game), null, 'F1 hides it');
 });
 
+test('rescue and tow: come alongside, take the crew or the tow, deliver to the client', async (t) => {
+    for (const kind of /** @type {const} */ (['rescue', 'tow'])) {
+        await t.test(kind, () => {
+            const game = docked();
+            game.career.offers = [];
+            game.career.nextOffers = game.time + 1e9;
+            const wreck = makeWreck(game, 0, kind);
+            const mass = kind === 'tow' ? wreck.mass : 0;
+            const contract = {
+                id: 99,
+                kind,
+                rush: false,
+                client: 0,
+                body: null,
+                ore: null,
+                mass,
+                destination: null,
+                pay: 1_000_000,
+                points: 100,
+                deadline: game.time + 5 * SECONDS_PER_DAY,
+                offered: game.time,
+                arrives: game.time,
+                loaded: false,
+                wreck,
+            };
+            game.career.contracts.push(contract);
+            assert.ok(
+                targetList(game).some((r) => r.kind === 'wreck' && r.index === 99),
+                'the hulk is a target',
+            );
+            press(game, {dock: true});
+            const p = [0, 0, 0];
+            const v = [0, 0, 0];
+            wreckState(game.bodies, game.states, wreck, game.time, p, v);
+            game.ship.position = p.map((x) => x + 300);
+            game.ship.velocity = v.map((x) => x + 5);
+            press(game, {dock: true});
+            assert.equal(contract.loaded, false, 'too fast to come alongside');
+            game.ship.velocity = [...v];
+            press(game, {dock: true});
+            assert.ok(contract.loaded);
+            assert.equal(game.ship.towMass, mass);
+            assert.ok(!targetList(game).some((r) => r.kind === 'wreck'), 'no longer a target');
+            stationState(game.bodies, game.states, STATIONS[0], game.time, p, v);
+            game.ship.position = p.map((x) => x + 400);
+            game.ship.velocity = [...v];
+            const credits = game.career.credits;
+            press(game, {dock: true});
+            assert.equal(game.ship.docked, 0);
+            assert.equal(game.career.contracts.length, 0, 'delivered');
+            assert.equal(game.ship.towMass, 0);
+            assert.ok(game.career.credits >= credits + 1_000_000);
+        });
+    }
+});
+
+test('a hulk in tow costs Δv', () => {
+    const game = docked();
+    const before = deltaV(game.ship);
+    game.ship.towMass = 1_000_000;
+    assert.ok(deltaV(game.ship) < before);
+});
+
 test('bad saves are rejected with a reason', async (t) => {
     const good = buildSave(docked());
     const cases = [
@@ -170,6 +236,7 @@ test('bad saves are rejected with a reason', async (t) => {
         ['fractional credits', {...good, career: {...good.career, credits: 1.5}}],
         ['broken position', {...good, ship: {...good.ship, position: [1, 2]}}],
         ['unknown body', {...good, loaded: 'Nowhere'}],
+        ['no tow mass', {...good, ship: {...good.ship, towMass: undefined}}],
         ['no guide', {...good, career: {...good.career, guide: undefined}}],
     ];
     for (const [name, doc] of cases) {

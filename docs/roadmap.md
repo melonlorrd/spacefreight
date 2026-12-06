@@ -43,7 +43,7 @@ This is the only place where plans live. The other docs describe what has been d
 - **Mining:** survey, anchored core samples, drilling with heat and wear; cargo mass in the Δv.
 - **Saves:** versioned, validated, autosaved; continue from the start screen.
 - **Done when:** a test runs the loop (contract, land, sample, drill, deliver, get paid, upgrade) and survives a save and reload.
-- **Left for later:** rescue and tow contracts; tailings plumes (M5).
+- **Left for later:** rescue and tow contracts and tailings plumes, both since done in M5.
 
 ## M5: Polish
 
@@ -57,10 +57,11 @@ This is the only place where plans live. The other docs describe what has been d
     - Dynamic render scale.
     - Tumbling small bodies.
     - Touch controls.
+    - Rescue and tow contracts.
+    - Decluttered HUD labels.
 - Next:
     - Fitting the HUD panels around the touch controls on small screens.
     - A detailed cockpit interior.
-    - Rescue and tow contracts.
 
 ## Open questions
 

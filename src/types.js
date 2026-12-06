@@ -74,9 +74,14 @@
  * A contract: survey a body (land and take a core sample), extract tonnes of a product to the client station, or
  * haul freight from the client to another station; all by a deadline. Masses in kg, times in s since J2000, pay in
  * integer credits. arrives is when the offer's signal reaches the ship.
- * @typedef {{id: number, kind: 'survey' | 'extract' | 'haul', rush: boolean, client: number, body: string | null,
- *   ore: Ore | null, mass: number, destination: number | null, pay: number, points: number, deadline: number,
- *   offered: number, arrives: number, loaded: boolean}} Contract
+ * Rescue takes the crew off a disabled ship and brings them to the client; tow hauls a hulk there. loaded is true once
+ * freight is aboard, the crew is aboard, or the tow is fast.
+ * @typedef {{id: number, kind: 'survey' | 'extract' | 'haul' | 'rescue' | 'tow', rush: boolean, client: number,
+ *   body: string | null, ore: Ore | null, mass: number, destination: number | null, pay: number, points: number,
+ *   deadline: number, offered: number, arrives: number, loaded: boolean, wreck?: Wreck | null}} Contract
+ *
+ * A disabled ship on a circular equatorial orbit about a body: radius m, phase rad, mass kg.
+ * @typedef {{name: string, host: string, radius: number, phase: number, mass: number}} Wreck
  *
  * Price state per station and product: a random walk factor and a glut of recent sales in tonnes.
  * @typedef {{drift: number[][], glut: number[][], day: number}} Market
@@ -132,7 +137,7 @@
  * The ship: heliocentric state, attitude (body +z is the nose and the thrust direction), mass budget, drive and the
  * state of its crew and systems. step is the integrator's next step size; lost is why the ship was lost, if it was.
  * @typedef {{classId: ShipClassId, position: Vec3, velocity: Vec3, attitude: Quat, omega: Vec3, dryMass: number,
- *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, cargo: Cargo, kit: Kit,
+ *   reactionMass: number, fusionFuel: number, rcsGas: number, cargoMass: number, towMass: number, cargo: Cargo, kit: Kit,
  *   upgrades: string[], docked: number | null, thrust: number,
  *   exhaustVelocity: number, throttle: number, sas: boolean, hold: HoldMode, inertia: Vec3, rcsTorque: Vec3,
  *   length: number, radius: number, hullTemperature: number, radiators: boolean, strain: number, blackout: boolean,
@@ -141,7 +146,8 @@
  *
  * Something the ship can fly to: a body of the game (planet, moon, named or loaded charted asteroid), a charted body
  * not yet loaded (an index into the charted catalogue), or a station.
- * @typedef {{kind: 'body' | 'charted' | 'station', index: number}} TargetRef
+ * A wreck's index is its contract's id.
+ * @typedef {{kind: 'body' | 'charted' | 'station' | 'wreck', index: number}} TargetRef
  *
  * The transfer autopilot. accel is the most it may push, m/s^2; stretch trades time for Δv (1 = fastest); tgo is
  * the time to go and eta the arrival time, both from the last guidance update.

@@ -13,10 +13,12 @@ import {
     cameraPose,
     dustUniforms,
     frameUniforms,
+    MAX_WRECKS,
     plumeUniforms,
     rockUniforms,
     shipUniforms,
     stationUniforms,
+    wreckUniforms,
 } from './scene.js';
 import {BELT_FLOATS, BELT_WGSL} from './shaders/belt.js';
 import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
@@ -94,6 +96,8 @@ export function createRenderer({device, context, format}, report) {
     };
     const stationMeshes = RING_RADIUS.map((r) => uploadMesh(device, stationMesh(r)));
     const stationBuffers = RING_RADIUS.map((_, i) => uniform(128, `station ${i}`));
+    const hulkMesh = uploadMesh(device, shipMesh('hauler'));
+    const wreckBuffers = Array.from({length: MAX_WRECKS}, (_, i) => uniform(128, `wreck ${i}`));
     const cockpits = Object.fromEntries(
         CLASS_ORDER.map((id) => {
             const cls = SHIP_CLASSES[id];
@@ -294,6 +298,9 @@ export function createRenderer({device, context, format}, report) {
         entries: [{binding: 0, resource: {buffer: shipBuffer}}],
     });
     const plumeFrame = frameGroup(plumePipeline);
+    const wreckGroups = wreckBuffers.map((buffer) =>
+        device.createBindGroup({layout: shipPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
+    );
     const stationGroups = stationBuffers.map((buffer) =>
         device.createBindGroup({layout: shipPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
     );
@@ -370,6 +377,10 @@ export function createRenderer({device, context, format}, report) {
             device.queue.writeBuffer(dustBuffers[k], 0, data);
         }
         const stations = game.started ? stationUniforms(game, pose) : [];
+        const wrecks = game.started ? wreckUniforms(game, pose) : [];
+        for (const [k, data] of wrecks.entries()) {
+            device.queue.writeBuffer(wreckBuffers[k], 0, data);
+        }
         for (const {index, data} of stations) {
             device.queue.writeBuffer(stationBuffers[index], 0, data);
         }
@@ -396,6 +407,18 @@ export function createRenderer({device, context, format}, report) {
         scene.setBindGroup(0, beltFrame);
         scene.setBindGroup(1, beltData);
         scene.draw(4, orbits.count);
+        if (wrecks.length > 0) {
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            scene.setVertexBuffer(0, hulkMesh.positions);
+            scene.setVertexBuffer(1, hulkMesh.normals);
+            scene.setVertexBuffer(2, hulkMesh.materials);
+            scene.setIndexBuffer(hulkMesh.indices, 'uint32');
+            for (const k of wrecks.keys()) {
+                scene.setBindGroup(1, wreckGroups[k]);
+                scene.drawIndexed(hulkMesh.count);
+            }
+        }
         if (stations.length > 0) {
             scene.setPipeline(shipPipeline);
             scene.setBindGroup(0, shipFrame);

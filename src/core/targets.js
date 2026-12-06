@@ -7,6 +7,7 @@ import {createStates, updateStates} from './ephemeris.js';
 import {stateFromElements} from './kepler.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
 import {STATIONS, stationTrack} from './stations.js';
+import {wreckTrack} from './wrecks.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -16,6 +17,8 @@ import {STATIONS, stationTrack} from './stations.js';
 
 /** A station's size for ranges, m: its ring. */
 const STATION_RADIUS = 200;
+/** A disabled ship's size for ranges, m. */
+const WRECK_RADIUS = 60;
 /** How many of the nearest charted bodies the target list offers. */
 const NEAREST = 12;
 const MU_SUN = 1.32712440041e20;
@@ -30,6 +33,11 @@ export function targetList(game) {
     const list = [];
     for (let i = 0; i < STATIONS.length; i++) {
         list.push({kind: 'station', index: i});
+    }
+    for (const contract of game.career.contracts) {
+        if (contract.wreck && !contract.loaded) {
+            list.push({kind: 'wreck', index: contract.id});
+        }
     }
     for (let i = 1; i < game.bodies.length; i++) {
         list.push({kind: 'body', index: i});
@@ -72,6 +80,9 @@ export function selectTarget(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetName(game, ref) {
+    if (ref.kind === 'wreck') {
+        return wreckOf(game, ref).name;
+    }
     if (ref.kind === 'station') {
         return STATIONS[ref.index].name;
     }
@@ -84,6 +95,9 @@ export function targetName(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetRadius(game, ref) {
+    if (ref.kind === 'wreck') {
+        return WRECK_RADIUS;
+    }
     if (ref.kind === 'station') {
         return STATION_RADIUS;
     }
@@ -96,7 +110,7 @@ export function targetRadius(game, ref) {
  * @param {TargetRef} ref
  */
 export function targetMu(game, ref) {
-    if (ref.kind === 'station') {
+    if (ref.kind === 'station' || ref.kind === 'wreck') {
         return 0;
     }
     return ref.kind === 'charted' ? chartedBody(allCharted()[ref.index]).mu : game.bodies[ref.index].mu;
@@ -112,6 +126,9 @@ export function targetMu(game, ref) {
 export function targetTrack(game, ref) {
     if (ref.kind === 'station') {
         return stationTrack(game.bodies, STATIONS[ref.index]);
+    }
+    if (ref.kind === 'wreck') {
+        return wreckTrack(game.bodies, wreckOf(game, ref));
     }
     if (ref.kind === 'charted') {
         const el = elementsOf(allCharted()[ref.index]);
@@ -178,4 +195,17 @@ export function chartedIndex(name) {
         byName = new Map(allCharted().map((b, i) => [b.name, i]));
     }
     return byName.get(name) ?? -1;
+}
+
+/**
+ * The disabled ship a wreck target names, from its contract.
+ * @param {Game} game
+ * @param {TargetRef} ref
+ */
+function wreckOf(game, ref) {
+    const wreck = game.career.contracts.find((c) => c.id === ref.index)?.wreck;
+    if (!wreck) {
+        throw new Error(`no disabled ship under contract ${ref.index}`);
+    }
+    return wreck;
 }
