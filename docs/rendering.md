@@ -205,6 +205,8 @@ The 3D scene renders with 4x MSAA, and further measures keep thin, bright and ra
 - Terminator: sunlight is gated softly by the true surface normal, so a bumped normal never lights a surface that faces away from the Sun.
 - Planets, moons and the Sun: their discs are found by ray tracing in the fragment shader, which MSAA cannot smooth. Each pixel works out how much of it the disc covers from how far inside the limb its ray passes, and blends by that.
 - Saturn's rings: a pixel spans many kilometres of ring, so the optical depth is averaged over six taps across its radial footprint. Ringlets, gaps, the ring edges and the planet's shadow blend instead of shimmering.
+- The rings' shadow on Saturn is averaged the same way, over the pixel's footprint projected along the sunlight onto the rings, so thin gaps shade softly instead of as dotted lines.
+- A limb pixel less than half covered writes a depth just short of the far plane, so rings behind the planet still draw there and no dark fringe outlines it.
 
 The HUD is drawn by Canvas2D, which anti-aliases its own text and lines.
 

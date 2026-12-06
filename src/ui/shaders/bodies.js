@@ -301,6 +301,11 @@ fn atmosphere(body: Body, o: vec3f, d: vec3f, tEnd: f32, sunDir: vec3f, hitSurfa
     return vec4f(light, dot(transmittance, vec3f(0.3333)));
 }
 
+/** Taps across a pixel's footprint for the rings' shadow on the planet. */
+const SHADOW_TAPS = 6;
+/** The nearest-to-infinity depth that still passes a greater-than test against the cleared 0 (reversed Z). */
+const FAR_DEPTH = 1e-30;
+
 @fragment
 fn fragmentMain(in: Varyings) -> Output {
     let body = bodies[in.index];
@@ -396,7 +401,16 @@ fn fragmentMain(in: Varyings) -> Output {
         if (body.rings.y > 0.0 && sunDir.z * p.z < 0.0) {
             let tPlane = -p.z / sunDir.z;
             let q = (p + sunDir * tPlane) * radius;
-            shadow = exp(-ringTau(length(q.xy), 6u) / abs(sunDir.z));
+            // Averaged over the pixel's footprint projected along the sunlight onto the rings, so thin gaps and
+            // ringlets shade softly instead of breaking into dotted lines.
+            let pixelSize = tHit / dLen / frame.pixel.y;
+            let span = max(pixelSize / max(abs(sunDir.z), 0.05), 1.0);
+            let rq = length(q.xy);
+            var tau = 0.0;
+            for (var k = 0; k < SHADOW_TAPS; k++) {
+                tau += ringTau(rq + span * ((f32(k) + 0.5) / f32(SHADOW_TAPS) - 0.5), 6u);
+            }
+            shadow = exp(-(tau / f32(SHADOW_TAPS)) / abs(sunDir.z));
         }
         radiance = s.albedo * solar / PI * lit * shadow;
         if (s.specular > 0.0 && mu0 > 0.0) {
@@ -441,7 +455,11 @@ fn fragmentMain(in: Varyings) -> Output {
     }
     out.color = vec4f(preExpose(radiance), subject);
     let tWorld = select(along / dLen, tHit / dLen, hit);
-    out.depth = depthAt(ray, max(tWorld, 0.0));
+    // A limb pixel less than half covered does not hide what lies behind (Saturn's far rings): it writes a depth
+    // just this side of the far plane (which is the cleared 0, and would fail the depth test), so the rings still
+    // draw there and no dark fringe outlines the planet against them.
+    let behind = hit && coverage < 0.5;
+    out.depth = select(depthAt(ray, max(tWorld, 0.0)), FAR_DEPTH, behind);
     return out;
 }
 `;
