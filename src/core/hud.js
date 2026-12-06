@@ -22,6 +22,7 @@ import {STATIONS} from './stations.js';
 import {targetName, targetRadius, targetTrack} from './targets.js';
 import {DAMAGE_TEMPERATURE} from './thermal.js';
 import {formatDate, formatDuration, WARP_LEVELS} from './time.js';
+import {COMPANIES, trafficShips} from './traffic.js';
 import {AU, DEG, G0} from './units.js';
 
 /**
@@ -143,7 +144,7 @@ export function buildHud(game) {
         ...surfacePanel(game),
         ...(explore ? logbookPanel(game) : contractsPanel(game)),
     ];
-    const markers = [...bodyMarkers(game, pose), ...shipMarkers(game, pose)];
+    const markers = [...bodyMarkers(game, pose), ...trafficMarkers(game, pose), ...shipMarkers(game, pose)];
     const career = game.career;
     return {
         status: {
@@ -649,6 +650,37 @@ function screenOf(game) {
         ],
         footer: 'Space undock · C comms board · Enter close',
     };
+}
+
+/** Traffic closer than this is seen directly and not marked, m. */
+const TRAFFIC_UNMARKED = 50_000;
+
+/**
+ * Small markers for other ships with their drives lit: visible across the system, as real drives would be.
+ * @param {Game} game
+ * @param {import('../types.js').CameraPose} pose
+ * @returns {Marker[]}
+ */
+function trafficMarkers(game, pose) {
+    /** @type {Marker[]} */
+    const markers = [];
+    for (const t of trafficShips(game)) {
+        const distance = Math.hypot(...t.position.map((x, k) => x - game.ship.position[k]));
+        if (t.throttle <= 0 || distance < TRAFFIC_UNMARKED) {
+            continue;
+        }
+        const at = project(pose, game.view, t.position);
+        if (at && at.x >= 0 && at.y >= 0 && at.x <= game.view.width && at.y <= game.view.height) {
+            markers.push({
+                x: at.x,
+                y: at.y,
+                label: COMPANIES[t.company].name.split(' ')[0].toUpperCase(),
+                detail: formatDistance(distance),
+                kind: 'traffic',
+            });
+        }
+    }
+    return markers;
 }
 
 /**

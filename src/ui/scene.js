@@ -12,6 +12,7 @@ import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {thrustAcceleration} from '../core/ship.js';
 import {firingJets} from '../core/shipgen.js';
 import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
+import {COMPANIES, trafficShips} from '../core/traffic.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {wreckState} from '../core/wrecks.js';
 import {ORBIT_FLOATS} from './shaders/belt.js';
@@ -127,7 +128,7 @@ export function shipUniforms(game, pose) {
     const ship = game.ship;
     const m = toMat3(ship.attitude);
     const rel = ship.position.map((p, k) => p - pose.eye[k]);
-    const data = new Float32Array(28);
+    const data = new Float32Array(32);
     data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
     const sun = sunlight(game.bodies, game.states, ship.position);
     data.set([...sun.direction, sun.irradiance], 16);
@@ -136,6 +137,7 @@ export function shipUniforms(game, pose) {
     const lum = 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2] || 1;
     data.set([...shine.direction, shine.irradiance], 20);
     data.set([colour[0] / lum, colour[1] / lum, colour[2] / lum, 7], 24);
+    data.set([...COMPANIES[0].livery, 1], 28);
     return data;
 }
 
@@ -159,12 +161,23 @@ export function plumeUniforms(game, pose, seconds) {
     if (ship.throttle <= 0 || ship.crashed) {
         return null;
     }
-    const plume = PLUMES[SHIP_CLASSES[ship.classId].drive];
+    return plumeFor(ship, pose, seconds);
+}
+
+/**
+ * Plume uniforms for any ship by class, attitude, position and throttle.
+ * @param {{classId: import('../types.js').ShipClassId, attitude: number[], position: number[], throttle: number}} ship
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ */
+function plumeFor(ship, pose, seconds) {
+    const cls = SHIP_CLASSES[ship.classId];
+    const plume = PLUMES[cls.drive];
     const m = toMat3(ship.attitude);
     const rel = ship.position.map((p, k) => p - pose.eye[k]);
     const data = new Float32Array(PLUME_FLOATS);
     data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
-    data.set([-ship.length / 2, plume.length, plume.radius, plume.spread], 16);
+    data.set([-cls.length / 2, plume.length, plume.radius, plume.spread], 16);
     data.set([plume.decay, plume.diamonds, ship.throttle, plume.radiance], 20);
     data.set([...plume.tint, plume.kelvin], 24);
     data.set([0, seconds % 1000, 0, 0], 28);
@@ -467,4 +480,39 @@ export function shadowUniforms(game, pose, nearStation) {
     data.set(m, 0);
     data.set([(2 * reach) / SHADOW_SIZE, 0.0015, 1, 0], 16);
     return data;
+}
+
+/** Traffic nearer than this is drawn, m, at most this many ships, nearest first. */
+const TRAFFIC_DRAW_RANGE = 3e6;
+export const MAX_TRAFFIC = 12;
+
+/**
+ * Ship and plume uniforms for the traffic near enough to see.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ * @returns {{classId: import('../types.js').ShipClassId, ship: Float32Array<ArrayBuffer>, plume: Float32Array<ArrayBuffer> | null}[]}
+ */
+export function trafficUniforms(game, pose, seconds) {
+    if (!game.started) {
+        return [];
+    }
+    const near = trafficShips(game)
+        .map((t) => ({t, d: Math.hypot(...t.position.map((x, k) => x - pose.eye[k]))}))
+        .filter(({d}) => d < TRAFFIC_DRAW_RANGE)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MAX_TRAFFIC);
+    return near.map(({t}) => {
+        const m = toMat3(t.attitude);
+        const rel = t.position.map((x, k) => x - pose.eye[k]);
+        const data = new Float32Array(32);
+        data.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, rel[0], rel[1], rel[2], 1], 0);
+        const sun = sunlight(game.bodies, game.states, t.position);
+        data.set([...sun.direction, sun.irradiance], 16);
+        const shine = planetshine(game.bodies, game.states, t.position);
+        data.set([...shine.direction, shine.irradiance], 20);
+        data.set([1, 1, 1, 31 + (t.id % 97)], 24);
+        data.set([...COMPANIES[t.company].livery, 1], 28);
+        return {classId: t.classId, ship: data, plume: t.throttle > 0 ? plumeFor(t, pose, seconds) : null};
+    });
 }

@@ -592,6 +592,27 @@ function drawMarker(ctx, marker, labelled, flip) {
         }
         return;
     }
+    if (marker.kind === 'traffic') {
+        // A small diamond: another ship's drive, seen from afar.
+        ctx.strokeStyle = 'rgba(150, 200, 230, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 4);
+        ctx.lineTo(x + 4, y);
+        ctx.lineTo(x, y + 4);
+        ctx.lineTo(x - 4, y);
+        ctx.closePath();
+        ctx.stroke();
+        if (labelled) {
+            ctx.font = MARKER_FONT;
+            ctx.textAlign = flip ? 'right' : 'left';
+            ctx.fillStyle = 'rgba(150, 200, 230, 0.6)';
+            ctx.fillText(marker.label, flip ? x - 9 : x + 9, y - 3);
+            ctx.fillStyle = FLIGHT.faint;
+            ctx.fillText(marker.detail, flip ? x - 9 : x + 9, y + 10);
+        }
+        return;
+    }
     const colour = marker.kind === 'ship' ? FLIGHT.title : FLIGHT.dim;
     ctx.strokeStyle = colour;
     const s = 6;

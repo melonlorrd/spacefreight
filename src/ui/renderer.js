@@ -13,6 +13,7 @@ import {
     cameraPose,
     dustUniforms,
     frameUniforms,
+    MAX_TRAFFIC,
     MAX_WRECKS,
     plumeUniforms,
     rcsUniforms,
@@ -20,6 +21,7 @@ import {
     shadowUniforms,
     shipUniforms,
     stationUniforms,
+    trafficUniforms,
     wreckUniforms,
 } from './scene.js';
 import {BELT_FLOATS, BELT_WGSL} from './shaders/belt.js';
@@ -412,6 +414,17 @@ export function createRenderer({device, context, format}, report) {
         }
         return entry;
     };
+    const trafficMeshes = Object.fromEntries(
+        /** @type {const} */ (['tug', 'hauler', 'torch']).map((id) => [id, uploadMesh(device, shipMesh(id))]),
+    );
+    const trafficBuffers = Array.from({length: MAX_TRAFFIC}, (_, i) => uniform(128, `traffic ${i}`));
+    const trafficPlumeBuffers = Array.from({length: MAX_TRAFFIC}, (_, i) => uniform(PLUME_FLOATS * 4, `traffic plume ${i}`));
+    const trafficGroups = trafficBuffers.map((buffer) =>
+        device.createBindGroup({layout: shipPipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
+    );
+    const trafficPlumeGroups = trafficPlumeBuffers.map((buffer) =>
+        device.createBindGroup({layout: plumePipeline.getBindGroupLayout(1), entries: [{binding: 0, resource: {buffer}}]}),
+    );
     const plumeData = device.createBindGroup({
         layout: plumePipeline.getBindGroupLayout(1),
         entries: [{binding: 0, resource: {buffer: plumeBuffer}}],
@@ -471,6 +484,13 @@ export function createRenderer({device, context, format}, report) {
         }
         for (const index of bodies.rocks) {
             device.queue.writeBuffer(rockFor(game.bodies[index]).uniforms, 0, rockUniforms(game, pose, index));
+        }
+        const traffic = trafficUniforms(game, pose, seconds);
+        for (const [k, t] of traffic.entries()) {
+            device.queue.writeBuffer(trafficBuffers[k], 0, t.ship);
+            if (t.plume) {
+                device.queue.writeBuffer(trafficPlumeBuffers[k], 0, t.plume);
+            }
         }
         const plume = plumeUniforms(game, pose, seconds);
         if (plume) {
@@ -538,6 +558,28 @@ export function createRenderer({device, context, format}, report) {
             for (const k of wrecks.keys()) {
                 scene.setBindGroup(1, wreckGroups[k]);
                 scene.drawIndexed(hulkMesh.count);
+            }
+        }
+        if (traffic.length > 0) {
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
+            for (const [k, t] of traffic.entries()) {
+                const mesh = trafficMeshes[t.classId];
+                scene.setBindGroup(1, trafficGroups[k]);
+                scene.setVertexBuffer(0, mesh.positions);
+                scene.setVertexBuffer(1, mesh.normals);
+                scene.setVertexBuffer(2, mesh.materials);
+                scene.setIndexBuffer(mesh.indices, 'uint32');
+                scene.drawIndexed(mesh.count);
+            }
+            scene.setPipeline(plumePipeline);
+            scene.setBindGroup(0, plumeFrame);
+            for (const [k, t] of traffic.entries()) {
+                if (t.plume) {
+                    scene.setBindGroup(1, trafficPlumeGroups[k]);
+                    scene.draw(36);
+                }
             }
         }
         if (stations.length > 0) {

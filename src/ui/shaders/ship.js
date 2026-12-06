@@ -17,6 +17,8 @@ struct Ship {
     shine: vec4f,
     // planetshine colour (rgb), seed (w)
     shineColor: vec4f,
+    // company livery colour (rgb), 1 to use it, 0 for the default (w)
+    livery: vec4f,
 };
 @group(1) @binding(0) var<uniform> ship: Ship;
 
@@ -162,7 +164,8 @@ fn materialOf(id: u32, p: vec3f, n: vec3f) -> Material {
             m.emission = vec3f(0.25, 0.9, 0.55) * 0.6 * lines;
         }
         default: {
-            m.albedo = vec3f(0.55, 0.16, 0.06) * (0.85 + 0.15 * wear) * (1.0 - 0.2 * grime);
+            let colour = select(vec3f(0.55, 0.16, 0.06), ship.livery.rgb, ship.livery.w > 0.5);
+            m.albedo = colour * (0.85 + 0.15 * wear) * (1.0 - 0.2 * grime);
             m.metallic = 0.05;
             m.roughness = 0.5;
         }
