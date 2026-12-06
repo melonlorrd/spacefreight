@@ -8,6 +8,7 @@ import {createGame, stepGame} from './game.js';
 import {nextStep, STEPS} from './guide.js';
 import {priceOf, UPGRADES} from './market.js';
 import {between} from './math/quat.js';
+import {claimJumped, foulFuel} from './rivals.js';
 import {buildSave, restoreGame} from './save.js';
 import {shapeModel} from './shapes.js';
 import {deltaV} from './ship.js';
@@ -287,4 +288,31 @@ test('a version-1 save is upgraded to a career based at home', () => {
     assert.equal(game.career.mode, 'career');
     assert.equal(game.career.base, 0);
     assert.deepEqual(game.career.visited, []);
+    assert.equal(typeof game.career.rivals.next, 'number', 'and on through version 2: rivals start');
+});
+
+test('rivals take offers over time, jump some claims, and foul fuel only where you are disliked', () => {
+    const game = docked();
+    game.career.nextOffers = game.time + 1e9;
+    const offers = game.career.offers.length;
+    for (let day = 0; day < 14; day++) {
+        game.time += 86_400;
+        game.career.offers.forEach((o) => {
+            o.arrives = Math.min(o.arrives, game.time);
+            o.offered = game.time;
+        });
+        press(game, {});
+    }
+    assert.ok(game.career.offers.length < offers, `${game.career.offers.length} of ${offers} offers left after a fortnight`);
+    assert.equal(claimJumped('Ryugu', 7), claimJumped('Ryugu', 7), 'the same site, the same answer');
+    const jumped = Array.from({length: 200}, (_, i) => claimJumped('Ryugu', i)).filter(Boolean).length;
+    assert.ok(jumped > 25 && jumped < 80, `${jumped} of 200 sites jumped`);
+    game.career.reputation[0] = 1;
+    game.ship.docked = 0;
+    for (let i = 0; i < 50; i++) {
+        assert.equal(foulFuel(game), null, 'no fouling where you are liked');
+    }
+    game.career.reputation[0] = -3;
+    const fouled = Array.from({length: 200}, () => foulFuel(game)).filter(Boolean).length;
+    assert.ok(fouled > 5 && fouled < 45, `${fouled} of 200 refuels fouled`);
 });

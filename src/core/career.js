@@ -9,6 +9,7 @@ import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMa
 import {mulVecTransposed} from './math/mat.js';
 import {between} from './math/quat.js';
 import {compositionOf, dig, RIG_HEAT, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
+import {claimJumped, foulFuel, JUMPED_GRADE_SHARE, stepRivals} from './rivals.js';
 import {createShip} from './ship.js';
 import {DOCK_RANGE, DOCK_SPEED, homeStation, RING_RADIUS, STATIONS, stationState} from './stations.js';
 import {SECONDS_PER_DAY} from './units.js';
@@ -43,6 +44,7 @@ export function createCareer(home, time, mode = 'career', base = homeStation(hom
         mode,
         base,
         visited: [],
+        rivals: {next: time + SECONDS_PER_DAY},
         home,
         points: 0,
         shipsLost: 0,
@@ -71,6 +73,7 @@ export function stepCareer(game, dt) {
     if (game.career.mode === 'explore') {
         return 0;
     }
+    stepRivals(game);
     stepGuide(game);
     stepMarkets(game);
     postOffers(game);
@@ -192,6 +195,11 @@ export function mineAction(game) {
             feetPosition(ship).map((x, k) => x - state.position[k]),
         );
         mining.sample = {body: body.name, grade: siteGrade(body, local)};
+        const contract = game.career.contracts.find((c) => c.kind === 'extract' && c.body === body.name);
+        if (contract && game.career.mode === 'career' && claimJumped(body.name, contract.id)) {
+            mining.sample.grade *= JUMPED_GRADE_SHARE;
+            game.events.push('A rival rig got here first: the best ore is gone');
+        }
         const c = compositionOf(body);
         const parts = [
             `Core sample from ${body.name}: grade ${mining.sample.grade.toFixed(2)}`,
@@ -250,8 +258,12 @@ export function screenChoice(game, digit) {
             const earned = sellCargo(game);
             return earned > 0 ? `Sold cargo for ${earned.toLocaleString('en-US')} cr` : 'Nothing to sell';
         }
-        case 2:
-            return refuel(game) ? 'Refuelled and resupplied' : 'Not enough credits to refuel';
+        case 2: {
+            if (!refuel(game)) {
+                return 'Not enough credits to refuel';
+            }
+            return foulFuel(game) ?? 'Refuelled and resupplied';
+        }
         case 3:
             return repair(game) ? 'All systems repaired' : 'Not enough credits for repairs';
         case 4:

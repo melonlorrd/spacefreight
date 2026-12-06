@@ -96,7 +96,7 @@
  * @typedef {{home: Home, points: number, shipsLost: number, credits: number, debt: number, nextPayment: number,
  *   reputation: number[], contracts: Contract[], offers: Contract[], nextOffers: number, nextId: number,
  *   market: Market, mining: Mining, guide: {done: number[], hidden: boolean}, mode: GameMode, base: number,
- *   visited: string[]}} Career
+ *   visited: string[], rivals: {next: number}}} Career
  *
  * Career: contracts, money and the lease. Explore: free flight from any station, with a logbook of bodies visited.
  * @typedef {'career' | 'explore'} GameMode

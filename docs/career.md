@@ -96,16 +96,16 @@ Standing points with the Combine are the game's score ([design.md](design.md)): 
 
 ## Saves
 
-Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 2). It holds:
+Saves go to `localStorage` through `platform/storage.js` as a versioned JSON document (version 3). It holds:
 
 - the game time, the random state, the ship class and the loaded charted body
-- the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining and the logbook
+- the career: mode, base station, money, debt, lease, reputation, contracts, offers, markets, mining, the logbook and the rivals' clock
 - the ship, the target and the autopilot
 
 Validation and versions:
 
 - **Validated on load:** the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- **Older versions are upgraded by defined migrations.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook.
+- **Older versions are upgraded by defined migrations, step by step.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time.
 - **Old storage keys still load:** the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
 
 The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.

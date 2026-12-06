@@ -12,7 +12,7 @@ import {homeStation, STATIONS} from './stations.js';
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /**
  * The save document for a game: plain data only.
@@ -47,6 +47,9 @@ export function restoreGame(doc) {
     }
     if (save.version === 1) {
         migrateFromVersion1(save);
+    }
+    if (save.version === 2) {
+        migrateFromVersion2(save);
     }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
@@ -83,6 +86,9 @@ export function restoreGame(doc) {
     if (!Number.isInteger(save.career.base) || save.career.base < 0 || save.career.base >= STATIONS.length) {
         throw new Error(`save has unknown base station ${JSON.stringify(save.career.base)}`);
     }
+    if (typeof save.career.rivals?.next !== 'number' || !Number.isFinite(save.career.rivals.next)) {
+        throw new Error('save has a malformed rivals clock');
+    }
     if (!Array.isArray(save.career.visited)) {
         throw new Error('save has a malformed logbook');
     }
@@ -116,4 +122,15 @@ function migrateFromVersion1(save) {
         save.career.visited = [];
     }
     save.version = 2;
+}
+
+/**
+ * Version 2 had no rival companies: their first day starts a day after the save's time.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion2(save) {
+    if (save.career && typeof save.career === 'object') {
+        save.career.rivals = {next: (typeof save.time === 'number' ? save.time : 0) + 86_400};
+    }
+    save.version = 3;
 }
