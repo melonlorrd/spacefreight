@@ -29,6 +29,47 @@ const RCS_QUADS = {
     ],
 };
 
+/** The cabin shell round the pilot's eye: radius, m, and its extent in azimuth and elevation, rad. */
+const CABIN_RADIUS = 1.75;
+const CABIN_SWEEP = 2.4;
+const CABIN_FLOOR = -0.95;
+const CABIN_ROOF = 1.3;
+/** Cockpit windows by azimuth (+ is left) and elevation, rad: centre, half-width at the sill and at the head, sill, head. */
+const COCKPIT_WINDOWS = [
+    ...[-0.84, -0.42, 0, 0.42, 0.84].map((az) => ({az, low: 0.17, high: 0.14, from: -0.14, to: 0.3})),
+    {az: -0.2, low: 0.16, high: 0.13, from: 0.5, to: 0.78},
+    {az: 0.2, low: 0.16, high: 0.13, from: 0.5, to: 0.78},
+    {az: -1.38, low: 0.11, high: 0.11, from: -0.05, to: 0.24},
+    {az: 1.38, low: 0.11, high: 0.11, from: -0.05, to: 0.24},
+];
+
+/**
+ * Whether a direction from the pilot's eye looks out through a window.
+ * @param {number} az
+ * @param {number} el
+ */
+function inWindow(az, el) {
+    return COCKPIT_WINDOWS.some((w) => {
+        if (el < w.from || el > w.to) {
+            return false;
+        }
+        const half = w.low + ((w.high - w.low) * (el - w.from)) / (w.to - w.from);
+        return Math.abs(az - w.az) < half;
+    });
+}
+
+/**
+ * A point on a window's edge: u across (0 right, 1 left), v up (0 sill, 1 head), as azimuth and elevation.
+ * @param {(typeof COCKPIT_WINDOWS)[number]} w
+ * @param {number} u
+ * @param {number} v
+ */
+function windowEdge(w, u, v) {
+    const el = w.from + (w.to - w.from) * v;
+    const half = w.low + (w.high - w.low) * v;
+    return [w.az - half + 2 * half * u, el];
+}
+
 /**
  * Every RCS nozzle of a class in the body frame: its mouth and the way its exhaust leaves (unit). Each quad has four:
  * two firing round the hull either way, one fore and one aft.
@@ -642,13 +683,81 @@ export function cockpitMesh(seat) {
     const livery = MATERIAL.livery + INTERIOR;
     const screen = MATERIAL.screen + INTERIOR;
     const lamp = MATERIAL.port + INTERIOR;
-    // Canopy frame: an arch of struts ahead and above, with a sill and a brow.
-    for (const dx of [-1.0, -0.5, 0, 0.5, 1.0]) {
-        b.strut(at(dx, -0.35, 1.45), at(dx * 0.85, 0.9, 1.2), 0.08, dark);
-        b.strut(at(dx * 0.85, 0.9, 1.2), at(dx * 0.6, 1.22, 0.25), 0.08, dark);
+    // The pressure cabin: a curved bulkhead round the pilot, pierced by small thick windows, as spacecraft cabins
+    // are: a row of five trapezoidal panes ahead, two overhead and one each side, each in a heavy frame.
+    const toward = (/** @type {number} */ az, /** @type {number} */ el) => [
+        Math.sin(az) * Math.cos(el),
+        Math.sin(el),
+        Math.cos(az) * Math.cos(el),
+    ];
+    const point = (/** @type {number} */ az, /** @type {number} */ el, /** @type {number} */ r) => {
+        const d = toward(az, el);
+        return at(d[0] * r, d[1] * r, d[2] * r);
+    };
+    for (const pane of COCKPIT_WINDOWS) {
+        const rim = [];
+        for (let k = 0; k <= 6; k++) {
+            rim.push(windowEdge(pane, k / 6, 0));
+        }
+        for (let k = 0; k <= 6; k++) {
+            rim.push(windowEdge(pane, 1, k / 6));
+        }
+        for (let k = 0; k <= 6; k++) {
+            rim.push(windowEdge(pane, 1 - k / 6, 1));
+        }
+        for (let k = 0; k <= 6; k++) {
+            rim.push(windowEdge(pane, 0, 1 - k / 6));
+        }
+        for (let k = 0; k + 1 < rim.length; k++) {
+            b.tube(
+                point(rim[k][0], rim[k][1], CABIN_RADIUS - 0.04),
+                point(rim[k + 1][0], rim[k + 1][1], CABIN_RADIUS - 0.04),
+                0.045,
+                metal,
+            );
+            b.tube(point(rim[k][0], rim[k][1], CABIN_RADIUS - 0.12), point(rim[k + 1][0], rim[k + 1][1], CABIN_RADIUS - 0.12), 0.03, dark);
+        }
     }
-    b.strut(at(-1.15, -0.35, 1.45), at(1.15, -0.35, 1.45), 0.1, dark);
-    b.strut(at(-0.95, 0.92, 1.18), at(0.95, 0.92, 1.18), 0.07, dark);
+    const columns = 96;
+    const rows = 48;
+    for (let i = 0; i < columns; i++) {
+        for (let j = 0; j < rows; j++) {
+            const az0 = -CABIN_SWEEP + (2 * CABIN_SWEEP * i) / columns;
+            const az1 = -CABIN_SWEEP + (2 * CABIN_SWEEP * (i + 1)) / columns;
+            const el0 = CABIN_FLOOR + ((CABIN_ROOF - CABIN_FLOOR) * j) / rows;
+            const el1 = CABIN_FLOOR + ((CABIN_ROOF - CABIN_FLOOR) * (j + 1)) / rows;
+            if (inWindow((az0 + az1) / 2, (el0 + el1) / 2)) {
+                continue;
+            }
+            b.plate(
+                [
+                    point(az0, el0, CABIN_RADIUS),
+                    point(az1, el0, CABIN_RADIUS),
+                    point(az1, el1, CABIN_RADIUS),
+                    point(az0, el1, CABIN_RADIUS),
+                ],
+                hull,
+            );
+        }
+    }
+    // Ribs round the walls, and handholds.
+    for (const az of [-1.75, -1.2, 1.2, 1.75]) {
+        for (let j = 0; j < 12; j++) {
+            const el0 = CABIN_FLOOR + ((CABIN_ROOF - CABIN_FLOOR) * j) / 12;
+            const el1 = CABIN_FLOOR + ((CABIN_ROOF - CABIN_FLOOR) * (j + 1)) / 12;
+            b.tube(point(az, el0, CABIN_RADIUS - 0.05), point(az, el1, CABIN_RADIUS - 0.05), 0.05, metal);
+        }
+    }
+    for (const side of [-1, 1]) {
+        b.tube(point(side * 1.5, 0.35, CABIN_RADIUS - 0.12), point(side * 1.9, 0.35, CABIN_RADIUS - 0.12), 0.03, livery);
+        // Switch panels on the side walls, with a few lit indicators.
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 7; c++) {
+                const p = point(side * (0.95 + c * 0.09), -0.42 + r * 0.09, CABIN_RADIUS - 0.03);
+                b.box(p, [0.035, 0.035, 0.035], 0, (r * 7 + c) % 5 === 0 ? lamp : (r + c) % 4 === 0 ? screen : metal);
+            }
+        }
+    }
     // Main console: a slanted face with three displays under a glare shield.
     b.box(at(0, -0.95, 1.15), [2.4, 0.5, 0.7], 0, dark);
     const face = [at(1.15, -0.72, 0.8), at(-1.15, -0.72, 0.8), at(-1.15, -0.4, 1.32), at(1.15, -0.4, 1.32)];
@@ -684,20 +793,11 @@ export function cockpitMesh(seat) {
     }
     // Floor, overhead panel and ceiling.
     b.box(at(0, -1.25, 0.5), [2.6, 0.08, 3.2], 0, dark);
-    b.box(at(0, 1.42, -0.2), [2.6, 0.1, 1.8], 0, metal);
     b.plate([at(0.6, 1.36, 0.0), at(-0.6, 1.36, 0.0), at(-0.6, 1.2, 0.55), at(0.6, 1.2, 0.55)], dark);
     for (let r = 0; r < 2; r++) {
         for (let c = 0; c < 6; c++) {
             b.box(at(-0.45 + c * 0.18, 1.3 - r * 0.08, 0.15 + r * 0.25), [0.04, 0.03, 0.04], 0, (r + c) % 4 === 0 ? lamp : metal);
         }
-    }
-    // Bulkheads with ribs and handholds.
-    for (const side of [-1, 1]) {
-        b.box(at(side * 1.35, 0.1, 0.3), [0.15, 2.7, 3.0], 0, hull);
-        for (const dz of [-0.8, -0.2, 0.4, 1.0]) {
-            b.strut(at(side * 1.25, -1.2, dz), at(side * 1.25, 1.35, dz), 0.07, metal);
-        }
-        b.strut(at(side * 1.18, 0.55, -0.5), at(side * 1.18, 0.55, 0.9), 0.04, livery);
     }
     return b.build();
 }

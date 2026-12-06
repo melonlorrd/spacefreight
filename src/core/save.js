@@ -1,16 +1,18 @@
 // Save documents: what a career is, as versioned JSON, and turning one back into a game. A document that is not
-// exactly what this version writes is rejected with a reason, never patched up.
+// exactly what this version writes is rejected with a reason, never patched up. Older versions are upgraded first,
+// step by step, by defined migrations.
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {createGame} from './game.js';
 import {allCharted} from './populations.js';
+import {homeStation, STATIONS} from './stations.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /**
  * The save document for a game: plain data only.
@@ -43,6 +45,9 @@ export function restoreGame(doc) {
     if (!save || typeof save !== 'object') {
         throw new Error('save is not an object');
     }
+    if (save.version === 1) {
+        migrateFromVersion1(save);
+    }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
     }
@@ -72,6 +77,15 @@ export function restoreGame(doc) {
     if (!guide || !Array.isArray(guide.done) || typeof guide.hidden !== 'boolean') {
         throw new Error(`save has a malformed guide ${JSON.stringify(guide)}`);
     }
+    if (!['career', 'explore'].includes(save.career.mode)) {
+        throw new Error(`save has unknown mode ${JSON.stringify(save.career.mode)}`);
+    }
+    if (!Number.isInteger(save.career.base) || save.career.base < 0 || save.career.base >= STATIONS.length) {
+        throw new Error(`save has unknown base station ${JSON.stringify(save.career.base)}`);
+    }
+    if (!Array.isArray(save.career.visited)) {
+        throw new Error('save has a malformed logbook');
+    }
     const game = createGame({time: save.time});
     if (save.loaded !== null) {
         const charted = allCharted().find((b) => b.name === save.loaded);
@@ -89,4 +103,17 @@ export function restoreGame(doc) {
     game.autopilot = save.autopilot;
     game.started = true;
     return game;
+}
+
+/**
+ * Version 1 had careers only: every one is a career, based at its home station, with an empty logbook.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion1(save) {
+    if (save.career && typeof save.career === 'object') {
+        save.career.mode = 'career';
+        save.career.base = homeStation(save.career.home);
+        save.career.visited = [];
+    }
+    save.version = 2;
 }

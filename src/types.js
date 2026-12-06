@@ -95,7 +95,11 @@
  * offered, the markets and mining.
  * @typedef {{home: Home, points: number, shipsLost: number, credits: number, debt: number, nextPayment: number,
  *   reputation: number[], contracts: Contract[], offers: Contract[], nextOffers: number, nextId: number,
- *   market: Market, mining: Mining, guide: {done: number[], hidden: boolean}}} Career
+ *   market: Market, mining: Mining, guide: {done: number[], hidden: boolean}, mode: GameMode, base: number,
+ *   visited: string[]}} Career
+ *
+ * Career: contracts, money and the lease. Explore: free flight from any station, with a logbook of bodies visited.
+ * @typedef {'career' | 'explore'} GameMode
  *
  * A named small body: JPL SBDB osculating elements (a in AU, angles in deg) at epoch (JD TDB), with physical data.
  * @typedef {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number,
@@ -199,7 +203,7 @@
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
  *   overlay: 'comms' | 'market' | 'help' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
- *   saveAvailable: boolean, notices: {text: string, age: number}[]}} Game
+ *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore'}} Game
  */
 
 export {};

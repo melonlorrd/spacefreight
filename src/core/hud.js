@@ -1,6 +1,7 @@
 // What the HUD shows this frame, as finished strings and screen markers, sorted into the places they belong.
 
 import {alarms} from './alarms.js';
+import {SOLAR_SYSTEM} from './asteroids.js';
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
 import {feetAltitude, surfaceVelocity} from './contact.js';
 import {describe} from './contracts.js';
@@ -126,6 +127,7 @@ export function buildHud(game) {
     const warp = WARP_LEVELS[game.warpIndex];
     const mode = ship.throttle > 0 && warp > 1 ? 'BURN' : warp >= RAILS_WARP ? 'RAILS' : warp > 1 ? 'WARP' : '';
     const caution = alarms(game);
+    const explore = game.career.mode === 'explore';
     const warning = caution.some((a) => a.level === 'warning');
     const right = [
         ...(caution.length > 0
@@ -139,7 +141,7 @@ export function buildHud(game) {
             : []),
         ...targetPanels(game),
         ...surfacePanel(game),
-        ...contractsPanel(game),
+        ...(explore ? logbookPanel(game) : contractsPanel(game)),
     ];
     const markers = [...bodyMarkers(game, pose), ...shipMarkers(game, pose)];
     const career = game.career;
@@ -153,19 +155,25 @@ export function buildHud(game) {
                     tone: mode === 'BURN' ? 'caution' : 'normal',
                 },
             ],
-            right: [
-                {label: 'CREDITS', value: `${career.credits.toLocaleString('en-US')} cr`},
-                {
-                    label: 'DEBT',
-                    value: career.debt > 0 ? `${career.debt.toLocaleString('en-US')} cr` : 'paid off',
-                    tone: career.debt > 0 ? 'normal' : 'good',
-                },
-                {label: 'POINTS', value: String(career.points), tone: career.points < 0 ? 'caution' : 'normal'},
-                {label: 'LOST', value: String(career.shipsLost)},
-                {label: 'CAM', value: cameraName(game)},
-            ],
+            right: explore
+                ? [
+                      {label: 'MODE', value: 'EXPLORATION', tone: 'good'},
+                      {label: 'VISITED', value: `${career.visited.length} of ${SOLAR_SYSTEM.length - 1}`},
+                      {label: 'CAM', value: cameraName(game)},
+                  ]
+                : [
+                      {label: 'CREDITS', value: `${career.credits.toLocaleString('en-US')} cr`},
+                      {
+                          label: 'DEBT',
+                          value: career.debt > 0 ? `${career.debt.toLocaleString('en-US')} cr` : 'paid off',
+                          tone: career.debt > 0 ? 'normal' : 'good',
+                      },
+                      {label: 'POINTS', value: String(career.points), tone: career.points < 0 ? 'caution' : 'normal'},
+                      {label: 'LOST', value: String(career.shipsLost)},
+                      {label: 'CAM', value: cameraName(game)},
+                  ],
         },
-        hint: ship.crashed ? null : nextStep(game),
+        hint: ship.crashed || explore ? null : nextStep(game),
         notices: game.notices
             .map((n) => ({text: n.text, tone: /** @type {Tone} */ ('normal')}))
             .concat(warp >= BURN_WARP && ship.throttle > 0 ? [{text: 'Long burn under warp', tone: 'caution'}] : []),
@@ -451,6 +459,27 @@ function contractsPanel(game) {
 }
 
 /**
+ * The bodies visited so far, most recent first.
+ * @param {Game} game
+ * @returns {Panel[]}
+ */
+function logbookPanel(game) {
+    const visited = game.career.visited;
+    return [
+        {
+            title: `LOGBOOK  ·  ${visited.length} VISITED`,
+            rows:
+                visited.length > 0
+                    ? [...visited]
+                          .reverse()
+                          .slice(0, 6)
+                          .map((name) => ({text: name}))
+                    : [{text: 'Fly within ten radii of a body to log it', tone: /** @type {Tone} */ ('dim')}],
+        },
+    ];
+}
+
+/**
  * A contract in a few words: what, and where from.
  * @param {import('../types.js').Contract} c
  */
@@ -476,15 +505,29 @@ function brief(c) {
  * @returns {Screen}
  */
 function startScreen(game) {
+    if (game.menu === 'explore') {
+        return {
+            title: 'EXPLORATION',
+            subtitle: 'Free flight from any station: no contracts, no lease, free fuel at every dock',
+            rows: [
+                {key: 'C', text: 'Ship', detail: SHIP_CLASSES[game.shipClass].name},
+                {section: 'START FROM'},
+                ...STATIONS.map((s, i) => ({key: String(i + 1), text: s.name, detail: s.host})),
+            ],
+            footer: '0 back',
+        };
+    }
     return {
-        title: 'KESSLER-VARGA EXTRACTION COMBINE',
-        subtitle: 'Contract pilot assignment',
+        title: 'SPACEFREIGHT',
+        subtitle: 'Kessler-Varga Extraction Combine · contract pilot assignment',
         rows: [
             {key: 'C', text: 'Ship', detail: SHIP_CLASSES[game.shipClass].name},
-            {gap: true},
+            {section: 'CAREER'},
             {key: '1', text: 'Start at Tsiolkovsky Yard', detail: 'Earth'},
             {key: '2', text: 'Start at Hall Dock', detail: 'Mars'},
-            ...(game.saveAvailable ? [{key: '3', text: 'Continue the saved career'}] : []),
+            ...(game.saveAvailable ? [{key: '3', text: 'Continue the saved game'}] : []),
+            {section: 'EXPLORATION'},
+            {key: '4', text: 'Explore the solar system', detail: 'free flight'},
         ],
         footer: 'H in flight shows every control',
     };
@@ -545,6 +588,23 @@ function screenOf(game) {
         return null;
     }
     const s = STATIONS[station];
+    if (career.mode === 'explore') {
+        return {
+            title: `${s.name.toUpperCase()}  ·  BERTH`,
+            subtitle: `${s.host} · refuelled and repaired on docking`,
+            rows: [
+                {key: '1', text: 'Refuel and repair again', detail: 'free'},
+                {section: 'TAKE A DIFFERENT SHIP'},
+                .../** @type {const} */ (['tug', 'hauler', 'torch']).map((id, i) => ({
+                    key: String(i + 2),
+                    text: SHIP_CLASSES[id].name,
+                    detail: game.ship.classId === id ? 'flying now' : SHIP_CLASSES[id].drive,
+                    tone: /** @type {Tone} */ (game.ship.classId === id ? 'good' : 'normal'),
+                })),
+            ],
+            footer: 'Space undock · Enter close',
+        };
+    }
     if (game.page === 'upgrades') {
         return {
             title: `${s.name.toUpperCase()}  ·  UPGRADES`,

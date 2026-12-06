@@ -31,12 +31,18 @@ const LATE_POINTS = 20;
 const UNDOCK_DISTANCE = 300;
 
 /**
+ * A new career, or an exploration: base is the station ships are delivered to.
  * @param {Home} home
  * @param {number} time
+ * @param {import('../types.js').GameMode} [mode]
+ * @param {number} [base]
  * @returns {Career}
  */
-export function createCareer(home, time) {
+export function createCareer(home, time, mode = 'career', base = homeStation(home)) {
     return {
+        mode,
+        base,
+        visited: [],
         home,
         points: 0,
         shipsLost: 0,
@@ -61,6 +67,10 @@ export function createCareer(home, time) {
  * @param {number} dt
  */
 export function stepCareer(game, dt) {
+    logVisits(game);
+    if (game.career.mode === 'explore') {
+        return 0;
+    }
     stepGuide(game);
     stepMarkets(game);
     postOffers(game);
@@ -108,6 +118,10 @@ export function toggleDock(game) {
     game.overlay = 'market';
     game.page = 'main';
     game.saveRequested = true;
+    if (game.career.mode === 'explore') {
+        refill(game);
+        game.events.push('Refuelled and repaired');
+    }
     for (const message of dockedAt(game, near.index)) {
         game.events.push(message);
     }
@@ -201,6 +215,9 @@ export function mineAction(game) {
  * @param {number} digit 0 to 9
  */
 export function screenChoice(game, digit) {
+    if (game.career.mode === 'explore' && game.overlay === 'market') {
+        return game.ship.docked !== null ? exploreChoice(game, digit) : null;
+    }
     if (game.overlay === 'help') {
         if (digit !== 1) {
             return null;
@@ -258,7 +275,7 @@ export function screenChoice(game, digit) {
  * @param {Game} game
  */
 export function deliverAtHome(game) {
-    const station = homeStation(game.career.home);
+    const station = game.career.base;
     const host = game.bodies.findIndex((b) => b.name === STATIONS[station].host);
     game.ship = createShip(game.bodies, game.states, host, game.shipClass);
     game.ship.docked = station;
@@ -386,4 +403,68 @@ function stepDrill(game, dt) {
 /** @param {number} x */
 function pct(x) {
     return `${(x * 100).toFixed(1)}%`;
+}
+
+/** Coming within this many radii of a body logs it as visited. */
+const VISIT_RADII = 10;
+
+/**
+ * Logs every body the ship has come close to or landed on, once each.
+ * @param {Game} game
+ */
+function logVisits(game) {
+    const ship = game.ship;
+    if (ship.crashed) {
+        return;
+    }
+    const visited = game.career.visited;
+    for (const [i, body] of game.bodies.entries()) {
+        if (i === 0 || visited.includes(body.name)) {
+            continue;
+        }
+        const d = Math.hypot(...game.states[i].position.map((x, k) => x - ship.position[k]));
+        if (d < VISIT_RADII * body.radius || ship.landed?.body === i) {
+            visited.push(body.name);
+            game.events.push(`Logbook: ${body.name} visited`);
+        }
+    }
+}
+
+/**
+ * Exploration berth: free refuel and repairs, and any ship class. Returns a message, or null.
+ * @param {Game} game
+ * @param {number} digit
+ */
+export function exploreChoice(game, digit) {
+    if (digit === 1) {
+        refill(game);
+        return 'Refuelled and repaired';
+    }
+    const classes = /** @type {const} */ (['tug', 'hauler', 'torch']);
+    const classId = classes[digit - 2];
+    if (!classId) {
+        return null;
+    }
+    game.shipClass = classId;
+    const station = game.ship.docked;
+    deliverAtHome(game);
+    game.ship.docked = station;
+    rideStation(game);
+    return `Now flying the ${SHIP_CLASSES[classId].name}`;
+}
+
+/**
+ * Tops up every consumable and restores every system, at no cost.
+ * @param {Game} game
+ */
+function refill(game) {
+    const ship = game.ship;
+    const fresh = createShip(game.bodies, game.states, 0, ship.classId);
+    ship.reactionMass = ship.kit.reactionCapacity;
+    ship.fusionFuel = fresh.fusionFuel;
+    ship.rcsGas = fresh.rcsGas;
+    ship.lifeSupport = fresh.lifeSupport;
+    for (const key of /** @type {(keyof typeof ship.condition)[]} */ (Object.keys(ship.condition))) {
+        ship.condition[key] = 1;
+    }
 }

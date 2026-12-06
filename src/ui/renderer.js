@@ -39,6 +39,8 @@ import {SKY_BAKE_WGSL, SKY_DRAW_WGSL, SKY_SIZE} from './shaders/sky.js';
 
 const HDR_FORMAT = 'rgba16float';
 const DEPTH_FORMAT = 'depth32float';
+/** Samples a pixel for the 3D scene: 4x MSAA smooths every edge of hulls, rocks and stations. */
+const SAMPLES = 4;
 const BLOOM_LEVELS = 6;
 const MAX_BODIES = 64;
 /** Radiance that should land near white when a subject fills the frame's brightest tenth. */
@@ -118,6 +120,7 @@ export function createRenderer({device, context, format}, report) {
         vertex: {module: skyModule, entryPoint: 'vertexMain'},
         fragment: {module: skyModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always'},
+        multisample: {count: SAMPLES},
         label: 'sky',
     });
     const bodyModule = shader(BODY_WGSL, 'bodies');
@@ -127,6 +130,7 @@ export function createRenderer({device, context, format}, report) {
         fragment: {module: bodyModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT, blend: additive}]},
         primitive: {topology: 'triangle-strip'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'bodies',
     });
     const ringModule = shader(RING_WGSL, 'rings');
@@ -136,6 +140,7 @@ export function createRenderer({device, context, format}, report) {
         fragment: {module: ringModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT, blend: additive}]},
         primitive: {topology: 'triangle-strip'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'rings',
     });
     const shipModule = shader(SHIP_WGSL, 'ship');
@@ -153,6 +158,7 @@ export function createRenderer({device, context, format}, report) {
         fragment: {module: shipModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
         primitive: {topology: 'triangle-list', cullMode: 'none'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'ship',
     });
     const plumeModule = shader(PLUME_WGSL, 'plume');
@@ -168,6 +174,7 @@ export function createRenderer({device, context, format}, report) {
         },
         primitive: {topology: 'triangle-list', cullMode: 'none'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'plume',
     });
     const rockModule = shader(ROCK_WGSL, 'rock');
@@ -184,6 +191,7 @@ export function createRenderer({device, context, format}, report) {
         fragment: {module: rockModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
         primitive: {topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'rock',
     });
     const beltModule = shader(BELT_WGSL, 'belt');
@@ -199,6 +207,7 @@ export function createRenderer({device, context, format}, report) {
         },
         primitive: {topology: 'triangle-strip'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'belt',
     });
     const dustModule = shader(DUST_WGSL, 'dust');
@@ -214,6 +223,7 @@ export function createRenderer({device, context, format}, report) {
         },
         primitive: {topology: 'triangle-strip'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'dust',
     });
     const dustBuffers = [uniform(DUST_FLOATS * 4, 'thruster dust'), uniform(DUST_FLOATS * 4, 'tailings')];
@@ -230,6 +240,7 @@ export function createRenderer({device, context, format}, report) {
         },
         primitive: {topology: 'triangle-strip'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'greater'},
+        multisample: {count: SAMPLES},
         label: 'rcs',
     });
     const rcsBuffer = uniform(RCS_FLOATS * 4, 'rcs jets');
@@ -423,7 +434,15 @@ export function createRenderer({device, context, format}, report) {
 
         const encoder = device.createCommandEncoder();
         const scene = encoder.beginRenderPass({
-            colorAttachments: [{view: targets.hdrView, loadOp: 'clear', storeOp: 'store', clearValue: {r: 0, g: 0, b: 0, a: 0}}],
+            colorAttachments: [
+                {
+                    view: targets.msaaView,
+                    resolveTarget: targets.hdrView,
+                    loadOp: 'clear',
+                    storeOp: 'discard',
+                    clearValue: {r: 0, g: 0, b: 0, a: 0},
+                },
+            ],
             depthStencilAttachment: {view: targets.depthView, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0},
         });
         scene.setPipeline(skyPipeline);
@@ -636,8 +655,17 @@ function createTargets(device, size, pipelines, shared) {
     const depth = device.createTexture({
         size: [size.width, size.height],
         format: DEPTH_FORMAT,
+        sampleCount: SAMPLES,
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
         label: 'depth',
+    });
+    // The scene renders multisampled here and resolves into hdr, which metering, bloom and the tonemap read.
+    const msaa = device.createTexture({
+        size: [size.width, size.height],
+        format: HDR_FORMAT,
+        sampleCount: SAMPLES,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        label: 'hdr msaa',
     });
     const bloom = device.createTexture({
         size: [Math.max(1, size.width >> 1), Math.max(1, size.height >> 1)],
@@ -697,6 +725,7 @@ function createTargets(device, size, pipelines, shared) {
         width: size.width,
         height: size.height,
         hdrView,
+        msaaView: msaa.createView(),
         depthView: depth.createView(),
         bloomViews,
         meterGroup,
@@ -706,6 +735,7 @@ function createTargets(device, size, pipelines, shared) {
         toneGroup,
         destroy() {
             hdr.destroy();
+            msaa.destroy();
             depth.destroy();
             bloom.destroy();
         },

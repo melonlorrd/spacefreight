@@ -26,6 +26,7 @@ import {elementsFromState, timeToRadius} from './kepler.js';
 import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
 import {createShip, jetPower, thrustAcceleration} from './ship.js';
+import {homeStation, STATIONS} from './stations.js';
 import {sameTarget, selectTarget, targetList, targetName} from './targets.js';
 import {updateHeat} from './thermal.js';
 import {START_DATE, secondsSinceJ2000, WARP_LEVELS} from './time.js';
@@ -89,6 +90,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         saveRequested: false,
         saveAvailable: false,
         notices: [],
+        menu: 'main',
     };
 }
 
@@ -104,7 +106,16 @@ export function stepGame(game, controls, realDt) {
         if (controls.cycleClass) {
             game.shipClass = CLASS_ORDER[(CLASS_ORDER.indexOf(game.shipClass) + 1) % CLASS_ORDER.length];
         }
-        if (controls.start) {
+        if (game.menu === 'explore') {
+            // Exploration: choose the station to start from, or 0 to go back.
+            if (controls.digit === 0) {
+                game.menu = 'main';
+            } else if (controls.digit !== null && controls.digit <= STATIONS.length) {
+                begin(game, 'earth', 'explore', controls.digit - 1);
+            }
+        } else if (controls.digit === 4) {
+            game.menu = 'explore';
+        } else if (controls.start) {
             begin(game, controls.start);
         }
         stepCamera(game, controls);
@@ -120,11 +131,12 @@ export function stepGame(game, controls, realDt) {
         game.saveRequested = true;
         game.events.push('Saved');
     }
-    // Enter closes an open screen, or takes a replacement ship after a loss.
-    if (controls.respawn && game.overlay) {
+    // Enter takes a replacement ship after a loss; otherwise it closes an open screen.
+    if (controls.respawn && game.ship.crashed) {
         game.overlay = null;
-    } else if (controls.respawn && game.ship.crashed) {
         respawn(game);
+    } else if (controls.respawn && game.overlay) {
+        game.overlay = null;
     }
     stepCamera(game, controls);
     if (game.paused) {
@@ -256,14 +268,17 @@ function stepSystems(game, acceleration, power, dt, extra) {
 }
 
 /**
+ * Starts a career at home, or an exploration from the station base.
  * @param {Game} game
  * @param {import('../types.js').Home} home
+ * @param {import('../types.js').GameMode} [mode]
+ * @param {number} [base]
  */
-function begin(game, home) {
-    game.career = createCareer(home, game.time);
+function begin(game, home, mode = /** @type {import('../types.js').GameMode} */ ('career'), base = homeStation(home)) {
+    game.career = createCareer(home, game.time, mode, base);
     game.started = true;
     deliverShip(game);
-    game.overlay = 'comms';
+    game.overlay = mode === 'career' ? 'comms' : 'market';
 }
 
 /**
@@ -271,7 +286,9 @@ function begin(game, home) {
  * @param {Game} game
  */
 function loseShip(game) {
-    game.career.points -= SHIP_LOSS_PENALTY;
+    if (game.career.mode === 'career') {
+        game.career.points -= SHIP_LOSS_PENALTY;
+    }
     game.career.shipsLost += 1;
     game.warpIndex = 0;
     game.autopilot.mode = 'off';
@@ -345,7 +362,9 @@ function stepPilot(game, controls, dt) {
     if (controls.dock) {
         game.events.push(toggleDock(game));
     }
-    if (controls.comms) {
+    if (controls.comms && game.career.mode === 'explore') {
+        game.events.push('No contracts while exploring');
+    } else if (controls.comms) {
         game.overlay = game.overlay === 'comms' ? (ship.docked !== null ? 'market' : null) : 'comms';
         game.page = 'main';
     }

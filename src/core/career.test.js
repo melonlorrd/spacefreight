@@ -234,6 +234,7 @@ test('bad saves are rejected with a reason', async (t) => {
     const cases = [
         ['not an object', null],
         ['wrong version', {...good, version: 99}],
+        ['unknown mode', {...good, career: {...good.career, mode: 'sandbox'}}],
         ['no time', {...good, time: 'soon'}],
         ['unknown class', {...good, shipClass: 'yacht'}],
         ['fractional credits', {...good, career: {...good.career, credits: 1.5}}],
@@ -246,4 +247,44 @@ test('bad saves are rejected with a reason', async (t) => {
         await t.test(String(name), () => assert.throws(() => restoreGame(doc)));
     }
     assert.doesNotThrow(() => restoreGame(good));
+});
+
+test('exploration: start anywhere, free berth, no penalty, a logbook, and saves that keep it', () => {
+    const game = createGame();
+    press(game, {digit: 4});
+    assert.equal(game.menu, 'explore');
+    press(game, {digit: 3});
+    assert.ok(game.started);
+    assert.equal(game.career.mode, 'explore');
+    assert.equal(game.ship.docked, 2, 'docked at Piazzi Port, Ceres');
+    assert.equal(game.overlay, 'market');
+    press(game, {});
+    assert.ok(game.career.visited.includes('Ceres'), 'Ceres is logged on arrival');
+    game.ship.reactionMass = 0;
+    press(game, {digit: 1});
+    assert.equal(game.ship.reactionMass, game.ship.kit.reactionCapacity, 'free refuel');
+    press(game, {digit: 2});
+    assert.equal(game.ship.classId, 'tug', 'a different ship, free');
+    const points = game.career.points;
+    game.ship.docked = null;
+    game.ship.crashed = 'Impact on Ceres';
+    press(game, {});
+    assert.equal(game.career.points, points, 'no penalty for a loss');
+    press(game, {respawn: true});
+    assert.equal(game.ship.docked, 2, 'back at the base station');
+    const restored = restoreGame(JSON.parse(JSON.stringify(buildSave(game))));
+    assert.equal(restored.career.mode, 'explore');
+    assert.deepEqual(restored.career.visited, game.career.visited);
+});
+
+test('a version-1 save is upgraded to a career based at home', () => {
+    const doc = JSON.parse(JSON.stringify(buildSave(docked())));
+    doc.version = 1;
+    delete doc.career.mode;
+    delete doc.career.base;
+    delete doc.career.visited;
+    const game = restoreGame(doc);
+    assert.equal(game.career.mode, 'career');
+    assert.equal(game.career.base, 0);
+    assert.deepEqual(game.career.visited, []);
 });
