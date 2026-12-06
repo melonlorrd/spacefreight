@@ -32,7 +32,7 @@ const RADIUS = 8;
 /** Column width, and the least room left between the columns for markers and notices. */
 const COLUMN = 272;
 const CENTRE_MIN = 240;
-/** Width of the hint and notice pills, px. */
+/** Greatest width of the hint and notices box, px. */
 const PILL_WIDTH = 560;
 /** Row heights: a title, a value, a value with a gauge, a section heading, a line of text. */
 const TITLE_HEIGHT = 28;
@@ -115,7 +115,7 @@ export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
         ctx.font = LABEL_FONT;
         ctx.fillStyle = FLIGHT.faint;
         ctx.textAlign = 'right';
-        ctx.fillText('F1  CONTROLS', width - EDGE, height - EDGE);
+        ctx.fillText('H  CONTROLS', width - EDGE, height - EDGE);
     }
     if (hud.alert) {
         ctx.strokeStyle = 'rgba(246, 98, 78, 0.55)';
@@ -434,7 +434,8 @@ function drawRow(ctx, row, x, y, w, palette) {
 }
 
 /**
- * The next-step hint and the notices, centred between the columns, each in its own pill.
+ * The next-step hint and the notices in one box, centred between the columns: as wide as its longest line, up to
+ * PILL_WIDTH, with the hint on top and the notices under a hairline.
  * @param {CanvasRenderingContext2D} ctx
  * @param {Hud} hud
  * @param {{left: number, right: number}} centre
@@ -442,53 +443,48 @@ function drawRow(ctx, row, x, y, w, palette) {
  * @returns {Rect[]}
  */
 function drawCentre(ctx, hud, centre, top) {
-    /** @type {Rect[]} */
-    const rects = [];
-    const mid = (centre.left + centre.right) / 2;
-    const room = centre.right - centre.left;
-    let y = top;
-    if (hud.hint) {
-        rects.push(pill(ctx, 'NEXT', hud.hint, mid, y, room, FLIGHT.title));
-        y += 34;
+    const notices = hud.notices.slice(-4);
+    if (!hud.hint && notices.length === 0) {
+        return [];
     }
-    for (const notice of hud.notices.slice(-4)) {
-        rects.push(pill(ctx, '', notice.text, mid, y, room, toneColour(FLIGHT, notice.tone)));
-        y += 30;
-    }
-    return rects;
-}
-
-/**
- * A centred rounded label: an optional tag, then text.
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} tag
- * @param {string} text
- * @param {number} mid
- * @param {number} y
- * @param {number} room
- * @param {string} colour
- * @returns {Rect}
- */
-function pill(ctx, tag, text, mid, y, room, colour) {
     ctx.font = SECTION_FONT;
-    const tagWidth = tag ? ctx.measureText(tag).width + 10 : 0;
-    // Every pill has the same width, so the stack reads as one column; text is centred in it.
-    const w = Math.min(room, PILL_WIDTH);
-    const x = mid - w / 2;
+    const tag = 'NEXT';
+    const tagWidth = ctx.measureText(tag).width + 10;
     ctx.font = VALUE_FONT;
-    const shown = fit(ctx, text, w - 2 * PAD - tagWidth);
-    const textX = mid - (ctx.measureText(shown).width + tagWidth) / 2;
-    roundedBox(ctx, x, y, w, 24, FLIGHT.fill, FLIGHT.edge, 12);
+    const room = Math.min(centre.right - centre.left, PILL_WIDTH);
+    const widest = Math.max(
+        hud.hint ? ctx.measureText(hud.hint).width + tagWidth : 0,
+        ...notices.map((n) => ctx.measureText(n.text).width),
+    );
+    const w = Math.min(room, widest + 2 * PAD);
+    const rows = (hud.hint ? 1 : 0) + notices.length;
+    const gap = hud.hint && notices.length > 0 ? 7 : 0;
+    const h = rows * 22 + gap + 10;
+    const x = (centre.left + centre.right) / 2 - w / 2;
+    roundedBox(ctx, x, top, w, h, FLIGHT.fill, FLIGHT.edge);
     ctx.textAlign = 'left';
-    if (tag) {
+    let y = top + 21;
+    if (hud.hint) {
         ctx.font = SECTION_FONT;
         ctx.fillStyle = FLIGHT.title;
-        ctx.fillText(tag, textX, y + 16);
+        ctx.fillText(tag, x + PAD, y);
+        ctx.font = VALUE_FONT;
+        ctx.fillStyle = FLIGHT.ink;
+        ctx.fillText(fit(ctx, hud.hint, w - 2 * PAD - tagWidth), x + PAD + tagWidth, y);
+        y += 22;
+        if (notices.length > 0) {
+            ctx.fillStyle = FLIGHT.edge;
+            ctx.fillRect(x + PAD, y - 13, w - 2 * PAD, 1);
+            y += gap;
+        }
     }
     ctx.font = VALUE_FONT;
-    ctx.fillStyle = tag ? FLIGHT.ink : colour;
-    ctx.fillText(shown, textX + tagWidth, y + 16);
-    return {x, y, w, h: 24};
+    for (const notice of notices) {
+        ctx.fillStyle = toneColour(FLIGHT, notice.tone);
+        ctx.fillText(fit(ctx, notice.text, w - 2 * PAD), x + PAD, y);
+        y += 22;
+    }
+    return [{x, y: top, w, h}];
 }
 
 /**

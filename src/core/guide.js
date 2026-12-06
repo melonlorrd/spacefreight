@@ -1,5 +1,5 @@
 // The first journey, as a checklist that ticks itself off from what the pilot does. The HUD shows the next step;
-// the controls card (F1) shows the whole list and can hide the hint.
+// the controls card (H) shows the whole list and can hide the hint.
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -8,14 +8,14 @@
 /** The steps, each with the test that marks it done. */
 export const STEPS = [
     {
-        text: 'Comms board (O): accept a contract (1-9)',
+        text: 'Comms board (C): accept a contract (1-9)',
         done: (/** @type {Game} */ g) => g.career.contracts.length > 0 || g.career.points > 0,
     },
     {text: 'Undock (Space)', done: (/** @type {Game} */ g) => g.ship.docked === null},
     {text: "Target the contract's body (Tab)", done: (/** @type {Game} */ g) => g.target !== null},
     {text: 'Autopilot (B), then warp (.)', done: (/** @type {Game} */ g) => g.autopilot.mode !== 'off'},
     {
-        text: 'Autoland (P), anchor (U), drill (/)',
+        text: 'Autoland (L), anchor (U), drill (/)',
         done: (/** @type {Game} */ g) => g.career.mining.sample !== null,
     },
     {text: 'Fly back, dock (Space), get paid', done: (/** @type {Game} */ g) => g.career.points > 0},

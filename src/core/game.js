@@ -111,11 +111,7 @@ export function stepGame(game, controls, realDt) {
         return;
     }
     if (controls.pause) {
-        if (game.overlay) {
-            game.overlay = null;
-        } else {
-            game.paused = !game.paused;
-        }
+        game.paused = !game.paused;
     }
     if (controls.help) {
         game.overlay = game.overlay === 'help' ? (game.ship.docked !== null ? 'market' : null) : 'help';
@@ -124,7 +120,10 @@ export function stepGame(game, controls, realDt) {
         game.saveRequested = true;
         game.events.push('Saved');
     }
-    if (controls.respawn && game.ship.crashed) {
+    // Enter closes an open screen, or takes a replacement ship after a loss.
+    if (controls.respawn && game.overlay) {
+        game.overlay = null;
+    } else if (controls.respawn && game.ship.crashed) {
         respawn(game);
     }
     stepCamera(game, controls);
@@ -389,7 +388,7 @@ function stepPilot(game, controls, dt) {
         }
         ship.hold = hold;
     }
-    if (controls.flip) {
+    if (controls.flip && !game.overlay) {
         if (pilot.mode === 'transfer') {
             disengage(game);
         }
@@ -431,11 +430,16 @@ function stepWarp(game, controls) {
     const limit = warpLimit(game);
     if (controls.warpUp) {
         if (game.warpIndex >= limit) {
-            game.events.push(limit < WARP_LEVELS.length - 1 ? 'Warp limited' : 'Maximum warp');
+            game.events.push(
+                limit < WARP_LEVELS.length - 1 ? `Warp limited to ${WARP_LEVELS[limit].toLocaleString('en-US')}x here` : 'Maximum warp',
+            );
         }
         game.warpIndex = Math.min(limit, game.warpIndex + 1);
     }
     if (controls.warpDown) {
+        if (game.warpIndex === 0) {
+            game.events.push('Minimum warp: real time');
+        }
         game.warpIndex = Math.max(0, game.warpIndex - 1);
     }
     if (game.warpIndex > limit) {

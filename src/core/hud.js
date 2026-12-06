@@ -7,7 +7,7 @@ import {describe} from './contracts.js';
 import {BLACKOUT_STRAIN} from './crew.js';
 import {SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
-import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY} from './game.js';
+import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY, warpLimit} from './game.js';
 import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
 import {nextStep, STEPS} from './guide.js';
 import {elementsFromState} from './kepler.js';
@@ -45,42 +45,57 @@ const MOON_SEPARATION = 24;
 /** Gauges warn past these fractions. */
 const CAUTION_AT = 0.85;
 
-/** The controls card: every key, grouped by what it is for. */
+/** The controls card: one action a row, its key on the left, grouped by what it is for. */
 const CONTROLS = [
     [
         'FLYING',
         [
-            ['W S  A D  Q E', 'pitch, yaw, roll'],
-            ['Shift Ctrl  Z X', 'throttle up, down / full, cut'],
-            ['I K  J L  H N', 'RCS: fore aft, left right, up down'],
-            ['T  1–8  F', 'SAS / attitude holds / flip'],
-            ['R  G', 'radiators / landing gear'],
+            ['W  S', 'pitch: nose down, up'],
+            ['A  D', 'yaw: left, right'],
+            ['Q  E', 'roll: left, right'],
+            ['R  F', 'throttle up, down (hold)'],
+            ['Z  X', 'full throttle, cut'],
+            ['Shift +', 'RCS: W S up down · A D left right · R F fore aft'],
+            ['T', 'SAS on, off'],
+            ['1 – 8', 'hold prograde, retro, normal, anti-normal, radial out, in, target, away'],
+            ['9', 'flip: point the drive the other way'],
+            ['G', 'landing gear'],
+            ['K', 'radiators out, in'],
         ],
     ],
     [
         'NAVIGATING',
         [
-            ['Tab  `', 'next, previous target'],
-            ['B  N  Y', 'autopilot / its acceleration / its plan'],
-            ['P  U', 'autoland / anchor to the surface'],
+            ['Tab', 'next target (Shift + Tab: previous)'],
+            ['B', 'autopilot to the target, on or off'],
+            ['N', 'autopilot acceleration'],
+            ['Y', 'autopilot plan: fastest, longer, economy'],
+            ['L', 'autoland on the small body below'],
+            ['U', 'anchor to the surface, or let go'],
             [',  .', 'time warp down, up'],
         ],
     ],
     [
         'WORK',
         [
-            ['Space', 'dock or undock; come alongside a disabled ship'],
-            ['O', 'comms board: contracts and offers'],
-            ['/', 'core sample, then start or stop the drill'],
+            ['Space', 'dock, undock, or come alongside a disabled ship'],
+            ['C', 'comms board: offers and contracts'],
+            ['/', 'core sample, then drill on, off'],
         ],
     ],
     [
         'VIEW AND GAME',
         [
-            ['V  M  [ ]', 'cockpit / nav map / camera focus'],
-            ['Drag  Scroll', 'orbit and zoom the camera'],
-            ['Esc  F2  F4', 'pause or close / save / sound'],
-            ['Enter', 'take a replacement ship'],
+            ['V', 'cockpit or outside view'],
+            ['M', 'nav map'],
+            ['[  ]', 'camera focus: previous, next body'],
+            ['Drag', 'turn the camera, or look around the cockpit'],
+            ['Scroll', 'zoom the camera'],
+            ['P', 'pause'],
+            ['Shift + P', 'save'],
+            ['Shift + M', 'sound on, off'],
+            ['H', 'this card'],
+            ['Enter', 'close a screen, or take a replacement ship'],
         ],
     ],
 ];
@@ -132,7 +147,7 @@ export function buildHud(game) {
             left: [
                 {label: '', value: formatDate(game.time)},
                 {
-                    label: 'WARP',
+                    label: `WARP  ${WARP_LEVELS[0]}x–${WARP_LEVELS[warpLimit(game)].toLocaleString('en-US')}x`,
                     value: `${warp.toLocaleString('en-US')}x${mode ? ` ${mode}` : ''}`,
                     tone: mode === 'BURN' ? 'caution' : 'normal',
                 },
@@ -174,7 +189,7 @@ function bannerOf(game) {
     if (ship.crashed) {
         return {
             title: 'SHIP LOST',
-            lines: [ship.crashed, `-${SHIP_LOSS_PENALTY} standing points`, 'Press Enter for a replacement ship'],
+            lines: [ship.crashed, `-${SHIP_LOSS_PENALTY} standing points`, 'Enter: take a replacement ship'],
             tone: 'warning',
         };
     }
@@ -182,7 +197,7 @@ function bannerOf(game) {
         return {title: 'PILOT BLACKED OUT', lines: ['The autopilot is holding'], tone: 'warning'};
     }
     if (game.paused) {
-        return {title: 'PAUSED', lines: ['Esc to resume'], tone: 'normal'};
+        return {title: 'PAUSED', lines: ['P to resume'], tone: 'normal'};
     }
     return null;
 }
@@ -465,7 +480,7 @@ function startScreen(game) {
             {key: '2', text: 'Start at Hall Dock', detail: 'Mars'},
             ...(game.saveAvailable ? [{key: '3', text: 'Continue the saved career'}] : []),
         ],
-        footer: 'F1 in flight shows every control',
+        footer: 'H in flight shows every control',
     };
 }
 
@@ -493,7 +508,7 @@ function screenOf(game) {
                 {gap: true},
                 {key: '1', text: career.guide.hidden ? 'Show the next-step hint' : 'Hide the next-step hint'},
             ],
-            footer: 'F1 or Esc close',
+            footer: 'H or Enter close',
         };
     }
     if (game.overlay === 'comms') {
@@ -516,7 +531,7 @@ function screenOf(game) {
                 ...(heard.length === 0 ? [{text: 'Nothing heard yet', tone: /** @type {Tone} */ ('dim')}] : []),
                 ...(coming > 0 ? [{text: `${coming} more on their way at the speed of light`, tone: /** @type {Tone} */ ('dim')}] : []),
             ],
-            footer: 'Number to accept · O close',
+            footer: 'Number to accept · C or Enter close',
         };
     }
     const station = game.ship.docked;
@@ -566,7 +581,7 @@ function screenOf(game) {
             ...(s.shipyard ? [{key: '5', text: 'Shipyard'}] : []),
             {key: '6', text: 'Pay off debt', detail: `${career.debt.toLocaleString('en-US')} cr`},
         ],
-        footer: 'Space undock · O comms board · Esc close',
+        footer: 'Space undock · C comms board · Enter close',
     };
 }
 

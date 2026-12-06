@@ -1,6 +1,6 @@
 # Game design
 
-Space Freight is a hard-SF flight sim in the browser. You are a contract pilot for a mining outfit in the 23rd century. You fly real ships along real orbits through a true-scale solar system, then land on an asteroid, mine it and haul the ore to whoever pays best.
+SpaceFreight is a hard-SF flight sim in the browser. You are a contract pilot for a mining outfit in the 23rd century. You fly real ships along real orbits through a true-scale solar system, then land on an asteroid, mine it and haul the ore to whoever pays best.
 
 The visual and emotional target is cinematic hard-SF: heavy industrial ships, hard sunlight, black shadows, long fusion plumes, and the quiet of a burn that lasts for days. All names, characters, ships, factions and designs are original to this game. Only the physics and the real solar system are borrowed from the universe.
 

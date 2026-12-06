@@ -27,14 +27,15 @@ export function createInput(surface) {
     const padState = {held: /** @type {boolean[]} */ ([])};
 
     window.addEventListener('keydown', (event) => {
-        if (event.metaKey) {
+        // Browser and system shortcuts pass through untouched.
+        if (event.metaKey || event.ctrlKey || event.altKey) {
             return;
         }
         if (!event.repeat) {
             pressed.add(event.code);
         }
         held.add(event.code);
-        if (['Tab', 'Space', 'Slash', 'F1', 'F2', 'F4'].includes(event.code) || event.code.startsWith('Arrow')) {
+        if (['Tab', 'Space', 'Slash', 'Quote'].includes(event.code) || event.code.startsWith('Arrow')) {
             event.preventDefault();
         }
     });
@@ -103,14 +104,17 @@ export function createInput(surface) {
         /** @returns {Controls} */
         read() {
             const pad = readGamepad(padState);
+            // Shift turns the rotation keys into RCS translation: W S up and down, A D left and right, R F fore and aft.
+            const shift = held.has('ShiftLeft') || held.has('ShiftRight');
+            const turn = shift ? 0 : 1;
             /** @type {Controls} */
             const controls = {
                 // Body axes: +z nose, +y up, +x left. W pitches the nose down, A yaws it left, E rolls right.
-                pitch: axis('KeyW') - axis('KeyS'),
-                yaw: axis('KeyA') - axis('KeyD'),
-                roll: axis('KeyE') - axis('KeyQ'),
-                throttleUp: held.has('ShiftLeft') || held.has('ShiftRight'),
-                throttleDown: held.has('ControlLeft') || held.has('ControlRight'),
+                pitch: (axis('KeyW') - axis('KeyS')) * turn,
+                yaw: (axis('KeyA') - axis('KeyD')) * turn,
+                roll: (axis('KeyE') - axis('KeyQ')) * turn,
+                throttleUp: !shift && held.has('KeyR'),
+                throttleDown: !shift && held.has('KeyF'),
                 throttleFull: once('KeyZ'),
                 throttleCut: once('KeyX'),
                 toggleSas: once('KeyT'),
@@ -119,7 +123,7 @@ export function createInput(surface) {
                 focusNext: once('BracketRight'),
                 focusPrev: once('BracketLeft'),
                 toggleView: once('KeyV'),
-                pause: once('Escape'),
+                pause: !shift && once('KeyP'),
                 respawn: once('Enter'),
                 orbitDx: -dragX * DRAG_SPEED,
                 orbitDy: dragY * DRAG_SPEED,
@@ -127,30 +131,29 @@ export function createInput(surface) {
                 start: once('Digit1') ? 'earth' : once('Digit2') ? 'mars' : null,
                 cycleClass: once('KeyC'),
                 digit: digitKey(),
-                flip: once('KeyF'),
-                targetNext: once('Tab'),
-                targetPrev: once('Backquote'),
+                flip: once('Digit9'),
+                targetNext: !shift && once('Tab'),
+                targetPrev: shift && once('Tab'),
                 autopilot: once('KeyB'),
                 accelNext: once('KeyN'),
                 stretchNext: once('KeyY'),
-                map: once('KeyM'),
-                radiators: once('KeyR'),
-                // RCS translation in the body frame: J/L left and right (+x is left), H/N up and down, I/K fore and aft.
-                translate: [axis('KeyJ') - axis('KeyL'), axis('KeyH') - axis('KeyN'), axis('KeyI') - axis('KeyK')],
+                map: !shift && once('KeyM'),
+                radiators: once('KeyK'),
+                translate: shift ? [axis('KeyA') - axis('KeyD'), axis('KeyW') - axis('KeyS'), axis('KeyR') - axis('KeyF')] : [0, 0, 0],
                 gear: once('KeyG'),
                 anchor: once('KeyU'),
-                land: once('KeyP'),
+                land: once('KeyL'),
                 dock: once('Space'),
-                comms: once('KeyO'),
+                comms: once('KeyC'),
                 mine: once('Slash'),
-                save: once('F2'),
+                save: shift && once('KeyP'),
                 resume: once('Digit3'),
-                help: once('F1'),
+                help: once('KeyH'),
             };
             if (pad) {
                 mergeGamepad(controls, pad);
             }
-            muteRequested = muteRequested || once('F4');
+            muteRequested = muteRequested || (shift && once('KeyM'));
             pressed.clear();
             dragX = 0;
             dragY = 0;
