@@ -5,7 +5,7 @@ import {noControls, orbiting} from '../testing.js';
 import {alarms} from './alarms.js';
 import {LEASE_PAYMENT, START_CREDITS} from './career.js';
 import {createGame, stepGame} from './game.js';
-import {guidePanel} from './guide.js';
+import {nextStep, STEPS} from './guide.js';
 import {priceOf, UPGRADES} from './market.js';
 import {between} from './math/quat.js';
 import {buildSave, restoreGame} from './save.js';
@@ -159,8 +159,11 @@ test('the guide ticks off steps as they happen, and alarms stay quiet when docke
     assert.ok(game.career.guide.done.includes(0), 'accepting a contract ticks the first step');
     press(game, {dock: true});
     assert.ok(game.career.guide.done.includes(1), 'undocking ticks the second');
-    press(game, {guide: true});
-    assert.equal(guidePanel(game), null, 'F1 hides it');
+    assert.equal(nextStep(game), STEPS[2].text, 'the hint names the next step');
+    press(game, {help: true});
+    assert.equal(game.overlay, 'help');
+    press(game, {digit: 1});
+    assert.equal(nextStep(game), null, 'the controls card hides it');
 });
 
 test('rescue and tow: come alongside, take the crew or the tow, deliver to the client', async (t) => {

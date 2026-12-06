@@ -201,6 +201,13 @@ export function mineAction(game) {
  * @param {number} digit 0 to 9
  */
 export function screenChoice(game, digit) {
+    if (game.overlay === 'help') {
+        if (digit !== 1) {
+            return null;
+        }
+        game.career.guide.hidden = !game.career.guide.hidden;
+        return game.career.guide.hidden ? 'Next-step hint hidden' : 'Next-step hint shown';
+    }
     if (game.overlay === 'comms') {
         return digit >= 1 ? acceptOffer(game, digit - 1) : null;
     }

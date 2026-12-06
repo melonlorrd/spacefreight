@@ -17,13 +17,22 @@ function started(home = 'earth') {
     return orbiting(game);
 }
 
-/** @param {import('../types.js').Hud} hud */
+/**
+ * Every string the HUD would draw.
+ * @param {import('../types.js').Hud} hud
+ */
 function allText(hud) {
+    const rows = [...hud.left, ...hud.right].flatMap((p) => [p.title, ...p.rows.map((r) => JSON.stringify(r))]);
     return [
-        ...hud.lines.top,
-        ...hud.lines.left,
-        ...hud.lines.right,
-        ...hud.lines.center,
+        ...hud.status.left.map((s) => `${s.label} ${s.value}`),
+        ...hud.status.right.map((s) => `${s.label} ${s.value}`),
+        hud.hint ?? '',
+        ...hud.notices.map((n) => n.text),
+        ...(hud.banner ? [hud.banner.title, ...hud.banner.lines] : []),
+        ...rows,
+        ...(hud.screen
+            ? [hud.screen.title, hud.screen.subtitle ?? '', hud.screen.footer, ...hud.screen.rows.map((r) => JSON.stringify(r))]
+            : []),
         ...hud.markers.flatMap((m) => [m.label, m.detail]),
     ].join('\n');
 }
@@ -167,6 +176,28 @@ test('the HUD has no broken values in any state', async (t) => {
                 game.ship.velocity = game.ship.velocity.map((v) => v * 1.01 + 2e4);
                 game.ship.throttle = 1;
                 game.camera.focus = 6;
+                return game;
+            },
+        ],
+        ...['help', 'comms', 'market'].map((overlay) => [
+            `${overlay} screen`,
+            () => {
+                const game = createGame();
+                stepGame(game, noControls({start: 'earth'}), FRAME);
+                game.overlay = /** @type {any} */ (overlay);
+                return game;
+            },
+        ]),
+        [
+            'worn, laden, towing, under contract',
+            () => {
+                const game = started();
+                game.ship.condition.drive = 0.4;
+                game.ship.cargo.water = 5000;
+                game.ship.cargoMass = 5000;
+                game.ship.towMass = 300_000;
+                stepGame(game, noControls({comms: true}), FRAME);
+                stepGame(game, noControls({digit: 1}), FRAME);
                 return game;
             },
         ],

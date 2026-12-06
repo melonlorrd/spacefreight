@@ -1,4 +1,4 @@
-// What the HUD shows this frame, as finished strings and screen markers.
+// What the HUD shows this frame, as finished strings and screen markers, sorted into the places they belong.
 
 import {alarms} from './alarms.js';
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
@@ -9,7 +9,7 @@ import {SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY} from './game.js';
 import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
-import {guidePanel} from './guide.js';
+import {nextStep, STEPS} from './guide.js';
 import {elementsFromState} from './kepler.js';
 import {orbitPath} from './map.js';
 import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market.js';
@@ -26,17 +26,64 @@ import {AU, DEG, G0} from './units.js';
  * @typedef {import('../types.js').Game} Game
  * @typedef {import('../types.js').Hud} Hud
  * @typedef {import('../types.js').Marker} Marker
+ * @typedef {import('../types.js').Panel} Panel
+ * @typedef {import('../types.js').Row} Row
+ * @typedef {import('../types.js').Screen} Screen
+ * @typedef {import('../types.js').ScreenRow} ScreenRow
+ * @typedef {import('../types.js').Tone} Tone
  */
 
 /** Bodies drawn larger than this many pixels need no bracket. */
 const BRACKET_LIMIT = 6;
-/** Marker labels: offset right of the bracket, a character's width and the two lines' height, px (10 px monospace). */
+/** Marker labels: offset right of the bracket, a character's width and the two lines' height, px (11 px monospace). */
 const LABEL_OFFSET = 10;
-const LABEL_CHAR = 6.2;
+const LABEL_CHAR = 6.8;
 const LABEL_TOP = 16;
-const LABEL_BOTTOM = 9;
+const LABEL_BOTTOM = 10;
 /** A moon closer than this many pixels to its planet on screen is left unlabelled. */
 const MOON_SEPARATION = 24;
+/** Gauges warn past these fractions. */
+const CAUTION_AT = 0.85;
+
+/** The controls card: every key, grouped by what it is for. */
+const CONTROLS = [
+    [
+        'FLYING',
+        [
+            ['W S  A D  Q E', 'pitch, yaw, roll'],
+            ['Shift Ctrl  Z X', 'throttle up, down / full, cut'],
+            ['I K  J L  H N', 'RCS: fore aft, left right, up down'],
+            ['T  1–8  F', 'SAS / attitude holds / flip'],
+            ['R  G', 'radiators / landing gear'],
+        ],
+    ],
+    [
+        'NAVIGATING',
+        [
+            ['Tab  `', 'next, previous target'],
+            ['B  N  Y', 'autopilot / its acceleration / its plan'],
+            ['P  U', 'autoland / anchor to the surface'],
+            [',  .', 'time warp down, up'],
+        ],
+    ],
+    [
+        'WORK',
+        [
+            ['Space', 'dock or undock; come alongside a disabled ship'],
+            ['O', 'comms board: contracts and offers'],
+            ['/', 'core sample, then start or stop the drill'],
+        ],
+    ],
+    [
+        'VIEW AND GAME',
+        [
+            ['V  M  [ ]', 'cockpit / nav map / camera focus'],
+            ['Drag  Scroll', 'orbit and zoom the camera'],
+            ['Esc  F2  F4', 'pause or close / save / sound'],
+            ['Enter', 'take a replacement ship'],
+        ],
+    ],
+];
 
 /**
  * @param {Game} game
@@ -44,33 +91,122 @@ const MOON_SEPARATION = 24;
  */
 export function buildHud(game) {
     const pose = cameraPose(game);
-    const view = game.view;
     if (!game.started) {
         return {
-            lines: {
-                top: [formatDate(game.time)],
-                left: [],
-                right: [],
-                center: [
-                    'KESSLER-VARGA EXTRACTION COMBINE',
-                    'CONTRACT PILOT ASSIGNMENT',
-                    '',
-                    `C  Ship: ${SHIP_CLASSES[game.shipClass].name}`,
-                    '',
-                    '1  Start at Tsiolkovsky Yard, Earth',
-                    '2  Start at Hall Dock, Mars',
-                    ...(game.saveAvailable ? ['3  Continue the saved career'] : []),
-                ],
-                help: [],
-            },
-            panels: [],
+            status: {left: [{label: '', value: formatDate(game.time)}], right: []},
+            hint: null,
+            notices: [],
+            banner: null,
+            left: [],
+            right: [],
             markers: declutter(bodyMarkers(game, pose)),
             paths: [],
             view: game.camera.view,
             alert: false,
-            screen: null,
+            screen: startScreen(game),
         };
     }
+    const ship = game.ship;
+    const warp = WARP_LEVELS[game.warpIndex];
+    const mode = ship.throttle > 0 && warp > 1 ? 'BURN' : warp >= RAILS_WARP ? 'RAILS' : warp > 1 ? 'WARP' : '';
+    const caution = alarms(game);
+    const warning = caution.some((a) => a.level === 'warning');
+    const right = [
+        ...(caution.length > 0
+            ? [
+                  {
+                      title: warning ? 'MASTER WARNING' : 'MASTER CAUTION',
+                      tone: /** @type {Tone} */ (warning ? 'warning' : 'caution'),
+                      rows: caution.map((a) => ({text: a.text, tone: /** @type {Tone} */ (a.level)})),
+                  },
+              ]
+            : []),
+        ...targetPanels(game),
+        ...surfacePanel(game),
+        ...contractsPanel(game),
+    ];
+    const markers = [...bodyMarkers(game, pose), ...shipMarkers(game, pose)];
+    const career = game.career;
+    return {
+        status: {
+            left: [
+                {label: '', value: formatDate(game.time)},
+                {
+                    label: 'WARP',
+                    value: `${warp.toLocaleString('en-US')}x${mode ? ` ${mode}` : ''}`,
+                    tone: mode === 'BURN' ? 'caution' : 'normal',
+                },
+            ],
+            right: [
+                {label: 'CREDITS', value: `${career.credits.toLocaleString('en-US')} cr`},
+                {
+                    label: 'DEBT',
+                    value: career.debt > 0 ? `${career.debt.toLocaleString('en-US')} cr` : 'paid off',
+                    tone: career.debt > 0 ? 'normal' : 'good',
+                },
+                {label: 'POINTS', value: String(career.points), tone: career.points < 0 ? 'caution' : 'normal'},
+                {label: 'LOST', value: String(career.shipsLost)},
+                {label: 'CAM', value: cameraName(game)},
+            ],
+        },
+        hint: ship.crashed ? null : nextStep(game),
+        notices: game.notices
+            .map((n) => ({text: n.text, tone: /** @type {Tone} */ ('normal')}))
+            .concat(warp >= BURN_WARP && ship.throttle > 0 ? [{text: 'Long burn under warp', tone: 'caution'}] : []),
+        banner: bannerOf(game),
+        left: [...flightPanels(game), systemsPanel(game)],
+        right,
+        markers: declutter(markers),
+        paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
+        view: game.camera.view,
+        alert: Boolean(ship.crashed) || warning,
+        screen: screenOf(game),
+    };
+}
+
+/**
+ * A large message across the middle for things that stop the flight: a lost ship, a blackout, a pause.
+ * @param {Game} game
+ * @returns {Hud['banner']}
+ */
+function bannerOf(game) {
+    const ship = game.ship;
+    if (ship.crashed) {
+        return {
+            title: 'SHIP LOST',
+            lines: [ship.crashed, `-${SHIP_LOSS_PENALTY} standing points`, 'Press Enter for a replacement ship'],
+            tone: 'warning',
+        };
+    }
+    if (ship.blackout) {
+        return {title: 'PILOT BLACKED OUT', lines: ['The autopilot is holding'], tone: 'warning'};
+    }
+    if (game.paused) {
+        return {title: 'PAUSED', lines: ['Esc to resume'], tone: 'normal'};
+    }
+    return null;
+}
+
+/** @param {Game} game */
+function cameraName(game) {
+    const focus = game.camera.focus === SHIP_FOCUS ? 'SHIP' : game.bodies[game.camera.focus].name.toUpperCase();
+    const view =
+        game.camera.view === 'external'
+            ? game.camera.focus === SHIP_FOCUS
+                ? game.camera.chase
+                    ? 'CHASE'
+                    : 'ORBIT'
+                : ''
+            : game.camera.view.toUpperCase();
+    return `${focus} ${view}`.trim();
+}
+
+/**
+ * The orbit, and the drive with its propellants.
+ * @param {Game} game
+ * @returns {Panel[]}
+ */
+function flightPanels(game) {
     const ship = game.ship;
     const cls = SHIP_CLASSES[ship.classId];
     const central = dominantBody(game.bodies, game.states, ship.position);
@@ -81,267 +217,105 @@ export function buildHud(game) {
     const mu = effectiveMu(game.bodies, game.states, central, ship.position);
     // Inclination is measured to the central body's equator; the Sun's is close enough to the ecliptic.
     const orbit = elementsFromState(mulVecTransposed([0, 0, 0], state.axes, r), mulVecTransposed([0, 0, 0], state.axes, v), mu);
-    const speed = Math.hypot(v[0], v[1], v[2]);
-    const warp = WARP_LEVELS[game.warpIndex];
-    const mode = ship.throttle > 0 && warp > 1 ? 'BURN' : warp >= RAILS_WARP ? 'RAILS' : warp > 1 ? 'WARP' : '';
-    const left = [
-        cls.name.toUpperCase(),
-        `SOI    ${body.name.toUpperCase()}`,
-        `ALT    ${formatDistance(altitude(body, state, ship.position))}`,
-        `SPD    ${formatSpeed(speed)}`,
-        `PE     ${formatDistance(orbit.periapsis - body.radius)}`,
-        `AP     ${Number.isFinite(orbit.apoapsis) ? formatDistance(orbit.apoapsis - body.radius) : 'ESCAPE'}`,
-        `ECC    ${orbit.e.toFixed(4)}   INC ${(orbit.i / DEG).toFixed(2)}°`,
-        `PERIOD ${Number.isFinite(orbit.period) ? formatDuration(orbit.period) : '--'}`,
-        '',
-        `THR    ${(ship.throttle * 100).toFixed(0).padStart(3)}%   ${thrustG(ship).toFixed(2)} g`,
-        `JET    ${formatPower(jetPower(ship))}`,
-        `DV     ${formatSpeed(deltaV(ship))}`,
-        `REACT  ${(ship.reactionMass / 1000).toFixed(1)} t${cls.drive === 'fusion' ? `   FUEL ${(ship.fusionFuel / 1000).toFixed(2)} t` : ''}`,
-        `RCS    ${ship.rcsGas.toFixed(0)} kg   HOLD ${ship.hold.toUpperCase()}${ship.sas ? '' : '  SAS OFF'}`,
-    ];
-    const focus = game.camera.focus === SHIP_FOCUS ? 'SHIP' : game.bodies[game.camera.focus].name.toUpperCase();
-    const viewName =
-        game.camera.view === 'external'
-            ? game.camera.focus === SHIP_FOCUS
-                ? game.camera.chase
-                    ? 'CHASE'
-                    : 'ORBIT'
-                : ''
-            : game.camera.view.toUpperCase();
-    const right = [
-        `CAM    ${focus} ${viewName}`.trimEnd(),
-        `RANGE  ${formatDistance(game.camera.distance)}`,
-        `SUN    ${(Math.hypot(...ship.position) / AU).toFixed(4)} AU`,
-        '',
-        `POINTS ${game.career.points}`,
-        `LOST   ${game.career.shipsLost}`,
-    ];
-    const caution = alarms(game);
-    const guide = guidePanel(game);
-    const panels = [
-        ...(caution.length > 0
-            ? [{title: caution.some((a) => a.level === 'warning') ? 'MASTER WARNING' : 'MASTER CAUTION', lines: caution.map((a) => a.text)}]
-            : []),
-        ...(guide ? [guide] : []),
-        careerPanel(game),
-        systemsPanel(game),
-        ...surfacePanel(game),
-        ...targetPanels(game),
-    ];
-    const center = [...game.notices.map((n) => n.text), ...game.events];
-    if (ship.crashed) {
-        center.unshift(
-            `SHIP LOST: ${ship.crashed.toUpperCase()}`,
-            `-${SHIP_LOSS_PENALTY} standing points`,
-            '',
-            'Press Enter for a replacement ship',
-        );
-    }
-    if (ship.blackout) {
-        center.unshift('PILOT BLACKED OUT: AUTOPILOT HOLDING');
-    }
-    if (game.paused) {
-        center.unshift('PAUSED');
-    }
-    if (warp >= BURN_WARP && ship.throttle > 0) {
-        center.push('Long burn under warp');
-    }
-    const markers = bodyMarkers(game, pose);
-    const shipOnScreen = project(pose, view, ship.position);
-    if (shipOnScreen && game.camera.focus !== SHIP_FOCUS) {
-        markers.push({x: shipOnScreen.x, y: shipOnScreen.y, label: 'SHIP', detail: formatDistance(shipOnScreen.depth), kind: 'ship'});
-    }
-    if (game.target) {
-        const p = [0, 0, 0];
-        targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
-        const at = project(pose, view, p);
-        if (
-            at &&
-            (game.target.kind === 'station' ||
-                game.target.kind === 'wreck' ||
-                (game.target.kind === 'body' && game.bodies[game.target.index].kind === 'asteroid'))
-        ) {
-            markers.push({
-                x: at.x,
-                y: at.y,
-                label: targetName(game, game.target).toUpperCase(),
-                detail: formatDistance(at.depth),
-                kind: 'ship',
-            });
-        }
-    }
-    if (speed > 0 && game.camera.view !== 'map') {
-        for (const [sign, kind] of /** @type {const} */ ([
-            [1, 'prograde'],
-            [-1, 'retrograde'],
-        ])) {
-            const far = pose.eye.map((e, k) => e + ((sign * v[k]) / speed) * 1e9);
-            const at = project(pose, view, far);
-            if (at) {
-                markers.push({x: at.x, y: at.y, label: '', detail: '', kind});
-            }
-        }
-    }
-    return {
-        lines: {
-            top: [`${formatDate(game.time)}`, `WARP ${warp.toLocaleString('en-US')}x ${mode}`],
-            left,
-            right,
-            center,
-            help: HELP_LINES,
+    const full = ship.exhaustVelocity * Math.log((ship.dryMass + ship.kit.reactionCapacity) / ship.dryMass);
+    const dv = deltaV(ship);
+    return [
+        {
+            title: `ORBIT  ·  ${body.name.toUpperCase()}`,
+            rows: [
+                measure('ALTITUDE', formatDistance(altitude(body, state, ship.position))),
+                measure('SPEED', formatSpeed(Math.hypot(v[0], v[1], v[2]))),
+                measure('PERIAPSIS', formatDistance(orbit.periapsis - body.radius)),
+                Number.isFinite(orbit.apoapsis)
+                    ? measure('APOAPSIS', formatDistance(orbit.apoapsis - body.radius))
+                    : {label: 'APOAPSIS', value: 'ESCAPE', tone: 'caution'},
+                {label: 'ECC / INC', value: `${orbit.e.toFixed(4)} / ${(orbit.i / DEG).toFixed(2)}°`},
+                {label: 'PERIOD', value: Number.isFinite(orbit.period) ? formatDuration(orbit.period) : '--'},
+            ],
         },
-        panels,
-        markers: declutter(markers),
-        paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
-        view: game.camera.view,
-        alert: Boolean(ship.crashed) || caution.some((a) => a.level === 'warning'),
-        screen: screenOf(game),
-    };
-}
-
-const HELP_LINES = [
-    'TAB target · B autopilot · N accel · Y plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp',
-    'IJKL HN RCS translate · P autoland · G gear · U anchor · / sample and drill · SPACE dock · O comms · F2 save · F1 guide · F4 mute',
-];
-
-/**
- * Money, the lease, the hold and the mining state.
- * @param {Game} game
- */
-function careerPanel(game) {
-    const career = game.career;
-    const ship = game.ship;
-    const mining = career.mining;
-    const hold = ['water', 'nickel-iron', 'pgm', 'freight']
-        .filter((k) => ship.cargo[/** @type {keyof import('../types.js').Cargo} */ (k)] > 0)
-        .map((k) => `${k} ${formatMass(ship.cargo[/** @type {keyof import('../types.js').Cargo} */ (k)])}`)
-        .join(', ');
-    const drill = mining.drilling
-        ? 'DRILLING'
-        : mining.sample
-          ? `sample ${mining.sample.body} grade ${mining.sample.grade.toFixed(2)}`
-          : 'no sample';
-    const survey = mining.survey ? `   survey ${Math.round((100 * mining.survey.progress) / SURVEY_TIME)}%` : '';
-    return {
-        title: 'CAREER',
-        lines: [
-            `CREDITS ${career.credits.toLocaleString('en-US')} cr   DEBT ${career.debt.toLocaleString('en-US')} cr`,
-            career.debt > 0 ? `LEASE   next payment ${formatDate(career.nextPayment).slice(0, 10)}` : 'LEASE   paid off: the ship is yours',
-            `HOLD    ${formatMass(ship.cargoMass)} of ${formatMass(ship.kit.cargoCapacity)}${hold ? `: ${hold}` : ''}`,
-            ...(ship.towMass > 0 ? [`TOW     ${formatMass(ship.towMass)} in tow`] : []),
-            `MINING  ${drill}${survey}   CONTRACTS ${career.contracts.length}`,
-        ],
-    };
-}
-
-/**
- * The comms board or the docked station's market, as a central screen.
- * @param {Game} game
- * @returns {{title: string, lines: string[]} | null}
- */
-function screenOf(game) {
-    const career = game.career;
-    if (game.overlay === 'comms') {
-        const heard = career.offers.filter((o) => o.arrives <= game.time);
-        const coming = career.offers.length - heard.length;
-        return {
-            title: 'COMMS BOARD',
-            lines: [
-                'HELD',
-                ...(career.contracts.length > 0
-                    ? career.contracts.map((c) => `   ${describe(c)}: due ${formatDuration(c.deadline - game.time)}`)
-                    : ['   none']),
-                '',
-                'OFFERS (number key to accept)',
-                ...heard
-                    .slice(0, 9)
-                    .map(
-                        (o, i) =>
-                            `${i + 1}  ${describe(o)}: ${o.pay.toLocaleString('en-US')} cr, ${o.points} pts, ${formatDuration(o.deadline - game.time)}`,
-                    ),
-                ...(coming > 0 ? [`   ${coming} more on their way at the speed of light`] : []),
-                '',
-                'O close',
+        {
+            title: `DRIVE  ·  ${cls.name.toUpperCase()}`,
+            rows: [
+                {label: 'THROTTLE', value: (ship.throttle * 100).toFixed(0), unit: '%', gauge: ship.throttle},
+                {label: 'ACCEL', value: thrustG(ship).toFixed(2), unit: 'g'},
+                measure('JET POWER', formatPower(jetPower(ship))),
+                {...measure('DELTA-V', formatSpeed(dv)), gauge: dv / full, tone: dv < 0.1 * full ? 'caution' : 'normal'},
+                {
+                    label: 'REACTION',
+                    value: (ship.reactionMass / 1000).toFixed(1),
+                    unit: 't',
+                    gauge: ship.reactionMass / ship.kit.reactionCapacity,
+                },
+                ...(cls.drive === 'fusion' ? [{label: 'FUSION FUEL', value: (ship.fusionFuel / 1000).toFixed(2), unit: 't'}] : []),
+                {
+                    label: 'RCS',
+                    value: ship.rcsGas.toLocaleString('en-US', {maximumFractionDigits: 0}),
+                    unit: 'kg',
+                    gauge: ship.rcsGas / cls.rcsGas,
+                    tone: ship.rcsGas < 0.1 * cls.rcsGas ? 'caution' : 'normal',
+                },
+                {label: 'ATTITUDE', value: `${ship.hold.toUpperCase()}${ship.sas ? '' : ' · SAS OFF'}`, tone: ship.sas ? 'normal' : 'dim'},
             ],
-        };
-    }
-    const station = game.ship.docked;
-    if (game.overlay !== 'market' || station === null) {
-        return null;
-    }
-    const s = STATIONS[station];
-    if (game.page === 'upgrades') {
-        return {
-            title: `${s.name.toUpperCase()}: UPGRADES`,
-            lines: [
-                ...UPGRADES.map(
-                    (u, i) =>
-                        `${i + 1}  ${u.name}: ${game.ship.upgrades.includes(u.id) ? 'fitted' : `${u.price.toLocaleString('en-US')} cr`}`,
-                ),
-                '',
-                '0 back',
-            ],
-        };
-    }
-    if (game.page === 'ships') {
-        return {
-            title: `${s.name.toUpperCase()}: SHIPYARD`,
-            lines: [
-                .../** @type {const} */ (['tug', 'hauler', 'torch']).map(
-                    (id, i) => `${i + 1}  ${SHIP_CLASSES[id].name}: ${SHIP_PRICES[id].toLocaleString('en-US')} cr`,
-                ),
-                career.debt > 0 ? '   Pay off the lease before buying a ship' : '',
-                '',
-                '0 back',
-            ].filter((line) => line !== ''),
-        };
-    }
-    const refuel = refuelQuote(game);
-    return {
-        title: s.name.toUpperCase(),
-        lines: [
-            s.role,
-            `Prices: water ${priceOf(game, station, 'water')} cr/t, nickel-iron ${priceOf(game, station, 'nickel-iron')} cr/t, PGM ${Math.round(priceOf(game, station, 'pgm') / 1000).toLocaleString('en-US')} cr/kg`,
-            '',
-            `1  Sell the hold (${formatMass(game.ship.cargoMass - game.ship.cargo.freight)})`,
-            `2  Refuel and resupply: ${refuel.cost.toLocaleString('en-US')} cr`,
-            `3  Repair everything: ${repairQuote(game).toLocaleString('en-US')} cr`,
-            '4  Upgrades',
-            ...(s.shipyard ? ['5  Shipyard'] : []),
-            `6  Pay off debt (${career.debt.toLocaleString('en-US')} cr)`,
-            '',
-            'SPACE undock · O comms board · ESC close',
-        ],
-    };
-}
-
-/** @param {number} kg */
-function formatMass(kg) {
-    return kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg.toFixed(1)} kg`;
+        },
+    ];
 }
 
 /**
- * Hull heat, crew and life support.
+ * Heat, crew, condition, cargo and mining.
  * @param {Game} game
+ * @returns {Panel}
  */
 function systemsPanel(game) {
     const ship = game.ship;
-    const heat = ship.hullTemperature > DAMAGE_TEMPERATURE ? '  DAMAGE' : '';
-    return {
-        title: 'SYSTEMS',
-        lines: [
-            `HULL   ${ship.hullTemperature.toFixed(0)} K${heat}   RAD ${ship.radiators ? 'OUT' : 'STOWED'}`,
-            `CREW   ${(Math.min(ship.strain / BLACKOUT_STRAIN, 9.99) * 100).toFixed(0)}% strain${ship.blackout ? '  BLACKOUT' : ''}`,
-            `LIFE   ${formatDuration(ship.lifeSupport)}`,
-            `COND   drive ${pct(ship.condition.drive)} hull ${pct(ship.condition.hull)} rad ${pct(ship.condition.radiators)}`,
-        ],
-    };
+    const mining = game.career.mining;
+    const heat = ship.hullTemperature / DAMAGE_TEMPERATURE;
+    const strain = Math.min(ship.strain / BLACKOUT_STRAIN, 1);
+    /** @type {Row[]} */
+    const rows = [
+        {label: 'HULL', value: ship.hullTemperature.toFixed(0), unit: 'K', gauge: heat, tone: toneOf(heat)},
+        {label: 'RADIATORS', value: ship.radiators ? 'DEPLOYED' : 'STOWED', tone: ship.radiators ? 'good' : 'normal'},
+        {
+            label: 'CREW STRAIN',
+            value: (strain * 100).toFixed(0),
+            unit: '%',
+            gauge: strain,
+            tone: ship.blackout ? 'warning' : toneOf(strain),
+        },
+        {label: 'LIFE SUPPORT', value: formatDuration(ship.lifeSupport), tone: ship.lifeSupport < 3 * 86_400 ? 'caution' : 'normal'},
+        ...conditionRows(ship.condition),
+        {section: 'CARGO'},
+        {
+            label: 'HOLD',
+            value: `${formatMass(ship.cargoMass)} / ${formatMass(ship.kit.cargoCapacity)}`,
+            gauge: ship.cargoMass / ship.kit.cargoCapacity,
+        },
+    ];
+    for (const key of /** @type {const} */ (['water', 'nickel-iron', 'pgm', 'freight'])) {
+        if (ship.cargo[key] > 0) {
+            rows.push({label: `  ${key.toUpperCase()}`, value: formatMass(ship.cargo[key]), tone: 'dim'});
+        }
+    }
+    if (ship.towMass > 0) {
+        rows.push({label: 'IN TOW', value: formatMass(ship.towMass), tone: 'caution'});
+    }
+    if (mining.drilling || mining.sample || mining.survey) {
+        rows.push({
+            label: 'MINING',
+            value: mining.drilling
+                ? 'DRILLING'
+                : mining.survey
+                  ? `SURVEY ${Math.round((100 * mining.survey.progress) / SURVEY_TIME)}%`
+                  : `GRADE ${mining.sample?.grade.toFixed(2)}`,
+            tone: mining.drilling ? 'good' : 'normal',
+        });
+    }
+    return {title: 'SYSTEMS', rows};
 }
 
 /**
  * Height, sink and drift over a small body's turning surface, and the landing state. Only near one.
  * @param {Game} game
+ * @returns {Panel[]}
  */
 function surfacePanel(game) {
     const ship = game.ship;
@@ -360,11 +334,13 @@ function surfacePanel(game) {
     const status = ship.landed ? (ship.anchored ? 'LANDED, ANCHORED' : 'LANDED') : `GEAR ${ship.gear ? 'DOWN' : 'UP'}`;
     return [
         {
-            title: `SURFACE ${body.name.toUpperCase()}`,
-            lines: [
-                `HEIGHT ${formatDistance(Math.max(0, height))}   ${status}`,
-                `SINK   ${formatSpeed(sink)}   DRIFT ${formatSpeed(drift)}`,
-                `GRAV   ${((body.mu / (r * r)) * 1000).toFixed(3)} mm/s²`,
+            title: `SURFACE  ${body.name.toUpperCase()}`,
+            rows: [
+                measure('HEIGHT', formatDistance(Math.max(0, height))),
+                {...measure('SINK', formatSpeed(sink)), tone: sink > 2 ? 'warning' : sink > 1 ? 'caution' : 'normal'},
+                {...measure('DRIFT', formatSpeed(drift)), tone: drift > 0.5 ? 'caution' : 'normal'},
+                {label: 'GRAVITY', value: ((body.mu / (r * r)) * 1000).toFixed(3), unit: 'mm/s²'},
+                {label: 'STATUS', value: status, tone: ship.landed ? 'good' : 'normal'},
             ],
         },
     ];
@@ -373,21 +349,26 @@ function surfacePanel(game) {
 /**
  * The target's range and relative motion, and the autopilot's plan.
  * @param {Game} game
+ * @returns {Panel[]}
  */
 function targetPanels(game) {
     const pilot = game.autopilot;
     const planLabel = pilot.stretch === 0 ? 'ECONOMY' : pilot.stretch === 1 ? 'FASTEST' : `${pilot.stretch}x TIME`;
-    const autopilot = {
-        title: 'AUTOPILOT',
-        lines: [
-            `MODE   ${pilot.mode.toUpperCase()}   ACCEL ${(pilot.accel / G0).toFixed(1)} g   PLAN ${planLabel}`,
-            pilot.mode === 'transfer'
-                ? `TGO    ${formatDuration(pilot.tgo)}   ETA ${formatDate(game.time + pilot.tgo).slice(0, 16)}`
-                : `       ${pilot.status || 'Select a target and press B'}`,
-            pilot.mode === 'transfer' ? `DV     ${formatSpeed(pilot.deltaV)} needed of ${formatSpeed(deltaV(game.ship))}` : '',
-            pilot.mode === 'transfer' ? pilot.status : '',
-        ].filter((line) => line !== ''),
-    };
+    /** @type {Row[]} */
+    const rows = [
+        {label: 'MODE', value: pilot.mode.toUpperCase(), tone: pilot.mode === 'off' ? 'dim' : 'good'},
+        {label: 'ACCEL / PLAN', value: `${(pilot.accel / G0).toFixed(1)} g / ${planLabel}`},
+    ];
+    if (pilot.mode === 'transfer') {
+        rows.push(
+            {label: 'TIME TO GO', value: formatDuration(pilot.tgo)},
+            {label: 'ARRIVAL', value: formatDate(game.time + pilot.tgo).slice(0, 16)},
+            {...measure('DELTA-V NEEDED', formatSpeed(pilot.deltaV)), tone: pilot.deltaV > deltaV(game.ship) ? 'warning' : 'normal'},
+        );
+    }
+    const status = pilot.status || (game.target ? 'Press B to engage' : 'Select a target (Tab)');
+    rows.push({text: status, tone: 'dim'});
+    const autopilot = {title: 'AUTOPILOT', rows};
     if (!game.target) {
         return [autopilot];
     }
@@ -402,20 +383,294 @@ function targetPanels(game) {
     // Closest approach on straight lines: fine at close range, where it matters.
     const when = speed2 > 0 ? (r[0] * dv[0] + r[1] * dv[1] + r[2] * dv[2]) / -speed2 : 0;
     const miss = when > 0 ? Math.hypot(...r.map((x, k) => x + dv[k] * when)) : range;
+    const surface =
+        game.target.kind === 'body'
+            ? altitude(game.bodies[game.target.index], game.states[game.target.index], game.ship.position)
+            : range - targetRadius(game, game.target);
     const target = {
-        title: `TARGET ${targetName(game, game.target).toUpperCase()}`,
-        lines: [
-            `RANGE  ${formatDistance(game.target.kind === 'body' ? altitude(game.bodies[game.target.index], game.states[game.target.index], game.ship.position) : range - targetRadius(game, game.target))} to surface`,
-            `REL V  ${formatSpeed(Math.sqrt(speed2))}   CLOSING ${formatSpeed(closing)}`,
-            when > 0 ? `CPA    ${formatDistance(miss)} in ${formatDuration(when)}` : 'CPA    opening',
+        title: `TARGET  ${targetName(game, game.target).toUpperCase()}`,
+        rows: [
+            measure('RANGE', formatDistance(surface)),
+            measure('RELATIVE V', formatSpeed(Math.sqrt(speed2))),
+            measure('CLOSING', formatSpeed(closing)),
+            when > 0
+                ? {...measure('CLOSEST', formatDistance(miss)), unit: `${splitUnit(formatDistance(miss)).unit} in ${formatDuration(when)}`}
+                : {label: 'CLOSEST', value: 'opening', tone: /** @type {Tone} */ ('dim')},
         ],
     };
     return [target, autopilot];
 }
 
-/** @param {number} x */
-function pct(x) {
-    return `${Math.round(x * 100)}%`;
+/**
+ * Contracts held, each with the time left.
+ * @param {Game} game
+ * @returns {Panel[]}
+ */
+function contractsPanel(game) {
+    const contracts = game.career.contracts;
+    if (contracts.length === 0) {
+        return [];
+    }
+    return [
+        {
+            title: 'CONTRACTS',
+            rows: contracts.flatMap((c) => {
+                const left = c.deadline - game.time;
+                return [
+                    {text: brief(c)},
+                    {
+                        label: `  TO ${STATIONS[c.kind === 'haul' ? (c.destination ?? c.client) : c.client].name.toUpperCase()}`,
+                        value: formatDuration(left),
+                        tone: /** @type {Tone} */ (left < 86_400 ? 'warning' : left < 3 * 86_400 ? 'caution' : 'dim'),
+                    },
+                ];
+            }),
+        },
+    ];
+}
+
+/**
+ * A contract in a few words: what, and where from.
+ * @param {import('../types.js').Contract} c
+ */
+function brief(c) {
+    const tonnes = (/** @type {number} */ kg) => `${(kg / 1000).toFixed(0)} t`;
+    switch (c.kind) {
+        case 'survey':
+            return `Survey ${c.body}`;
+        case 'extract':
+            return `${c.ore === 'pgm' ? `${c.mass.toFixed(0)} kg` : tonnes(c.mass)} ${c.ore} · ${c.body}`;
+        case 'haul':
+            return `Haul ${tonnes(c.mass)} freight${c.loaded ? ' (aboard)' : ` from ${STATIONS[c.client].name}`}`;
+        case 'rescue':
+            return `Rescue the ${c.wreck?.name} crew${c.loaded ? ' (aboard)' : ''}`;
+        default:
+            return `Tow ${c.wreck?.name}, ${tonnes(c.mass)}${c.loaded ? ' (in tow)' : ''}`;
+    }
+}
+
+/**
+ * The start menu.
+ * @param {Game} game
+ * @returns {Screen}
+ */
+function startScreen(game) {
+    return {
+        title: 'KESSLER-VARGA EXTRACTION COMBINE',
+        subtitle: 'Contract pilot assignment',
+        rows: [
+            {key: 'C', text: 'Ship', detail: SHIP_CLASSES[game.shipClass].name},
+            {gap: true},
+            {key: '1', text: 'Start at Tsiolkovsky Yard', detail: 'Earth'},
+            {key: '2', text: 'Start at Hall Dock', detail: 'Mars'},
+            ...(game.saveAvailable ? [{key: '3', text: 'Continue the saved career'}] : []),
+        ],
+        footer: 'F1 in flight shows every control',
+    };
+}
+
+/**
+ * The modal screen open now: controls card, comms board or the docked station's market.
+ * @param {Game} game
+ * @returns {Screen | null}
+ */
+function screenOf(game) {
+    const career = game.career;
+    if (game.overlay === 'help') {
+        return {
+            title: 'CONTROLS',
+            subtitle: 'Keyboard; a gamepad and touch work too',
+            rows: [
+                ...CONTROLS.flatMap(([section, keys]) => [
+                    {section: /** @type {string} */ (section)},
+                    .../** @type {string[][]} */ (keys).map(([key, text]) => ({key, text})),
+                ]),
+                {section: 'FIRST JOURNEY'},
+                ...STEPS.map((step, i) => ({
+                    text: `${career.guide.done.includes(i) ? '✓' : '·'}  ${step.text}`,
+                    tone: /** @type {Tone} */ (career.guide.done.includes(i) ? 'good' : 'normal'),
+                })),
+                {gap: true},
+                {key: '1', text: career.guide.hidden ? 'Show the next-step hint' : 'Hide the next-step hint'},
+            ],
+            footer: 'F1 or Esc close',
+        };
+    }
+    if (game.overlay === 'comms') {
+        const heard = career.offers.filter((o) => o.arrives <= game.time);
+        const coming = career.offers.length - heard.length;
+        return {
+            title: 'COMMS BOARD',
+            subtitle: `${career.contracts.length} of 3 contracts held`,
+            rows: [
+                {section: 'HELD'},
+                ...(career.contracts.length > 0
+                    ? career.contracts.map((c) => ({text: describe(c), tone: /** @type {Tone} */ ('normal')}))
+                    : [{text: 'None yet', tone: /** @type {Tone} */ ('dim')}]),
+                {section: 'OFFERS'},
+                ...heard.slice(0, 9).map((o, i) => ({
+                    key: String(i + 1),
+                    text: describe(o),
+                    detail: `${o.pay.toLocaleString('en-US')} cr · ${o.points} pts · ${formatDuration(o.deadline - game.time)}`,
+                })),
+                ...(heard.length === 0 ? [{text: 'Nothing heard yet', tone: /** @type {Tone} */ ('dim')}] : []),
+                ...(coming > 0 ? [{text: `${coming} more on their way at the speed of light`, tone: /** @type {Tone} */ ('dim')}] : []),
+            ],
+            footer: 'Number to accept · O close',
+        };
+    }
+    const station = game.ship.docked;
+    if (game.overlay !== 'market' || station === null) {
+        return null;
+    }
+    const s = STATIONS[station];
+    if (game.page === 'upgrades') {
+        return {
+            title: `${s.name.toUpperCase()}  ·  UPGRADES`,
+            subtitle: `${career.credits.toLocaleString('en-US')} cr available`,
+            rows: UPGRADES.map((u, i) => ({
+                key: String(i + 1),
+                text: u.name,
+                detail: game.ship.upgrades.includes(u.id) ? 'fitted' : `${u.price.toLocaleString('en-US')} cr`,
+                tone: /** @type {Tone} */ (game.ship.upgrades.includes(u.id) ? 'good' : 'normal'),
+            })),
+            footer: '0 back',
+        };
+    }
+    if (game.page === 'ships') {
+        return {
+            title: `${s.name.toUpperCase()}  ·  SHIPYARD`,
+            subtitle: career.debt > 0 ? 'Pay off the lease before buying a ship' : `${career.credits.toLocaleString('en-US')} cr available`,
+            rows: /** @type {const} */ (['tug', 'hauler', 'torch']).map((id, i) => ({
+                key: String(i + 1),
+                text: SHIP_CLASSES[id].name,
+                detail: `${SHIP_PRICES[id].toLocaleString('en-US')} cr`,
+            })),
+            footer: '0 back',
+        };
+    }
+    const refuel = refuelQuote(game);
+    return {
+        title: s.name.toUpperCase(),
+        subtitle: s.role,
+        rows: [
+            {section: 'PRICES'},
+            {
+                text: `Water ${priceOf(game, station, 'water')} cr/t  ·  Nickel-iron ${priceOf(game, station, 'nickel-iron')} cr/t  ·  PGM ${Math.round(priceOf(game, station, 'pgm') / 1000).toLocaleString('en-US')} cr/kg`,
+            },
+            {section: 'SERVICES'},
+            {key: '1', text: 'Sell the hold', detail: formatMass(game.ship.cargoMass - game.ship.cargo.freight)},
+            {key: '2', text: 'Refuel and resupply', detail: `${refuel.cost.toLocaleString('en-US')} cr`},
+            {key: '3', text: 'Repair everything', detail: `${repairQuote(game).toLocaleString('en-US')} cr`},
+            {key: '4', text: 'Upgrades'},
+            ...(s.shipyard ? [{key: '5', text: 'Shipyard'}] : []),
+            {key: '6', text: 'Pay off debt', detail: `${career.debt.toLocaleString('en-US')} cr`},
+        ],
+        footer: 'Space undock · O comms board · Esc close',
+    };
+}
+
+/**
+ * Markers for the ship when the camera looks elsewhere, and for a target too small to see.
+ * @param {Game} game
+ * @param {import('../types.js').CameraPose} pose
+ * @returns {Marker[]}
+ */
+function shipMarkers(game, pose) {
+    const ship = game.ship;
+    const view = game.view;
+    /** @type {Marker[]} */
+    const markers = [];
+    const shipOnScreen = project(pose, view, ship.position);
+    if (shipOnScreen && game.camera.focus !== SHIP_FOCUS) {
+        markers.push({x: shipOnScreen.x, y: shipOnScreen.y, label: 'SHIP', detail: formatDistance(shipOnScreen.depth), kind: 'ship'});
+    }
+    if (game.target) {
+        const p = [0, 0, 0];
+        targetTrack(game, game.target)(game.time, p, [0, 0, 0]);
+        const at = project(pose, view, p);
+        if (
+            at &&
+            (game.target.kind === 'station' ||
+                game.target.kind === 'wreck' ||
+                (game.target.kind === 'body' && game.bodies[game.target.index].kind === 'asteroid'))
+        ) {
+            markers.push({
+                x: at.x,
+                y: at.y,
+                label: targetName(game, game.target).toUpperCase(),
+                detail: formatDistance(Math.hypot(...p.map((x, k) => x - ship.position[k]))),
+                kind: 'ship',
+            });
+        }
+    }
+    const c = dominantBody(game.bodies, game.states, ship.position);
+    const v = ship.velocity.map((x, k) => x - game.states[c].velocity[k]);
+    const speed = Math.hypot(v[0], v[1], v[2]);
+    if (speed > 0 && game.camera.view !== 'map') {
+        for (const [sign, kind] of /** @type {const} */ ([
+            [1, 'prograde'],
+            [-1, 'retrograde'],
+        ])) {
+            const far = pose.eye.map((e, k) => e + ((sign * v[k]) / speed) * 1e9);
+            const at = project(pose, view, far);
+            if (at) {
+                markers.push({x: at.x, y: at.y, label: '', detail: '', kind});
+            }
+        }
+    }
+    return markers;
+}
+
+/**
+ * A labelled value split from its unit, such as "54,254" and "km".
+ * @param {string} label
+ * @param {string} text
+ * @returns {Row}
+ */
+function measure(label, text) {
+    const {value, unit} = splitUnit(text);
+    return {label, value, unit};
+}
+
+/** @param {string} text */
+function splitUnit(text) {
+    const space = text.lastIndexOf(' ');
+    return space > 0 ? {value: text.slice(0, space), unit: text.slice(space + 1)} : {value: text, unit: ''};
+}
+
+/**
+ * Worn systems, each as a gauge that reads worse as it falls; one line when all are sound.
+ * @param {import('../types.js').Ship['condition']} condition
+ * @returns {Row[]}
+ */
+function conditionRows(condition) {
+    const names = {drive: 'DRIVE', hull: 'HULL', radiators: 'RADIATORS', rig: 'DRILL RIG'};
+    const worn = /** @type {(keyof typeof names)[]} */ (Object.keys(names)).filter((k) => condition[k] < 0.995);
+    if (worn.length === 0) {
+        return [{label: 'CONDITION', value: 'ALL NOMINAL', tone: 'good'}];
+    }
+    return worn.map((k) => ({
+        label: names[k],
+        value: String(Math.round(condition[k] * 100)),
+        unit: '%',
+        gauge: condition[k],
+        tone: /** @type {Tone} */ (condition[k] < 0.25 ? 'warning' : condition[k] < 0.6 ? 'caution' : 'normal'),
+    }));
+}
+
+/**
+ * Tone for a load that is bad as it rises toward 1.
+ * @param {number} fraction
+ * @returns {Tone}
+ */
+function toneOf(fraction) {
+    return fraction >= 1 ? 'warning' : fraction >= CAUTION_AT ? 'caution' : 'normal';
+}
+
+/** @param {number} kg */
+function formatMass(kg) {
+    return kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg.toFixed(1)} kg`;
 }
 
 /**
@@ -553,7 +808,10 @@ function bodyMarkers(game, pose) {
         if (parentAt && Math.hypot(parentAt.x - at.x, parentAt.y - at.y) < MOON_SEPARATION) {
             continue;
         }
-        markers.push({x: at.x, y: at.y, label: body.name.toUpperCase(), detail: formatDistance(at.depth), kind: 'body'});
+        // Distance from the ship once flying (the map's camera is far away); from the camera on the start screen.
+        const from = game.started ? game.ship.position : pose.eye;
+        const distance = Math.hypot(...game.states[i].position.map((x, k) => x - from[k]));
+        markers.push({x: at.x, y: at.y, label: body.name.toUpperCase(), detail: formatDistance(distance), kind: 'body'});
     }
     return markers;
 }

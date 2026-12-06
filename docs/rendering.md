@@ -171,24 +171,60 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 ## HUD and MFD overlay
 
-A Canvas2D canvas sits over the WebGPU canvas. It draws:
+A Canvas2D canvas sits over the WebGPU canvas. It draws only what `core/hud.js` computes, in JetBrains Mono, like a working instrument rather than a game UI.
 
-- target brackets and labels; a label that would overlap one already placed is dropped (its bracket stays), with the ship and the target placed first
-- velocity vector markers (prograde, retrograde, target)
-- the navball
-- orbit and transfer MFDs, the nav map
-- contract and market screens, alarms
+### Zones
+
+Every element has its own zone, and no two overlap.
+
+| Zone              | Holds                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Status strip, top | Date and warp on the left; credits, debt, points, ships lost and camera on the right. Each item is a small label over a value, on glass. |
+| Top centre        | The next step of the first journey (a "NEXT" pill), then up to four notices, each in a pill, between the columns                         |
+| Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                          |
+| Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS                                           |
+| Middle            | A banner for a lost ship, a blackout or a pause                                                                                          |
+| Modal             | Start menu, comms board, market, upgrades, shipyard and the controls card (F1), over a dimmed view with only the status strip behind     |
+| Corner            | "F1 CONTROLS"                                                                                                                            |
+
+### Panels
+
+- **Shape:** rounded glass panels with a title over a hairline. Rows are section headings, labelled values with dim units right-aligned, thin gauges under the row (propellants, heat, strain, hold, wear), and lines of text.
+- **Tones:** colour marks state: ink for normal, green for good, amber for caution, red for warning. A warning also edges the screen in red.
+- **Fitting the columns:**
+    - The right column is placed first.
+    - A panel that does not fit its column goes into the other one if there is room.
+    - Otherwise it shows only its title.
+    - On a narrow screen everything goes in one column, urgent panels first.
+- **Long text:** it is cut with an ellipsis, never wrapped over something else.
+
+### Markers and paths
+
+- **Markers:** brackets and labels mark bodies, the ship and the target; prograde and retrograde markers show velocity. Distances are from the ship.
+- **Placement:**
+    - Labels that would overlap each other are thinned, with the ship and the target placed first.
+    - A marker under any panel or pill is not drawn, and a label that would run under one is dropped.
+    - Near the right edge, labels sit on the bracket's left.
+- **Orbit paths** are guide lines and may cross anything.
+
+### Modal screens
+
+- **Rows:** choices with key chips sized to their keys, section headings and text, with a footer naming the keys that close the screen.
+- **Overflow:** a screen too tall for one column flows into two, split at the section heading nearest the middle. Any rows still left over are counted in the footer.
+
+### Cockpit
+
+The panels become green-on-black console displays along the bottom, up to four a row, each row as tall as its tallest display.
+
+### Touch
 
 With touch controls on screen, the HUD keeps clear of them:
 
 - the readouts start below the button bar
-- the flight readout sits above the stick, cut short if it cannot fit
-- right-hand panels that would run into the pad are left out
-- key help is hidden
+- the columns end above the stick and the pad
+- the corner hint is hidden
 
 On short screens the controls shrink.
-
-It only draws values and strings computed in `core/hud.js`. The visual style is clean monospace readouts with thin vector lines in a muted palette, like a working instrument, not a game UI.
 
 ## Performance budget
 

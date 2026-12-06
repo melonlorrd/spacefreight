@@ -117,8 +117,8 @@ export function stepGame(game, controls, realDt) {
             game.paused = !game.paused;
         }
     }
-    if (controls.guide) {
-        game.career.guide.hidden = !game.career.guide.hidden;
+    if (controls.help) {
+        game.overlay = game.overlay === 'help' ? (game.ship.docked !== null ? 'market' : null) : 'help';
     }
     if (controls.save) {
         game.saveRequested = true;

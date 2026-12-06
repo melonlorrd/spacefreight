@@ -82,7 +82,7 @@ These times use the brachistochrone formula t = 2√(d/a): accelerate to the mid
 | O                    | Comms board: contracts held and offers heard                                                                                                                                                                                                                                            |
 | 1 to 9 (on a screen) | The screen's choices: accept an offer, sell, refuel, repair, upgrades, shipyard, pay debt                                                                                                                                                                                               |
 | /                    | Take a core sample, then start or stop the drill                                                                                                                                                                                                                                        |
-| F1                   | Show or hide the first-journey checklist                                                                                                                                                                                                                                                |
+| F1                   | The controls card: every key, the first-journey checklist, and a choice to hide the next-step hint                                                                                                                                                                                      |
 | F2                   | Save now                                                                                                                                                                                                                                                                                |
 | F4                   | Sound on or off                                                                                                                                                                                                                                                                         |
 | Gamepad              | Left stick pitch and yaw, bumpers roll, triggers throttle; A autopilot, B dock, X autoland, Y comms; d-pad targets and warp; right stick camera; Back view, Start pause                                                                                                                 |
@@ -125,9 +125,9 @@ Hitting a planet or moon, or wrecking the ship any other way, loses the company 
 
 ## Onboarding, alarms and sound
 
-- **First journey:** a checklist panel walks a new pilot through one contract (accept, undock, target, autopilot, land and drill, deliver). Steps tick themselves off from what the pilot does. F1 hides it, and it disappears when complete.
-- **Master caution:** a panel lists what needs attention now, warnings first: impact within 10 minutes, hull overheat, blackout, g-strain, low life support, reaction mass or RCS propellant, a hot hull with radiators stowed, a contract due within a day. Warnings turn the HUD red.
-- **Notices:** event messages stay on screen for five real seconds.
+- **First journey:** a checklist walks a new pilot through one contract (accept, undock, target, autopilot, land and drill, deliver). Steps tick themselves off from what the pilot does. The HUD shows the next step as a single hint. The controls card (F1) shows the whole list and can hide the hint, and the hint disappears when the journey is done.
+- **Master caution:** a panel at the top of the right column lists what needs attention now, warnings first: impact within 10 minutes, hull overheat, blackout, g-strain, low life support, reaction mass or RCS propellant, a hot hull with radiators stowed, a contract due within a day. Warnings turn the HUD red.
+- **Notices:** event messages stay on screen for five real seconds, at most four at once.
 - **Sound:** space is silent, so the sound is what the crew hears through the hull, all synthesised (`platform/audio.js`):
     - drive rumble rising with thrust
     - RCS hiss

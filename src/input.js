@@ -145,7 +145,7 @@ export function createInput(surface) {
                 mine: once('Slash'),
                 save: once('F2'),
                 resume: once('Digit3'),
-                guide: once('F1'),
+                help: once('F1'),
             };
             if (pad) {
                 mergeGamepad(controls, pad);

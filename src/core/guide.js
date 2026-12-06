@@ -1,4 +1,5 @@
-// The first journey, as a checklist that ticks itself off from what the pilot does. F1 hides it.
+// The first journey, as a checklist that ticks itself off from what the pilot does. The HUD shows the next step;
+// the controls card (F1) shows the whole list and can hide the hint.
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -34,16 +35,15 @@ export function stepGuide(game) {
 }
 
 /**
- * The checklist panel, or null when hidden or complete.
+ * The next step to take, or null when the hint is hidden or the journey is done.
  * @param {Game} game
+ * @returns {string | null}
  */
-export function guidePanel(game) {
+export function nextStep(game) {
     const guide = game.career.guide;
-    if (guide.hidden || guide.done.length === STEPS.length) {
+    if (guide.hidden) {
         return null;
     }
-    return {
-        title: 'FIRST JOURNEY (F1 hides)',
-        lines: STEPS.map((step, i) => `${guide.done.includes(i) ? '[x]' : '[ ]'} ${step.text}`),
-    };
+    const i = STEPS.findIndex((_, k) => !guide.done.includes(k));
+    return i < 0 ? null : STEPS[i].text;
 }

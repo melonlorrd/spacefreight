@@ -66,7 +66,7 @@
  *   zoom: number, start: Home | null, cycleClass: boolean, digit: number | null, flip: boolean, targetNext: boolean,
  *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
  *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean, dock: boolean, comms: boolean,
- *   mine: boolean, save: boolean, resume: boolean, guide: boolean}} Controls
+ *   mine: boolean, save: boolean, resume: boolean, help: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
@@ -168,15 +168,36 @@
  * A polyline on screen in CSS pixels, already split where it passes behind the camera.
  * @typedef {{segments: number[][][], kind: 'orbit' | 'moon' | 'ship' | 'target'}} ScreenPath
  *
- * Everything the HUD draws this frame, as finished strings, markers and paths. panels are titled blocks of text.
- * @typedef {{lines: {left: string[], right: string[], top: string[], center: string[], help: string[]},
- *   panels: {title: string, lines: string[]}[], markers: Marker[], paths: ScreenPath[], view: 'external' | 'cockpit' | 'map',
- *   alert: boolean, screen: {title: string, lines: string[]} | null}} Hud
+ * How a HUD element reads: plain, dimmed, good, needing care, or wrong.
+ * @typedef {'normal' | 'dim' | 'good' | 'caution' | 'warning'} Tone
+ *
+ * One row of a HUD panel: a labelled value with its unit, a gauge fill from 0 to 1 and a tone; a section heading; or
+ * a line of text.
+ * @typedef {{label: string, value: string, unit?: string, gauge?: number, tone?: Tone} | {section: string} |
+ *   {text: string, tone?: Tone}} Row
+ *
+ * A titled block of rows.
+ * @typedef {{title: string, rows: Row[], tone?: Tone}} Panel
+ *
+ * A modal screen's row: a choice with its key, a section heading, a line of text, or a gap.
+ * @typedef {{key: string, text: string, detail?: string, tone?: Tone} | {section: string} | {text: string, tone?: Tone} |
+ *   {gap: true}} ScreenRow
+ *
+ * A modal screen over a dimmed view: the start menu, the comms board, a station's market, the controls card.
+ * @typedef {{title: string, subtitle?: string, rows: ScreenRow[], footer: string}} Screen
+ *
+ * Everything the HUD draws this frame, as finished strings, markers and paths, sorted into the places they belong:
+ * the status strip across the top, a next-step hint and notices at the top centre, a banner for loss or pause, the
+ * left and right columns of panels, and one modal screen.
+ * @typedef {{status: {left: {label: string, value: string, tone?: Tone}[], right: {label: string, value: string, tone?: Tone}[]},
+ *   hint: string | null, notices: {text: string, tone: Tone}[], banner: {title: string, lines: string[], tone: Tone} | null,
+ *   left: Panel[], right: Panel[], markers: Marker[], paths: ScreenPath[], view: 'external' | 'cockpit' | 'map',
+ *   alert: boolean, screen: Screen | null}} Hud
  *
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
- *   overlay: 'comms' | 'market' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
+ *   overlay: 'comms' | 'market' | 'help' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
  *   saveAvailable: boolean, notices: {text: string, age: number}[]}} Game
  */
 
