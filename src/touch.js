@@ -40,6 +40,12 @@ const BUTTONS = [
         ['MAP', 'KeyM'],
         ['FLIP', 'Digit9'],
     ],
+    [
+        ['MISSILE', 'KeyJ'],
+        ['GUN', 'KeyI'],
+        ['HOLD TGT', 'Digit7'],
+        ['RADS', 'KeyK'],
+    ],
 ];
 /** Stick deflection past this share of its throw presses the key; the throw is this share of the stick's width. */
 const STICK_THRESHOLD = 0.35;
