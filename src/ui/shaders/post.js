@@ -95,6 +95,32 @@ fn vertexMain(@builtin(vertex_index) index: u32) -> Varyings {
 }
 `;
 
+/**
+ * MSAA resolve weighted by 1 / (1 + luma) (Karis, "High Quality Temporal Supersampling", 2014), so an edge between
+ * a bright rim and black space blends as it will look after the tonemap, not as raw radiance.
+ */
+export const RESOLVE_WGSL = /* wgsl */ `
+${FULLSCREEN_WGSL}
+@group(0) @binding(0) var scene: texture_multisampled_2d<f32>;
+
+@fragment
+fn fragmentMain(in: Varyings) -> @location(0) vec4f {
+    let p = vec2i(in.position.xy);
+    let samples = i32(textureNumSamples(scene));
+    var sum = vec3f(0.0);
+    var weights = 0.0;
+    var alpha = 0.0;
+    for (var i = 0; i < samples; i++) {
+        let s = textureLoad(scene, p, i);
+        let w = 1.0 / (1.0 + dot(s.rgb, vec3f(0.2126, 0.7152, 0.0722)));
+        sum += s.rgb * w;
+        weights += w;
+        alpha += s.a;
+    }
+    return vec4f(sum / weights, alpha / f32(samples));
+}
+`;
+
 /** 13-tap downsample (Jimenez, "Next Generation Post Processing in Call of Duty", 2014). */
 export const DOWNSAMPLE_WGSL = /* wgsl */ `
 ${FULLSCREEN_WGSL}

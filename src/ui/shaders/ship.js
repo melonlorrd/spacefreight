@@ -34,6 +34,7 @@ struct VertexIn {
     @location(0) position: vec3f,
     @location(1) normal: vec3f,
     @location(2) material: f32,
+    @location(3) wire: f32,
 };
 
 struct Varyings {
@@ -43,12 +44,33 @@ struct Varyings {
     @location(2) local: vec3f,
     @location(3) localNormal: vec3f,
     @location(4) @interpolate(flat) material: u32,
+    @location(5) coverage: f32,
 };
+
+/** Pixel footprint, m, over which the plate bump fades from full to none. */
+const DETAIL_FADE = vec2f(0.015, 0.05);
+/** Width of the sunlight terminator on the true surface, in cos(angle to the Sun). */
+const TERMINATOR = 0.08;
+/** Least radius a wire is drawn at, in pixels. */
+const WIRE_PIXELS = 0.7;
 
 @vertex
 fn vertexMain(in: VertexIn) -> Varyings {
-    let world = ship.model * vec4f(in.position, 1.0);
+    // Thin wires (Persson, "Phone-wire AA", 2013): a tube under WIRE_PIXELS in radius is drawn that wide, and its
+    // coverage scaled down to match, so struts and antennas fade with distance instead of breaking into dots.
+    var position = in.position;
+    var coverage = 1.0;
+    if (in.wire > 0.0) {
+        let axis = ship.model * vec4f(in.position - in.normal * in.wire, 1.0);
+        let least = length(axis.xyz) / frame.pixel.y * WIRE_PIXELS;
+        if (in.wire < least) {
+            position = in.position + in.normal * (least - in.wire);
+            coverage = in.wire / least;
+        }
+    }
+    let world = ship.model * vec4f(position, 1.0);
     var out: Varyings;
+    out.coverage = coverage;
     out.world = world.xyz;
     out.position = frame.proj * frame.view * world;
     out.normal = (ship.model * vec4f(in.normal, 0.0)).xyz;
@@ -207,10 +229,14 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     if (!front) {
         n = -n;
     }
-    // Raised plates, sunken seams and domed rivets as a bump; only the hull plating has it.
+    let surface = n;
+    // Raised plates, sunken seams and domed rivets as a bump; only the hull plating has it. Seams and rivets are a few
+    // centimetres across, so the bump fades out once a pixel covers more than that, far off or at a grazing view;
+    // otherwise each plate lights or not on its own and edges break into dashes.
     let plates = plating(in.local, in.localNormal);
     let id = in.material % INTERIOR;
-    let plated = select(0.0, 1.0, id == 0u || id == 5u);
+    let footprint = length(fwidth(in.world));
+    let plated = select(0.0, 1.0, id == 0u || id == 5u) * smoothstep(DETAIL_FADE.y, DETAIL_FADE.x, footprint);
     let height = plated * (0.004 * (1.0 - plates.x) * (1.0 + 0.5 * plates.y) - 0.004 * plates.w + 0.006 * plates.z);
     n = bump(n, in.world, height);
     let v = normalize(-in.world);
@@ -225,6 +251,8 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     if (in.material < INTERIOR) {
         sunlit *= sunVisible(in.world, n);
     }
+    // The bump never lights a surface that faces away from the Sun: a soft terminator on the true surface.
+    sunlit *= smoothstep(0.0, TERMINATOR, dot(surface, ship.sun.xyz));
     var radiance = brdf(m, n, v, ship.sun.xyz) * sunlit;
     if (in.material >= INTERIOR) {
         // Cabin lamps overhead and ahead, about 400 lux, and their light bounced off the walls.
@@ -234,6 +262,6 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     }
     radiance += brdf(m, n, v, ship.shine.xyz) * ship.shine.w * ship.shineColor.rgb;
     radiance += m.emission;
-    return vec4f(preExpose(radiance), 1.0);
+    return vec4f(preExpose(radiance), in.coverage);
 }
 `;

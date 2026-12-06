@@ -195,7 +195,14 @@ The height of plates, seams and rivets bends the lighting through screen-space b
 
 ### Anti-aliasing
 
-The 3D scene renders with 4x MSAA. Every scene pipeline samples four times a pixel, and the pass resolves into the HDR target that metering, bloom and the tonemap read. Edges of hulls, stations, rocks and the cockpit are smooth. The HUD is drawn by Canvas2D, which anti-aliases its own text and lines.
+The 3D scene renders with 4x MSAA, and four further measures keep thin and bright detail clean.
+
+- Resolve: a pass of its own averages the four samples weighted by 1 / (1 + luma) (Karis 2014) into the HDR target that metering, bloom and the tonemap read. A bright rim against black space then blends as it will look after the tonemap; a plain average would leave it stepped.
+- Thin wires: every tube vertex carries its radius. A strut, antenna or truss rod thinner than 0.7 px is drawn 0.7 px wide, and its alpha is scaled by true width over drawn width. Alpha-to-coverage turns that into partial MSAA coverage (Persson's phone-wire AA, 2013), so wires fade with distance instead of breaking into dots.
+- Plate detail: the plating bump fades out once a pixel covers more than 1.5 to 5 cm of hull (far off, or at a grazing view). Seams and rivets that small cannot be resolved, and each plate would otherwise light on its own, breaking edges into dashes.
+- Terminator: sunlight is gated softly by the true surface normal, so a bumped normal never lights a surface that faces away from the Sun.
+
+The HUD is drawn by Canvas2D, which anti-aliases its own text and lines.
 
 ### Dust and tailings
 

@@ -3,7 +3,7 @@
 
 /**
  * @typedef {{positions: Float32Array<ArrayBuffer>, normals: Float32Array<ArrayBuffer>, materials: Float32Array<ArrayBuffer>,
- *   indices: Uint32Array<ArrayBuffer>}} Mesh
+ *   wires: Float32Array<ArrayBuffer>, indices: Uint32Array<ArrayBuffer>}} Mesh
  */
 
 /** Material ids, read by the ship shader. */
@@ -200,6 +200,7 @@ function merge(a, b) {
         positions: join(a.positions, b.positions),
         normals: join(a.normals, b.normals),
         materials: join(a.materials, b.materials),
+        wires: join(a.wires, b.wires),
         indices,
     };
 }
@@ -974,6 +975,9 @@ function builder() {
     const normals = [];
     /** @type {number[]} */
     const materials = [];
+    /** Per vertex: the radius of the tube it belongs to, or 0. The shader widens thin wires to a pixel. */
+    /** @type {number[]} */
+    const wires = [];
     /** @type {number[]} */
     const indices = [];
 
@@ -981,12 +985,14 @@ function builder() {
      * @param {number[]} p
      * @param {number[]} n
      * @param {number} material
+     * @param {number} [wire]
      */
-    const vertex = (p, n, material) => {
+    const vertex = (p, n, material, wire = 0) => {
         positions.push(p[0], p[1], p[2]);
         const l = Math.hypot(n[0], n[1], n[2]) || 1;
         normals.push(n[0] / l, n[1] / l, n[2] / l);
         materials.push(material);
+        wires.push(wire);
         return positions.length / 3 - 1;
     };
 
@@ -1084,11 +1090,13 @@ function builder() {
                     a.map((x, i) => x + n[i] * radius),
                     n,
                     material,
+                    radius,
                 );
                 vertex(
                     b.map((x, i) => x + n[i] * radius),
                     n,
                     material,
+                    radius,
                 );
             }
             for (let k = 0; k < sides; k++) {
@@ -1305,6 +1313,7 @@ function builder() {
                 positions: Float32Array.from(positions),
                 normals: Float32Array.from(normals),
                 materials: Float32Array.from(materials),
+                wires: Float32Array.from(wires),
                 indices: Uint32Array.from(indices),
             };
         },

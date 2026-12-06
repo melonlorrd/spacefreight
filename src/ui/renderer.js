@@ -31,7 +31,7 @@ import {BODY_FLOATS, BODY_WGSL, RING_WGSL} from './shaders/bodies.js';
 import {FRAME_BYTES} from './shaders/common.js';
 import {DUST_COUNT, DUST_FLOATS, DUST_WGSL} from './shaders/dust.js';
 import {PLUME_FLOATS, PLUME_WGSL} from './shaders/plume.js';
-import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
+import {BINS, DOWNSAMPLE_WGSL, EXPOSURE_WGSL, RESOLVE_WGSL, TONEMAP_WGSL, UPSAMPLE_WGSL} from './shaders/post.js';
 import {JET_SPRITES, RCS_FLOATS, RCS_WGSL} from './shaders/rcs.js';
 import {ROCK_FLOATS, ROCK_WGSL} from './shaders/rock.js';
 import {SHADOW_BYTES, SHADOW_CASTER_WGSL, SHADOW_SIZE} from './shaders/shadow.js';
@@ -160,12 +160,14 @@ export function createRenderer({device, context, format}, report) {
                 {arrayStride: 12, attributes: [{shaderLocation: 0, offset: 0, format: 'float32x3'}]},
                 {arrayStride: 12, attributes: [{shaderLocation: 1, offset: 0, format: 'float32x3'}]},
                 {arrayStride: 4, attributes: [{shaderLocation: 2, offset: 0, format: 'float32'}]},
+                {arrayStride: 4, attributes: [{shaderLocation: 3, offset: 0, format: 'float32'}]},
             ],
         },
         fragment: {module: shipModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
         primitive: {topology: 'triangle-list', cullMode: 'none'},
         depthStencil: {format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'greater'},
-        multisample: {count: SAMPLES},
+        // Thin wires write partial coverage as alpha.
+        multisample: {count: SAMPLES, alphaToCoverageEnabled: true},
         label: 'ship',
     });
     const plumeModule = shader(PLUME_WGSL, 'plume');
@@ -318,6 +320,13 @@ export function createRenderer({device, context, format}, report) {
         vertex: {module: downModule, entryPoint: 'vertexMain'},
         fragment: {module: downModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
         label: 'downsample',
+    });
+    const resolveModule = shader(RESOLVE_WGSL, 'resolve');
+    const resolvePipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {module: resolveModule, entryPoint: 'vertexMain'},
+        fragment: {module: resolveModule, entryPoint: 'fragmentMain', targets: [{format: HDR_FORMAT}]},
+        label: 'resolve',
     });
     const upModule = shader(UPSAMPLE_WGSL, 'upsample');
     const upPipeline = device.createRenderPipeline({
@@ -488,7 +497,7 @@ export function createRenderer({device, context, format}, report) {
             targets = createTargets(
                 device,
                 size,
-                {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline},
+                {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline, resolvePipeline},
                 {
                     exposureBuffer,
                     histogramBuffer,
@@ -581,9 +590,8 @@ export function createRenderer({device, context, format}, report) {
             colorAttachments: [
                 {
                     view: targets.msaaView,
-                    resolveTarget: targets.hdrView,
                     loadOp: 'clear',
-                    storeOp: 'discard',
+                    storeOp: 'store',
                     clearValue: {r: 0, g: 0, b: 0, a: 0},
                 },
             ],
@@ -604,6 +612,7 @@ export function createRenderer({device, context, format}, report) {
             scene.setVertexBuffer(0, hulkMesh.positions);
             scene.setVertexBuffer(1, hulkMesh.normals);
             scene.setVertexBuffer(2, hulkMesh.materials);
+            scene.setVertexBuffer(3, hulkMesh.wires);
             scene.setIndexBuffer(hulkMesh.indices, 'uint32');
             for (const k of wrecks.keys()) {
                 scene.setBindGroup(1, wreckGroups[k]);
@@ -619,6 +628,7 @@ export function createRenderer({device, context, format}, report) {
             scene.setVertexBuffer(0, mesh.positions);
             scene.setVertexBuffer(1, mesh.normals);
             scene.setVertexBuffer(2, mesh.materials);
+            scene.setVertexBuffer(3, mesh.wires);
             scene.setIndexBuffer(mesh.indices, 'uint32');
             scene.drawIndexed(mesh.count);
             if (raider.plume) {
@@ -644,6 +654,7 @@ export function createRenderer({device, context, format}, report) {
                 scene.setVertexBuffer(0, mesh.positions);
                 scene.setVertexBuffer(1, mesh.normals);
                 scene.setVertexBuffer(2, mesh.materials);
+                scene.setVertexBuffer(3, mesh.wires);
                 scene.setIndexBuffer(mesh.indices, 'uint32');
                 scene.drawIndexed(mesh.count);
             }
@@ -666,6 +677,7 @@ export function createRenderer({device, context, format}, report) {
                 scene.setVertexBuffer(0, mesh.positions);
                 scene.setVertexBuffer(1, mesh.normals);
                 scene.setVertexBuffer(2, mesh.materials);
+                scene.setVertexBuffer(3, mesh.wires);
                 scene.setIndexBuffer(mesh.indices, 'uint32');
                 scene.drawIndexed(mesh.count);
             }
@@ -705,6 +717,7 @@ export function createRenderer({device, context, format}, report) {
             scene.setVertexBuffer(0, mesh.positions);
             scene.setVertexBuffer(1, mesh.normals);
             scene.setVertexBuffer(2, mesh.materials);
+            scene.setVertexBuffer(3, mesh.wires);
             scene.setIndexBuffer(mesh.indices, 'uint32');
             scene.drawIndexed(mesh.count);
             if (jets) {
@@ -731,6 +744,11 @@ export function createRenderer({device, context, format}, report) {
             }
         }
         scene.end();
+        const resolve = encoder.beginRenderPass({colorAttachments: [{view: targets.hdrView, loadOp: 'clear', storeOp: 'store'}]});
+        resolve.setPipeline(resolvePipeline);
+        resolve.setBindGroup(0, targets.resolveGroup);
+        resolve.draw(3);
+        resolve.end();
 
         const compute = encoder.beginComputePass();
         compute.setPipeline(meterPipeline);
@@ -825,6 +843,7 @@ function uploadMesh(device, mesh) {
         positions: buffer(mesh.positions, GPUBufferUsage.VERTEX),
         normals: buffer(mesh.normals, GPUBufferUsage.VERTEX),
         materials: buffer(mesh.materials, GPUBufferUsage.VERTEX),
+        wires: buffer(mesh.wires, GPUBufferUsage.VERTEX),
         indices: buffer(mesh.indices, GPUBufferUsage.INDEX),
         count: mesh.indices.length,
     };
@@ -835,7 +854,7 @@ function uploadMesh(device, mesh) {
  * @param {GPUDevice} device
  * @param {{width: number, height: number}} size
  * @param {{meterPipeline: GPUComputePipeline, adaptPipeline: GPUComputePipeline, downPipeline: GPURenderPipeline,
- *   upPipeline: GPURenderPipeline, tonePipeline: GPURenderPipeline}} pipelines
+ *   upPipeline: GPURenderPipeline, tonePipeline: GPURenderPipeline, resolvePipeline: GPURenderPipeline}} pipelines
  * @param {{exposureBuffer: GPUBuffer, histogramBuffer: GPUBuffer, meteringBuffer: GPUBuffer, gradeBuffer: GPUBuffer,
  *   linear: GPUSampler}} shared
  */
@@ -853,12 +872,12 @@ function createTargets(device, size, pipelines, shared) {
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
         label: 'depth',
     });
-    // The scene renders multisampled here and resolves into hdr, which metering, bloom and the tonemap read.
+    // The scene renders multisampled here and is resolved (tonemap-weighted) into hdr, which metering, bloom and the tonemap read.
     const msaa = device.createTexture({
         size: [size.width, size.height],
         format: HDR_FORMAT,
         sampleCount: SAMPLES,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         label: 'hdr msaa',
     });
     const bloom = device.createTexture({
@@ -870,7 +889,12 @@ function createTargets(device, size, pipelines, shared) {
     });
     const hdrView = hdr.createView();
     const bloomViews = Array.from({length: BLOOM_LEVELS}, (_, level) => bloom.createView({baseMipLevel: level, mipLevelCount: 1}));
-    const {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline} = pipelines;
+    const {meterPipeline, adaptPipeline, downPipeline, upPipeline, tonePipeline, resolvePipeline} = pipelines;
+    const msaaView = msaa.createView();
+    const resolveGroup = device.createBindGroup({
+        layout: resolvePipeline.getBindGroupLayout(0),
+        entries: [{binding: 0, resource: msaaView}],
+    });
     const meterGroup = device.createBindGroup({
         layout: meterPipeline.getBindGroupLayout(0),
         entries: [
@@ -919,7 +943,8 @@ function createTargets(device, size, pipelines, shared) {
         width: size.width,
         height: size.height,
         hdrView,
-        msaaView: msaa.createView(),
+        msaaView,
+        resolveGroup,
         depthView: depth.createView(),
         bloomViews,
         meterGroup,

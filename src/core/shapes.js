@@ -404,6 +404,7 @@ function icosphere(level, radius) {
         positions,
         normals,
         materials: new Float32Array(vertices.length),
+        wires: new Float32Array(vertices.length),
         indices: Uint32Array.from(faces.flat()),
     };
 }
