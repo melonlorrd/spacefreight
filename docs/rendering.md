@@ -177,15 +177,15 @@ A Canvas2D canvas sits over the WebGPU canvas. It draws only what `core/hud.js` 
 
 Every element has its own zone, and no two overlap.
 
-| Zone              | Holds                                                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Status strip, top | Date and warp on the left; credits, debt, points, ships lost and camera on the right. Each item is a small label over a value, on glass. |
-| Top centre        | The next step of the first journey (a "NEXT" pill), then up to four notices, each in a pill, between the columns                         |
-| Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                          |
-| Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS                                           |
-| Middle            | A banner for a lost ship, a blackout or a pause                                                                                          |
-| Modal             | Start menu, comms board, market, upgrades, shipyard and the controls card (F1), over a dimmed view with only the status strip behind     |
-| Corner            | "F1 CONTROLS"                                                                                                                            |
+| Zone              | Holds                                                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status strip, top | Date and warp on the left; credits, debt, points, ships lost and camera on the right. Each item is a small label over a value, on glass.                          |
+| Top centre        | The next step of the first journey (a "NEXT" pill), then up to four notices, in pills of one width (560 px or the room between the columns) with the text centred |
+| Left column       | ORBIT, DRIVE and SYSTEMS panels                                                                                                                                   |
+| Right column      | MASTER CAUTION or WARNING when raised, TARGET, AUTOPILOT, SURFACE near a small body, CONTRACTS                                                                    |
+| Middle            | A banner for a lost ship, a blackout or a pause                                                                                                                   |
+| Modal             | Start menu, comms board, market, upgrades, shipyard and the controls card (F1), over a dimmed view with only the status strip behind                              |
+| Corner            | "F1 CONTROLS"                                                                                                                                                     |
 
 ### Panels
 

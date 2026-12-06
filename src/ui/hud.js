@@ -32,6 +32,8 @@ const RADIUS = 8;
 /** Column width, and the least room left between the columns for markers and notices. */
 const COLUMN = 272;
 const CENTRE_MIN = 240;
+/** Width of the hint and notice pills, px. */
+const PILL_WIDTH = 560;
 /** Row heights: a title, a value, a value with a gauge, a section heading, a line of text. */
 const TITLE_HEIGHT = 28;
 const ROW = 18;
@@ -470,20 +472,22 @@ function drawCentre(ctx, hud, centre, top) {
 function pill(ctx, tag, text, mid, y, room, colour) {
     ctx.font = SECTION_FONT;
     const tagWidth = tag ? ctx.measureText(tag).width + 10 : 0;
-    ctx.font = VALUE_FONT;
-    const shown = fit(ctx, text, room - 2 * PAD - tagWidth);
-    const w = ctx.measureText(shown).width + tagWidth + 2 * PAD;
+    // Every pill has the same width, so the stack reads as one column; text is centred in it.
+    const w = Math.min(room, PILL_WIDTH);
     const x = mid - w / 2;
+    ctx.font = VALUE_FONT;
+    const shown = fit(ctx, text, w - 2 * PAD - tagWidth);
+    const textX = mid - (ctx.measureText(shown).width + tagWidth) / 2;
     roundedBox(ctx, x, y, w, 24, FLIGHT.fill, FLIGHT.edge, 12);
     ctx.textAlign = 'left';
     if (tag) {
         ctx.font = SECTION_FONT;
         ctx.fillStyle = FLIGHT.title;
-        ctx.fillText(tag, x + PAD, y + 16);
+        ctx.fillText(tag, textX, y + 16);
     }
     ctx.font = VALUE_FONT;
     ctx.fillStyle = tag ? FLIGHT.ink : colour;
-    ctx.fillText(shown, x + PAD + tagWidth, y + 16);
+    ctx.fillText(shown, textX + tagWidth, y + 16);
     return {x, y, w, h: 24};
 }
 

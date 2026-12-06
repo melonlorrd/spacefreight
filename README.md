@@ -1,4 +1,4 @@
-# Belt Runner (working title)
+# Space Freight
 
 A hard-SF 3D flight sim in the browser. You fly a mining ship from Earth or Mars across a true-scale solar system to the asteroid belt, the Jupiter trojans, the Saturn system or the Kuiper belt. You land in micro-gravity, mine, and haul the ore home.
 

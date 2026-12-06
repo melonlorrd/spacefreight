@@ -1,12 +1,14 @@
 // Browser storage for the save: one JSON document under one key. Storage can be blocked or full, so every access
 // is guarded and reports failure instead of throwing.
 
-const KEY = 'belt-runner-save';
+const KEY = 'space-freight-save';
+/** The key used before the game was renamed; read once if there is no save under KEY. */
+const OLD_KEY = 'belt-runner-save';
 
 /** The stored save, parsed, or null if there is none or it cannot be read. */
 export function loadSave() {
     try {
-        const text = localStorage.getItem(KEY);
+        const text = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
         return text ? JSON.parse(text) : null;
     } catch (error) {
         console.error('Could not read the save:', error);

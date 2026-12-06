@@ -1,5 +1,5 @@
 {
-    description = "Belt Runner dev shell";
+    description = "Space Freight dev shell";
 
     inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
