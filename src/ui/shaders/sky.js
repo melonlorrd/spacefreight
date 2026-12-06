@@ -121,9 +121,22 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
 
-/** Draws the baked sky behind everything, pre-exposed, alpha 0 so metering ignores it. */
+/**
+ * Draws the baked sky behind everything, alpha 0 so metering ignores it.
+ *
+ * Bend: the stars are shown as a dark-adapted eye sees them, not as the scene's camera exposure would. The sky has its
+ * own exposure, dimmed only as the fourth root of how far a bright subject pulls the camera's exposure down (glare).
+ * Its brightness is compressed as L^0.55, as perception compresses it, so sixth-magnitude stars show beside first.
+ * Physically a camera exposed for a sunlit hull records no stars at all; here they stay, 10 to 100 times too bright
+ * against the hull.
+ */
 export const SKY_DRAW_WGSL = /* wgsl */ `
 ${FRAME_WGSL}
+
+/** The eye's exposure for the night sky; glare from bright subjects scales it by (exposure / this)^GLARE_POWER. */
+const STAR_EXPOSURE = 600.0;
+const GLARE_POWER = 0.2;
+const STAR_GAMMA = 0.5;
 
 @group(1) @binding(0) var skyMap: texture_cube<f32>;
 @group(1) @binding(1) var skySampler: sampler;
@@ -138,6 +151,11 @@ fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
 fn fragmentMain(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let dir = viewRay(position.xy);
     let radiance = textureSampleLevel(skyMap, skySampler, dir, 0.0).rgb;
-    return vec4f(preExpose(radiance), 0.0);
+    let glare = pow(clamp(exposure[0] / STAR_EXPOSURE, 1e-4, 1.0), GLARE_POWER);
+    let seen = radiance * STAR_EXPOSURE * glare;
+    let luminance = max(dot(seen, vec3f(0.2126, 0.7152, 0.0722)), 1e-12);
+    // Compress brightness, keep colour.
+    let shown = seen * (pow(luminance, STAR_GAMMA) / luminance);
+    return vec4f(min(shown, vec3f(MAX_HALF)), 0.0);
 }
 `;

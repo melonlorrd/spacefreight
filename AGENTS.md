@@ -41,7 +41,7 @@ These are rules for AI agents and humans. The game is a true-scale, physics-driv
 - Layers: `ui -> core`, `platform -> nothing`, `core -> nothing`. `main.js` wires them.
 - **`core` is pure.** It uses no DOM, `window`, `navigator`, storage, `fetch`, `Date.now()`, `performance.now()` or `Math.random()`. Randomness is an injected seeded `rng`, and time comes in as `dt`.
 - **`ui` only renders.** It does no physics or game rules; it draws what `core` hands it.
-- **No image assets, ever.** Every visual is generated: meshes and data in `core`, and detail in WGSL.
+- **No image assets, ever.** Every visual is generated: meshes and data in `core`, and detail in WGSL. The one bundled file is the typeface, JetBrains Mono (SIL Open Font License), in `fonts/` with its licence.
 - WGSL lives in `ui/shaders/*.js` as exported template strings.
 - The renderer is WebGPU only. If it is unavailable, show the "needs WebGPU" message; never add a fallback renderer without asking.
 - **Original IP only.** No names, characters, ships, factions, slang or designs from existing fiction, and no references to such works in code or docs. Real science, real places and real people from the history of astronomy are fine.

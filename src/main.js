@@ -65,6 +65,10 @@ try {
     const heard = {alarmCount: 0};
     const input = createInput(overlay);
     const touchInset = createTouchControls();
+    // Canvas text uses a web font only once it has loaded; until then the fallback monospace draws.
+    for (const weight of [400, 500, 600]) {
+        document.fonts.load(`${weight} 12px "JetBrains Mono"`).catch((error) => console.error('Font failed to load:', error));
+    }
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
     let scale = START_SCALE;

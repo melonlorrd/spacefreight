@@ -95,7 +95,7 @@ Each tool is here for a reason. Nothing is copied from another project by defaul
 | `@webgpu/types`                              | Lets `tsc` type `navigator.gpu`, `GPUDevice` and the rest. Types only, never shipped                 |
 | `node:test`, `node:assert/strict`            | Built in, so no test framework dependency                                                            |
 | `server.py`                                  | Static server with caching off. ES modules need HTTP, and stale caches mislead Safari checks         |
-| `scripts/build.js`                           | Copies `index.html`, `style.css` and `src/` (without tests) to `dist/` for GitHub Pages              |
+| `scripts/build.js`                           | Copies `index.html`, `style.css`, `fonts/` and `src/` (without tests) to `dist/` for GitHub Pages    |
 | `.github/workflows/deploy.yml`               | On every push to `main`: `npm ci`, `check`, `build`, then publish `dist/` to GitHub Pages            |
 
 happy-dom is deliberately left out for now: the HUD is Canvas2D and tests use a recording context. It will be added if menus become DOM.

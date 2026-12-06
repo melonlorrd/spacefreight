@@ -61,7 +61,10 @@ flowchart TD
     - Colours come from blackbody temperatures weighted by real spectral-class fractions.
     - Each star is splatted with a small point-spread function so bright stars bloom.
 - **Milky Way:** a band along the real galactic plane (galactic north pole at RA 192.86°, Dec 27.13°), rotated into the ecliptic frame. Its brightness is fbm with dark dust lanes cut by ridged noise.
-- **Exposure:** the sky is dim against sunlit objects, so stars fade out when the camera exposes for a bright hull, just as in real photography.
+- **Exposure, as the eye sees it:** the sky has its own exposure (600), not the scene camera's.
+    - Glare from a bright subject dims it only as the fifth root of how far that subject pulls the camera's exposure down.
+    - Brightness is compressed as L^0.5, so sixth-magnitude stars show beside first-magnitude ones and the Milky Way reads as a faint band.
+    - This is a bend (see [physics.md](physics.md)): a camera exposed for a sunlit hull would record no stars at all.
 
 ### Sun
 

@@ -62,6 +62,30 @@ This is the only place where plans live. The other docs describe what has been d
     - A detailed, lamp-lit cockpit interior.
     - The HUD kept clear of the touch controls.
 
+## M6: Look and feel
+
+- **Type:** JetBrains Mono (SIL Open Font License), vendored in `fonts/` with its licence, for every HUD and screen.
+- **Stars as the eye sees them:** the sky gets its own exposure, dimmed only partly by glare from bright subjects, with gentle brightness compression so faint stars show. This is a bend, listed in [physics.md](physics.md).
+- **HUD redesign:** fixed zones that never overlap.
+    - status strip
+    - next-step hint and notices
+    - a left column for flight and systems
+    - a right column for caution, target, autopilot, surface and contracts
+    - modal screens over a dimmed backdrop
+
+    Panels hold labelled rows with aligned values, units and gauges, with rounded corners. Markers are kept off panels. Key help moves to a controls card (F1).
+- **Ships by engineering:** each hull is laid out the way its drive needs:
+    - pressure vessels with domed ends
+    - open trusses
+    - shadow shields
+    - radiators edge-on along the thrust axis
+    - tanks
+    - RCS quads at the extremes
+    - landing legs at the drive end
+
+    Rounded and bevelled parts replace sharp boxes, and there is more detail: hatches, antennas, lights and lettering-free markings.
+- **Done when:** no two HUD elements overlap at 1280x720 through 3024x1690, nor with touch controls; stars are visible in every view; `check` passes and Safari shows no errors.
+
 ## Open questions
 
 - Whether to support more than one ship owned at once (a fleet) after the debt is paid.

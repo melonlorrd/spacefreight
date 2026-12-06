@@ -1,3 +1,27 @@
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("fonts/JetBrainsMono-Medium.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     color-scheme: dark;
 }
@@ -32,7 +56,8 @@ canvas {
     inset: 40% 10% auto;
     color: #d6e2de;
     font:
-        15px / 1.5 "SF Mono",
+        15px / 1.5 "JetBrains Mono",
+        "SF Mono",
         Menlo,
         Consolas,
         monospace;

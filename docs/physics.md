@@ -249,4 +249,5 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 ## Light
 
 - Solar irradiance falls as 1/r². The renderer uses it directly for exposure, as described in [rendering.md](rendering.md).
+- **Bend:** stars are drawn as a dark-adapted eye sees them, with their own exposure and compressed brightness ([rendering.md](rendering.md)). Beside a sunlit hull they are 10 to 100 times brighter than a camera would record. Nothing in the simulation depends on it.
 - Light-time is real. Messages from stations and contract offers arrive delayed by distance / c, which is up to about 5.5 hours from the Kuiper belt.
