@@ -20,7 +20,9 @@ export const STEPS = [
         text: 'Autoland (L), anchor (U), drill (/)',
         // Only extraction is dug; other jobs skip this step.
         done: (/** @type {Game} */ g) =>
-            g.career.mining.sample !== null || g.career.points > 0 || g.career.contracts.every((c) => c.kind !== 'extract'),
+            g.career.mining.sample !== null ||
+            g.career.points > 0 ||
+            (g.career.contracts.length > 0 && g.career.contracts.every((c) => c.kind !== 'extract')),
     },
     {text: 'Fly back, dock (Space), get paid', done: (/** @type {Game} */ g) => g.career.points > 0},
 ];

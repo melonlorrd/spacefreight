@@ -142,3 +142,10 @@ test('a version 4 save gains the autopilot arrival phase', () => {
     assert.equal(game.autopilot.phase, 'cruise');
     assert.equal(game.autopilot.depart, 0);
 });
+
+test('the guide does not skip the drilling step before any contract is held', () => {
+    const game = flying();
+    game.career.contracts = [];
+    stepGame(game, noControls(), 1 / 60);
+    assert.ok(!game.career.guide.done.includes(4), `done: ${game.career.guide.done}`);
+});
