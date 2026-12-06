@@ -21,9 +21,10 @@ import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
 import {rotate, rotateInverse} from './math/quat.js';
 import {deltaV, maxAcceleration, rcsAcceleration} from './ship.js';
+import {inPlanetSystem, PHASE_GAIN, spiralCommand, systemPlanet} from './spiral.js';
 import {targetName, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
-import {G0} from './units.js';
+import {G0, KM} from './units.js';
 
 /** Above this warp the ship's attitude is set straight onto its aim; matches ROTATION_WARP in game.js. */
 const ROTATION_WARP_LIMIT = 10;
@@ -71,6 +72,9 @@ const GEAR_HEIGHT = 3000;
 /** The trim and the hold run in the last this many seconds, give up after this long, and fly frames this long, s. */
 const TRIM_TIME = 60;
 const TRIM_LIMIT = 2 * 3600;
+/** A drive under this, m/s², gets this long to settle: the ion hauler needs hours just to stop. */
+const WEAK_TRIM_ACCEL = 0.01;
+const WEAK_TRIM_LIMIT = 2 * 86_400;
 const HOLD_FRAME = 100 / 60;
 /** While the target is farther than this many gate radii (or standoffs), the arrival side follows the approach. */
 const APPROACH_FREEZE = 50;
@@ -106,6 +110,18 @@ const LOCAL_HOHMANNS = 2;
 const WELL_PULL = 0.1;
 /** Inside a planet's system the trip is flown in fixed time, at least this many times the fastest. */
 const LOCAL_STRETCH = 1.5;
+/** A spiral is done when its semi-major axis is within this share of the goal's radius, near circular (eccentricity
+ * under this), and, beside a small body or station, within this distance (or this many standoffs) of the point. The
+ * status says Phasing while the phase still lags by more than this, rad. */
+const SPIRAL_DONE = 0.005;
+const SPIRAL_ROUND = 0.05;
+const SPIRAL_REACH = 20_000;
+const SPIRAL_REACH_SHARE = 2;
+/** A weak drive keeps choosing its side of a small moon until its radius is within this share of the moon's; on the
+ * moon's orbit the trim takes over within this share of the hold distance. */
+const SPIRAL_MATCHED = 0.01;
+const ALONG_REACH = 0.2;
+const PHASE_SHOWN = 0.01;
 /** A pass by a planet or moon is kept this many radii (plus any air) from its centre, and at least this high, m. */
 const CLEARANCE_RADII = 1.5;
 const CLEARANCE_MIN = 200_000;
@@ -207,13 +223,14 @@ export function engage(game) {
     const name = targetName(game, game.target);
     const accel = Math.min(pilot.accel, most);
     const arrival = arrivalFor(game, game.target, accel);
-    if (arrival.weak) {
-        pilot.status = `Too weak a drive to brake into orbit at ${name} (${(accel / G0).toFixed(4)} g)`;
+    if (arrival.well >= 0 && !inPlanetSystem(game, arrival.well)) {
+        // A low-thrust crossing between planets needs low-thrust trajectory optimisation, which this autopilot does
+        // not do (docs/physics.md, Low-thrust spirals): it would fly a plan that ends short or in the ground.
+        pilot.status = `Too weak a drive to fly from here to ${name}: the autopilot spirals within a planet's system only`;
         return;
     }
-    const well = wellPull(game);
-    if (well && accel < WELL_PULL * well.pull) {
-        pilot.status = `Too weak a drive to manoeuvre in ${well.name}'s well (${(accel / G0).toFixed(4)} g)`;
+    if (arrival.tooFast) {
+        pilot.status = `Too weak a drive to manoeuvre by ${name}: it orbits too fast for ${((accel / G0) * 1000).toFixed(2)} milli-g`;
         return;
     }
     pilot.mode = 'transfer';
@@ -223,6 +240,13 @@ export function engage(game) {
     pilot.eta = 0;
     pilot.tgo = 0;
     aimArrival(game, arrival);
+    if (arrival.well >= 0 && inPlanetSystem(game, arrival.well)) {
+        // A drive too weak for this well spirals here (docs/physics.md, Low-thrust spirals).
+        pilot.phase = 'spiral';
+        game.ship.hold = 'burn';
+        pilot.status = `Spiralling · ${name}`;
+        return;
+    }
     const range = targetDistance(game);
     if (arrival.kind === 'orbit' && range < arrival.gate) {
         // Already inside the gate: descend from here.
@@ -232,6 +256,7 @@ export function engage(game) {
         return;
     }
     const plan = planFrom(game, arrival);
+    // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
     // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
     if (!inSystem(game, plan)) {
         setArrivalTime(game, plan, accel, pilot.stretch);
@@ -346,9 +371,12 @@ export function stepAutopilot(game) {
     }
     if (pilot.phase === 'cruise') {
         if (cruise(game, arrival, accel, most)) {
-            steerClear(game, accel, most);
+            steerClear(game, accel, most, arrival.kind === 'hold');
             return [0, 0, 0];
         }
+    }
+    if (pilot.phase === 'spiral') {
+        return spiralStep(game, arrival, accel, most, name);
     }
     if (pilot.phase === 'descent') {
         const {wanted, nu} = descentVelocity(game, game.target, arrival, pilot.side, pilot.along);
@@ -427,7 +455,7 @@ function cruise(game, arrival, accel, most) {
     }
     // Economy trips, and every trip inside a planet's system, follow a Lambert arc: exact in a deep well.
     if ((pilot.stretch === 0 || inSystem(game, plan)) && pilot.eta > 0) {
-        const wanted = lambertVelocity(game, plan);
+        const wanted = lambertVelocity(game, plan)?.wanted;
         if (!wanted) {
             // No arc that clears the planet from here just now: coast a little and solve again.
             ship.throttle = 0;
@@ -465,17 +493,89 @@ function cruise(game, arrival, accel, most) {
 }
 
 /**
+ * One step of a low-thrust spiral inside a planet's well: tangential thrust toward the goal's radius, phasing onto
+ * the goal, then the trim beside a small body or station; for the planet itself, done once captured near circular.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {number} accel
+ * @param {number} most
+ * @param {string} name
+ * @returns {Vec3}
+ */
+function spiralStep(game, arrival, accel, most, name) {
+    const pilot = game.autopilot;
+    const ship = game.ship;
+    const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const planet = arrival.well >= 0 ? arrival.well : systemPlanet(game, ref);
+    // Spiralling to the moon's radius carries the ship round many times: choose the side to hold on afresh until
+    // the radius is nearly matched, then keep it for the approach along the orbit.
+    if (arrival.alongOrbit) {
+        const centre = game.states[planet].position;
+        const moon = [0, 0, 0];
+        targetTrack(game, ref)(game.time, moon, [0, 0, 0]);
+        const r = Math.hypot(...ship.position.map((x, k) => x - centre[k]));
+        const orbit = Math.hypot(...moon.map((x, k) => x - centre[k]));
+        if (Math.abs(r - orbit) > SPIRAL_MATCHED * orbit) {
+            aimArrival(game, arrival);
+        }
+    }
+    const plan = planFrom(game, arrival);
+    const toPlanet = ref.kind === 'body' && ref.index === planet;
+    const goal = [0, 0, 0];
+    plan.final(game.time, goal, [0, 0, 0]);
+    const radius = toPlanet ? arrival.standoff : Math.hypot(...goal.map((x, k) => x - game.states[planet].position[k]));
+    const spiral = spiralCommand(game, planet, plan.final, radius, !toPlanet, accel);
+    if (toPlanet && spiral.error < SPIRAL_DONE && spiral.eccentricity < SPIRAL_ROUND && captured(game, ref, arrival)) {
+        pilot.mode = 'arrived';
+        pilot.status = `In orbit about ${name}`;
+        game.events.push(pilot.status);
+        ship.throttle = 0;
+        ship.hold = 'kill';
+        return [0, 0, 0];
+    }
+    const miss = missOf(game, plan.final);
+    // Hand over to the trim close by, slow enough that the weak drive can stop in the distance left.
+    const stoppable = miss.speed ** 2 < accel * miss.distance;
+    const reach = arrival.alongOrbit ? ALONG_REACH * arrival.standoff : Math.max(SPIRAL_REACH, arrival.standoff * SPIRAL_REACH_SHARE);
+    if (!toPlanet && stoppable && spiral.error < SPIRAL_DONE && miss.distance < reach) {
+        pilot.phase = 'trim';
+        pilot.eta = game.time;
+        return trimStep(game, arrival, name);
+    }
+    const a = velocityCommand(game, spiral.wanted, frameStep(game));
+    const size = Math.hypot(a[0], a[1], a[2]);
+    if (size > 0) {
+        pilot.burn = a.map((x) => x / size);
+    }
+    ship.hold = 'burn';
+    ship.throttle = pointing(game, pilot.burn) && most > 0 ? Math.min(1, Math.min(size, accel) / most) : 0;
+    steerClear(game, accel, most, !toPlanet);
+    // Roughly the Δv left over the acceleration: the change in circular speed.
+    const mu = game.bodies[planet].mu;
+    const r = Math.hypot(...ship.position.map((x, k) => x - game.states[planet].position[k]));
+    // Phasing closes the angle at about 1.5·n·k a second (n the orbital rate), so the last of it takes ~1/(1.5·n·k).
+    const phasing = Math.abs(spiral.theta) > PHASE_SHOWN ? 1 / (1.5 * Math.sqrt(mu / radius ** 3) * PHASE_GAIN) : 0;
+    pilot.tgo = Math.abs(Math.sqrt(mu / r) - Math.sqrt(mu / radius)) / Math.max(accel, 1e-9) + phasing + 1;
+    const raising = r < radius;
+    pilot.status = `${spiral.error < SPIRAL_DONE && Math.abs(spiral.theta) > PHASE_SHOWN ? 'Phasing' : raising ? 'Spiralling out' : 'Spiralling in'} · ${name}`;
+    return [0, 0, 0];
+}
+
+/**
  * Bends the cruise round a planet or moon (not the target) that its coasting path would pass too close to within the
  * time to go (docs/physics.md, Bodies in the way): the earliest such pass is pushed out to the clearance, across the
  * line of sight, by 2·(clearance − miss)/t² added to what the cruise commands.
  * @param {Game} game
  * @param {number} accel
  * @param {number} most
+ * @param {boolean} [holding] the goal is a point beside the target body, which must be cleared too
  */
-function steerClear(game, accel, most) {
+function steerClear(game, accel, most, holding = false) {
     const ship = game.ship;
     const pilot = game.autopilot;
-    const target = game.target?.kind === 'body' ? game.target.index : -1;
+    // Arriving at a body, it is the goal; holding beside one, it is in the way like any other, only closer is fine.
+    const target = game.target?.kind === 'body' && !holding ? game.target.index : -1;
+    const near = game.target?.kind === 'body' && holding ? game.target.index : -1;
     const horizon = pilot.tgo > 0 ? pilot.tgo : Infinity;
     /** @type {{when: number, push: Vec3} | null} */
     let threat = null;
@@ -495,7 +595,7 @@ function steerClear(game, accel, most) {
         const miss = v.map((x, k) => x * when - r[k]);
         const distance = Math.hypot(miss[0], miss[1], miss[2]);
         const surface = body.radius + (body.look.atmosphere?.height ?? 0);
-        const clearance = Math.max(CLEARANCE_RADII * surface, surface + CLEARANCE_MIN);
+        const clearance = i === near ? CLEARANCE_RADII * surface + KM : Math.max(CLEARANCE_RADII * surface, surface + CLEARANCE_MIN);
         if (distance >= clearance) {
             continue;
         }
@@ -570,7 +670,7 @@ function trimStep(game, arrival, name) {
         pilot.phase = 'drift';
         pilot.status = `Holding station · ${name}`;
         game.events.push(`Arrived at ${name}: holding station`);
-    } else if (pilot.tgo < -TRIM_LIMIT) {
+    } else if (pilot.tgo < -(maxAcceleration(game.ship) < WEAK_TRIM_ACCEL ? WEAK_TRIM_LIMIT : TRIM_LIMIT)) {
         disengage(game);
         pilot.status = `Could not settle at ${name}: autopilot off`;
         game.events.push(pilot.status);
@@ -628,7 +728,7 @@ function frameStep(game) {
  * guidance's straight-line assumptions fail; or null if Lambert has no answer (a transfer of exactly 180°).
  * @param {Game} game
  * @param {ReturnType<typeof planFrom>} plan
- * @returns {Vec3 | null}
+ * @returns {{wanted: Vec3} | null}
  */
 function lambertVelocity(game, plan) {
     const ship = game.ship;
@@ -653,7 +753,7 @@ function lambertVelocity(game, plan) {
     if (!solution || (floor > 0 && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor))) {
         return null;
     }
-    return solution.v1.map((x, k) => x + centre.velocity[k]);
+    return {wanted: solution.v1.map((x, k) => x + centre.velocity[k])};
 }
 
 /**
@@ -909,37 +1009,6 @@ function departing(game, plan) {
 }
 
 /**
- * The pull of the planet whose system the target lies in, where the target is, if the ship is in that system too:
- * a trip there is flown against it.
- * @param {Game} game
- * @returns {{name: string, pull: number} | null}
- */
-function wellPull(game) {
-    const c = dominantBody(game.bodies, game.states, game.ship.position);
-    const p = [0, 0, 0];
-    targetTrack(game, /** @type {import('../types.js').TargetRef} */ (game.target))(game.time, p, [0, 0, 0]);
-    // The planet: the dominant body itself if it circles the Sun, else the one it circles.
-    const above = game.bodies[c].parent === null ? -1 : game.bodies.findIndex((b) => b.name === game.bodies[c].parent);
-    const planet = c === 0 ? -1 : above <= 0 ? c : above;
-    if (planet <= 0 || (game.target?.kind === 'body' && game.target.index === planet)) {
-        return null;
-    }
-    const d = Math.hypot(...p.map((x, k) => x - game.states[planet].position[k]));
-    const inside = within(game, dominantBody(game.bodies, game.states, p), planet) || d < sphereReach(game, planet);
-    return inside ? {name: game.bodies[planet].name, pull: game.bodies[planet].mu / (d * d)} : null;
-}
-
-/**
- * A planet's sphere of influence about the Sun.
- * @param {Game} game
- * @param {number} planet
- */
-function sphereReach(game, planet) {
-    const a = Math.hypot(...game.states[planet].position);
-    return a * (game.bodies[planet].mu / game.bodies[0].mu) ** 0.4;
-}
-
-/**
  * The body to depart from: the one that dominates here, but its planet when the ship is far out at a moon's edge
  * (Tsiolkovsky Yard, near the Earth–Moon L1 point), where "prograde about the moon" means nothing.
  * @param {Game} game
@@ -1088,7 +1157,7 @@ function planFrom(game, arrival) {
     };
     const orbit = arrival.kind === 'orbit';
     const parent = arrival.parent > 0 ? targetTrack(game, {kind: 'body', index: arrival.parent}) : null;
-    const held = holdTrack(track, side, arrival.standoff, parent);
+    const held = holdTrack(track, side, arrival.standoff, parent, arrival.alongOrbit);
     const scale = orbit ? arrival.gate : arrival.standoff;
     return {
         coast: coaster(game.bodies, statesAt),
@@ -1153,10 +1222,21 @@ function aimArrival(game, arrival) {
     const now = [0, 0, 0];
     targetTrack(game, ref)(game.time, now, [0, 0, 0]);
     if (arrival.parent > 0) {
-        const planet = game.states[arrival.parent].position;
-        const line = now.map((x, k) => x - planet[k]);
+        const planet = game.states[arrival.parent];
+        const line = now.map((x, k) => x - planet.position[k]);
         const from = game.ship.position.map((x, k) => x - now[k]);
-        pilot.side = [line[0] * from[0] + line[1] * from[1] + line[2] * from[2] >= 0 ? 1 : -1, 0, 0];
+        let end = line[0] * from[0] + line[1] * from[1] + line[2] * from[2] >= 0 ? 1 : -1;
+        if (arrival.alongOrbit) {
+            // Ahead of the moon if the ship leads it, behind if it trails: the approach never passes the moon.
+            const rs = game.ship.position.map((x, k) => x - planet.position[k]);
+            const nowV = [0, 0, 0];
+            targetTrack(game, ref)(game.time, [0, 0, 0], nowV);
+            const v = nowV.map((x, k) => x - planet.velocity[k]);
+            const h = [line[1] * v[2] - line[2] * v[1], line[2] * v[0] - line[0] * v[2], line[0] * v[1] - line[1] * v[0]];
+            const c = [rs[1] * line[2] - rs[2] * line[1], rs[2] * line[0] - rs[0] * line[2], rs[0] * line[1] - rs[1] * line[0]];
+            end = c[0] * h[0] + c[1] * h[1] + c[2] * h[2] > 0 ? -1 : 1;
+        }
+        pilot.side = [end, 0, 0];
         pilot.along = [0, 1, 0];
         return;
     }

@@ -53,11 +53,11 @@ test('the torch is offered plenty at both homes; a tug at Mars gets local work o
     assert.ok(tug.length >= 1, 'tug at Mars');
     assert.ok(
         tug.every((o) => o.client === 1),
-        `only Hall Dock's own jobs: ${tug.map((o) => o.kind + ':' + (o.body ?? o.destination)).join(' ')}`,
+        `only Hall Dock's own jobs: ${tug.map((o) => `${o.kind}:${o.body ?? o.destination}`).join(' ')}`,
     );
 });
 
-test('estimates follow the drives: a torch is fastest; a tug cannot haul Earth to Mars; a hauler can, on little propellant', () => {
+test("estimates follow the drives: a torch hauls Earth to Mars; a tug cannot, nor a hauler, which stays in a planet's system", () => {
     const job = {kind: /** @type {const} */ ('haul'), client: 0, destination: 1, body: null, mass: 40_000, ore: null, wreck: null};
     const trips = Object.fromEntries(
         ['torch', 'tug', 'hauler'].map((c) => {
@@ -65,7 +65,7 @@ test('estimates follow the drives: a torch is fastest; a tug cannot haul Earth t
             return [c, voyage(game, game.ship, job)];
         }),
     );
-    assert.ok(trips.torch.fits && trips.torch.time < trips.hauler.time, JSON.stringify(trips));
+    assert.ok(trips.torch.fits, JSON.stringify(trips));
     assert.ok(!trips.tug.fits, 'a chemical tug cannot cross to Mars in its 90 days');
-    assert.ok(trips.hauler.fits, 'the hauler can, slowly');
+    assert.ok(!trips.hauler.fits, "the autopilot spirals the hauler within a planet's system only");
 });

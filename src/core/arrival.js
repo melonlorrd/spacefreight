@@ -5,6 +5,7 @@ import {sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
 import {rotate, rotateInverse} from './math/quat.js';
 import {maxAcceleration, rcsAcceleration} from './ship.js';
+import {weakWell} from './spiral.js';
 import {targetMu, targetRadius, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
 import {KM} from './units.js';
@@ -29,6 +30,8 @@ const CLEARANCE = KM;
 const CLEARANCE_SHARE = 0.1;
 /** The gate lies where the body pulls with at most this share of the planned acceleration. */
 const GATE_PULL = 0.1;
+/** A weak drive holds this many Hill radii along a small moon's orbit from it. */
+const ALONG_ORBIT_HILLS = 3;
 /** A gate beyond this share of the sphere of influence means the drive is too weak to capture. */
 const GATE_REACH = 0.5;
 /** Holding counts as arrived within this share of the standoff (at least the floor, m) and this speed. */
@@ -62,12 +65,52 @@ const ROTATION_WARP = 10;
 /**
  * How the ship arrives at a target and where. For a hold: the standoff of the station-keeping point. For an orbit:
  * the parking radius r_p, its circular speed and rate, and the gate (radius, speed across the line of sight, and the
- * descent ellipse's half-period). weak marks a gate beyond reach of the drive.
+ * descent ellipse's half-period). weak marks a gate beyond reach of the drive; well is the planet a drive too weak for
+ * its pull must spiral in, or -1.
  * @param {Game} game
  * @param {TargetRef} ref
  * @param {number} accel planned acceleration, m/s²
  */
 export function arrivalFor(game, ref, accel) {
+    const shape = arrivalShape(game, ref, accel);
+    const well = game.target === ref || sameRef(game.target, ref) ? weakWell(game, accel) : -1;
+    // A weak drive beside a small moon holds on the moon's own orbit, a few Hill radii along it, not at an L-point.
+    if (well >= 0 && shape.parent > 0) {
+        const standoff = ALONG_ORBIT_HILLS * shape.standoff;
+        // Near the moon, what moves the ship relative to it is about n²·L (Clohessy–Wiltshire): the drive must beat it.
+        const rate = moonRate(game, ref, shape.parent);
+        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff};
+    }
+    return {...shape, well, alongOrbit: false, tooFast: false};
+}
+
+/**
+ * A moon's orbital rate about its planet, rad/s.
+ * @param {Game} game
+ * @param {TargetRef} ref
+ * @param {number} parent
+ */
+export function moonRate(game, ref, parent) {
+    const p = [0, 0, 0];
+    targetTrack(game, ref)(game.time, p, [0, 0, 0]);
+    const a = Math.hypot(...p.map((x, k) => x - game.states[parent].position[k]));
+    return Math.sqrt(game.bodies[parent].mu / a ** 3);
+}
+
+/**
+ * @param {TargetRef | null} a
+ * @param {TargetRef} b
+ */
+function sameRef(a, b) {
+    return a !== null && a.kind === b.kind && a.index === b.index;
+}
+
+/**
+ * @param {Game} game
+ * @param {TargetRef} ref
+ * @param {number} accel planned acceleration, m/s²
+ */
+function arrivalShape(game, ref, accel) {
     const radius = targetRadius(game, ref);
     const mu = targetMu(game, ref);
     if (ref.kind === 'station' || ref.kind === 'wreck' || ref.kind === 'raider') {
@@ -111,14 +154,16 @@ export function arrivalFor(game, ref, accel) {
 /**
  * The station-keeping point: standoff out on the side, moving with the target. For a small moon (parent given) it is
  * its L1 or L2 point: on the line from the planet through the moon, turning with it; side[0] chooses the end, chosen
- * once at the approach (positive for L2, away from the planet), since the line itself turns.
+ * once at the approach (positive for L2, away from the planet), since the line itself turns. For a weak drive
+ * (alongOrbit) it is on the moon's orbit instead, standoff along it, ahead (side[0] positive) or behind.
  * @param {Track} track
  * @param {Vec3} side
  * @param {number} standoff
  * @param {Track | null} [parent]
+ * @param {boolean} [alongOrbit]
  * @returns {Track}
  */
-export function holdTrack(track, side, standoff, parent = null) {
+export function holdTrack(track, side, standoff, parent = null, alongOrbit = false) {
     const p = [0, 0, 0];
     const scratch = [0, 0, 0];
     return (t, outP, outV) => {
@@ -133,6 +178,22 @@ export function holdTrack(track, side, standoff, parent = null) {
         const r = outP.map((x, k) => x - p[k]);
         const v = outV.map((x, k) => x - scratch[k]);
         const d = Math.hypot(r[0], r[1], r[2]);
+        if (alongOrbit) {
+            // Turn the moon's state about its orbit normal by the angle that spans the standoff along the orbit.
+            const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+            const hSize = Math.hypot(h[0], h[1], h[2]) || 1;
+            const n = h.map((x) => x / hSize);
+            const phi = ((side[0] >= 0 ? 1 : -1) * standoff) / d;
+            const c = Math.cos(phi);
+            const s = Math.sin(phi);
+            const nr = [n[1] * r[2] - n[2] * r[1], n[2] * r[0] - n[0] * r[2], n[0] * r[1] - n[1] * r[0]];
+            const nv = [n[1] * v[2] - n[2] * v[1], n[2] * v[0] - n[0] * v[2], n[0] * v[1] - n[1] * v[0]];
+            for (let k = 0; k < 3; k++) {
+                outP[k] = p[k] + r[k] * c + nr[k] * s;
+                outV[k] = scratch[k] + v[k] * c + nv[k] * s;
+            }
+            return;
+        }
         const radial = (r[0] * v[0] + r[1] * v[1] + r[2] * v[2]) / d;
         const end = side[0] >= 0 ? 1 : -1;
         for (let k = 0; k < 3; k++) {
@@ -263,8 +324,10 @@ export function flyAcceleration(game, total, aim = null) {
     const rcs = rcsAcceleration(ship);
     const aimSize = aim ? Math.hypot(aim[0], aim[1], aim[2]) : 0;
     // A small command, steady part and all, goes on RCS with the nose held still: turning a big ship to follow a
-    // small, wandering pull costs more than the push itself.
-    if (size <= QUIET_SHARE * rcs && aimSize <= QUIET_SHARE * rcs) {
+    // small, wandering pull costs more than the push itself. Not for a weak drive (the ion hauler, whose RCS pushes
+    // harder than its drive): its few tonnes of RCS gas would be gone in hours, so everything goes on the drive.
+    const weakDrive = maxAcceleration(ship) < rcs;
+    if (!weakDrive && size <= QUIET_SHARE * rcs && aimSize <= QUIET_SHARE * rcs) {
         ship.hold = 'kill';
         ship.throttle = 0;
         return rotateInverse([0, 0, 0], ship.attitude, total).map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));
@@ -286,7 +349,7 @@ export function flyAcceleration(game, total, aim = null) {
     ship.throttle = drive > 0 && aimed ? Math.min(1, along / drive) : 0;
     // RCS takes the sideways rest once the nose is on; a large command waits for the turn and the drive, since RCS
     // gas is only good for about a hundred metres per second in all.
-    if (!aimed && size > rcs) {
+    if (weakDrive || (!aimed && size > rcs)) {
         return [0, 0, 0];
     }
     const rest = total.map((x, k) => x - nose[k] * ship.throttle * drive);

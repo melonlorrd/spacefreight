@@ -198,12 +198,46 @@ test('a held rock can be landed on, and a held station docked at', async (t) => 
     });
 });
 
-test("a drive too weak for a planet's well is declined with the reason", () => {
-    const game = undocked('mars', 'hauler');
-    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Phobos')});
-    stepGame(game, noControls({autopilot: true}), 1 / 60);
-    assert.equal(game.autopilot.mode, 'off');
-    assert.match(game.autopilot.status, /Too weak a drive/);
+test("the ion hauler spirals within Mars's system: down into orbit, and out to hold by Deimos", async (t) => {
+    /** @param {(g: import('../types.js').Game) => import('../types.js').TargetRef} target @param {number} frame */
+    const fly = (target, frame) => {
+        const game = undocked('mars', 'hauler');
+        selectTarget(game, target(game));
+        stepGame(game, noControls({autopilot: true}), 1 / 60);
+        assert.equal(game.autopilot.phase, 'spiral', game.autopilot.status);
+        for (let i = 0; i < 200_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+            stepGame(game, noControls({warpUp: true}), frame);
+        }
+        return game;
+    };
+    await t.test('Mars orbit', () => {
+        const game = fly((g) => ({kind: 'body', index: g.bodies.findIndex((b) => b.name === 'Mars')}), 0.1);
+        assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+        assert.equal(game.autopilot.mode, 'arrived', game.autopilot.status);
+    });
+    await t.test('Deimos, held along its orbit', () => {
+        // At 60 frames a second, as the game runs: coarse test frames let the attitude chase a moving command.
+        const game = fly((g) => ({kind: 'body', index: g.bodies.findIndex((b) => b.name === 'Deimos')}), 1 / 60);
+        assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+        assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    });
+});
+
+test('the hauler is declined, with the reason, by a moon that orbits too fast and between planets', async (t) => {
+    await t.test('Phobos', () => {
+        const game = undocked('mars', 'hauler');
+        selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Phobos')});
+        stepGame(game, noControls({autopilot: true}), 1 / 60);
+        assert.equal(game.autopilot.mode, 'off');
+        assert.match(game.autopilot.status, /orbits too fast/);
+    });
+    await t.test('Earth to Mars', () => {
+        const game = undocked('earth', 'hauler');
+        selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Mars')});
+        stepGame(game, noControls({autopilot: true}), 1 / 60);
+        assert.equal(game.autopilot.mode, 'off');
+        assert.match(game.autopilot.status, /within a planet's system only/);
+    });
 });
 
 test('engaged on a collision course with a rock, the autopilot brakes and holds rather than arriving into it', () => {

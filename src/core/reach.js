@@ -3,6 +3,7 @@
 
 import {SHIP_CLASSES} from './drives.js';
 import {lambert} from './lambert.js';
+import {WEAK_PULL} from './spiral.js';
 import {STATIONS, stationState, stationTrack} from './stations.js';
 import {chartedIndex, targetTrack} from './targets.js';
 import {G0, SECONDS_PER_DAY} from './units.js';
@@ -28,6 +29,8 @@ const SITE_WORK = SECONDS_PER_DAY / 4;
 const DIG_RATE = 60_000 / 3600;
 const ORE_SHARE = 0.3;
 const MU_SUN = 1.32712440041e20;
+/** A weak drive holds this many Hill radii along a small moon's orbit (as core/arrival.js). */
+const ALONG_HILLS = 3;
 /** Times of flight tried for a chemical Lambert arc, log-spaced from the shortest, s, to the leg's share of the life
  * support; the quickest within this factor of the cheapest is flown. */
 const ARC_TIMES = 16;
@@ -72,7 +75,10 @@ export function voyage(game, ship, job) {
     }
     time += job.kind === 'extract' && job.ore !== 'pgm' ? job.mass / (DIG_RATE * ship.kit.drill * ORE_SHARE) : SITE_WORK;
     const propellant = ship.kit.reactionCapacity - reaction;
-    const fits = propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity && time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY;
+    const fits =
+        propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity &&
+        time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY &&
+        !tooFastMoon(game, ship, job.body);
     return {time, propellant, fits};
 }
 
@@ -81,6 +87,31 @@ export function voyage(game, ship, job) {
  *   and how it moves now and later, and the planet it circles (host, or -1 for the Sun) at what radius
  * @typedef {(t: number, outPosition: Vec3, outVelocity: Vec3) => void} Track
  */
+
+/**
+ * Whether a site is a small moon that orbits too fast for this ship's drive to manoeuvre by (docs/physics.md,
+ * Low-thrust spirals): near it, what moves a ship relative to it is about n²·L at the hold distance of three Hill
+ * radii, and a weak drive must push harder than that.
+ * @param {Game} game
+ * @param {Ship} ship
+ * @param {string | null} name
+ */
+function tooFastMoon(game, ship, name) {
+    const index = name ? game.bodies.findIndex((b) => b.name === name) : -1;
+    const body = game.bodies[index];
+    if (body?.kind !== 'moon' || !body.look.shape) {
+        return false;
+    }
+    const parent = game.bodies.findIndex((b) => b.name === body.parent);
+    const a = Math.hypot(...game.states[index].position.map((x, k) => x - game.states[parent].position[k]));
+    const rate = Math.sqrt(game.bodies[parent].mu / a ** 3);
+    const hold = ALONG_HILLS * a * Math.cbrt(body.mu / (3 * game.bodies[parent].mu));
+    const cls = SHIP_CLASSES[ship.classId];
+    const accel = ship.thrust / (ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas);
+    // Only a drive too weak for the planet's well holds along the orbit; others hold at an L-point.
+    const weak = accel < (WEAK_PULL * game.bodies[parent].mu) / (a * a);
+    return weak && accel < rate * rate * hold;
+}
 
 /**
  * One leg's Δv and time for a kind of drive.
@@ -102,6 +133,10 @@ function legOf(game, drive, from, to, accel, longest, start) {
     const mu = local ? game.bodies[from.host].mu : MU_SUN;
     const r1 = local ? from.hostRadius : Math.hypot(...from.position);
     const r2 = local ? to.hostRadius : Math.hypot(...to.position);
+    if (drive === 'ion' && !local && (from.host >= 0 || to.host >= 0)) {
+        // The autopilot spirals a weak drive within a planet's system only: no crossing between planets.
+        return {deltaV: Infinity, seconds: longest};
+    }
     if (drive === 'ion') {
         // Edelbaum's low-thrust spiral between circular orbits: |v₁ − v₂|, plus spirals out of and into a planet's well.
         const spiral = Math.abs(Math.sqrt(mu / r1) - Math.sqrt(mu / r2));
