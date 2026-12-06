@@ -56,8 +56,9 @@ This is the only place where plans live. The other docs describe what has been d
     - Thruster dust and drill tailings.
     - Dynamic render scale.
     - Tumbling small bodies.
-- Next:
     - Touch controls.
+- Next:
+    - Fitting the HUD panels around the touch controls on small screens.
     - A detailed cockpit interior.
     - Rescue and tow contracts.
 

@@ -78,6 +78,7 @@ sequenceDiagram
 | `platform/gpu.js`, `platform/frame.js`                  | WebGPU setup and shader diagnostics; the animation loop                                                          |
 | `platform/storage.js`                                   | The save in `localStorage`, every access guarded                                                                 |
 | `platform/audio.js`                                     | Synthesised ship sound with Web Audio, woken by the first key or click                                           |
+| `input.js`, `touch.js`                                  | Keyboard, mouse, gamepad and pinch to controls; on-screen touch controls that send key presses                   |
 
 Modules are added when a milestone needs them ([roadmap.md](roadmap.md)), not ahead of time.
 
