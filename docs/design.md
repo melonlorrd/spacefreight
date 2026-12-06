@@ -6,10 +6,10 @@ The visual and emotional target is cinematic hard-SF: heavy industrial ships, ha
 
 ## Pillars
 
-1. **Real physics, no shortcuts.** Orbits are Keplerian and n-body. Every burn obeys the rocket equation. Gravity, light and heat follow the real laws at true scale. When the game bends reality for playability, the bend is written down in [physics.md](physics.md).
-2. **Everything procedural.** There are no image assets. Ships, asteroids, planets, the sky, cockpit, plumes and dust are generated from seeds and equations, and they should still look cinematic and detailed.
-3. **The journey is the game.** Planning a transfer, managing reaction mass and heat, flipping for the deceleration burn, matching velocity with a tumbling rock and setting down in micro-gravity are the gameplay. When a fight happens it is fought the same way, with orbits, Δv, heat and time: raiders are outrun, out-burned or met at close range, as described in [combat.md](combat.md).
-4. **A career with consequences.** Cargo mass costs delta-v, which costs reaction mass, which costs money. A good plan pays and a bad one strands you.
+1. Real physics, no shortcuts. Orbits are Keplerian and n-body. Every burn obeys the rocket equation. Gravity, light and heat follow the real laws at true scale. When the game bends reality for playability, the bend is written down in [physics.md](physics.md).
+2. Everything procedural. There are no image assets. Ships, asteroids, planets, the sky, cockpit, plumes and dust are generated from seeds and equations, and they should still look cinematic and detailed.
+3. The journey is the game. Planning a transfer, managing reaction mass and heat, flipping for the deceleration burn, matching velocity with a tumbling rock and setting down in micro-gravity are the gameplay. When a fight happens it is fought the same way, with orbits, Δv, heat and time: raiders are outrun, out-burned or met at close range, as described in [combat.md](combat.md).
+4. A career with consequences. Cargo mass costs delta-v, which costs reaction mass, which costs money. A good plan pays and a bad one strands you.
 
 ## Core loop
 
@@ -44,9 +44,9 @@ These times use the brachistochrone formula t = 2√(d/a): accelerate to the mid
 
 ## Points of view
 
-- **External (default).** A chase or orbit camera around your ship, with spring lag and shake under thrust. It is best for docking and landing.
-- **Cockpit.** An enclosed pressure cabin seen from the crash couch, with a row of small framed windows ahead, two overhead and one each side. The console displays, switch panels and cabin lamps are around you, and the view presses down and shakes under g. Toggle with `V`.
-- **Nav map.** A planning view of orbits, trajectories and targets at solar-system scale. True scale makes planets invisible dots from afar, so the map is the practical place to plan.
+- External (default). A chase or orbit camera around your ship, with spring lag and shake under thrust. It is best for docking and landing.
+- Cockpit. An enclosed pressure cabin seen from the crash couch, with a row of small framed windows ahead, two overhead and one each side. The console displays, switch panels and cabin lamps are around you, and the view presses down and shakes under g. Toggle with `V`.
+- Nav map. A planning view of orbits, trajectories and targets at solar-system scale. True scale makes planets invisible dots from afar, so the map is the practical place to plan.
 
 ## Two ways to play
 
@@ -103,11 +103,11 @@ The autopilot departs any planet first (prograde until the orbit is unbound), th
 
 ## Time warp
 
-- **Levels:** warp runs from 1x (real time) to 1,000,000x, in steps of ten.
-- **The ceiling:** the highest level allowed here and now is shown next to the warp in the status strip (for example "WARP 1x–1,000x").
+- Levels: warp runs from 1x (real time) to 1,000,000x, in steps of ten.
+- The ceiling: the highest level allowed here and now is shown next to the warp in the status strip (for example "WARP 1x–1,000x").
     - It falls near bodies, before impact and during burns.
     - Pressing past either end says so.
-- **Turns:** the autopilot drops warp to 10x for a flip, and turning by hand does the same.
+- Turns: the autopilot drops warp to 10x for a flip, and turning by hand does the same.
 - See [physics.md](physics.md).
 
 ## Standing points
@@ -137,15 +137,15 @@ Hitting a planet or moon, or wrecking the ship any other way, loses the company 
 
 ## Onboarding, alarms and sound
 
-- **First journey:** a checklist walks a new pilot through one contract (accept, undock, target, autopilot, land and drill, deliver). Steps tick themselves off from what the pilot does. The HUD shows the next step as a single hint. The controls card (H) shows progress and can hide the hint, and the hint disappears when the journey is done.
-- **Master caution:** a panel at the top of the right column lists what needs attention now, warnings first: impact within 10 minutes, hull overheat, blackout, g-strain, low life support, reaction mass or RCS propellant, a hot hull with radiators stowed, a contract due within a day. Warnings turn the HUD red.
-- **Notices:** event messages stay on screen for five real seconds, at most four at once, in one box under the hint.
-- **Thrust you can see:**
+- First journey: a checklist walks a new pilot through one contract (accept, undock, target, autopilot, land and drill, deliver). Steps tick themselves off from what the pilot does. The HUD shows the next step as a single hint. The controls card (H) shows progress and can hide the hint, and the hint disappears when the journey is done.
+- Master caution: a panel at the top of the right column lists what needs attention now, warnings first: impact within 10 minutes, hull overheat, blackout, g-strain, low life support, reaction mass or RCS propellant, a hot hull with radiators stowed, a contract due within a day. Warnings turn the HUD red.
+- Notices: event messages stay on screen for five real seconds, at most four at once, in one box under the hint.
+- Thrust you can see:
     - the drive plume
     - RCS jets on the hull wherever the thrusters fire, to turn or to translate
     - a THRUST marker where the drive pushes
     - an RCS line in the DRIVE panel that reads FIRING
-- **Sound:** space is silent, so the sound is what the crew hears through the hull, all synthesised (`platform/audio.js`):
+- Sound: space is silent, so the sound is what the crew hears through the hull, all synthesised (`platform/audio.js`):
     - drive rumble rising with thrust
     - RCS hiss
     - drill grind

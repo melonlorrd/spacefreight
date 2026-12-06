@@ -10,26 +10,26 @@ Play it at **[melonlorrd.github.io/spacefreight](https://melonlorrd.github.io/sp
 
 ## What makes it different
 
-- **It is all real, at real scale.**
+- It is all real, at real scale.
     - The planets are where the JPL ephemerides put them.
     - Orbits follow Kepler and Newton; every burn obeys the rocket equation; light, heat and gravity follow their laws.
     - Mars is a pale dot from a million kilometres away, because it would be.
     - Where the game bends reality to stay playable, the bend is written down in [physics.md](docs/physics.md).
-- **Nothing is drawn by hand.**
+- Nothing is drawn by hand.
     - The ships, the cratered asteroids, the planets, the stations, the starfield, the fusion plume, the cockpit: all of it is generated from equations and random seeds.
     - There are no image or 3D model files at all.
-- **Ships built like ships.** Each of the three hulls is laid out the way its engine needs:
+- Ships built like ships. Each of the three hulls is laid out the way its engine needs:
     - pressure vessels with domed ends
     - gold-foil insulated tanks
     - radiators turned edge-on to the drive
     - RCS thrusters at the ends for leverage, which you can see firing as you turn
-- **You are not alone.** Other companies' ships berth and come and go at every station, and their drives streak along the lanes. Rival outfits snipe your contract offers, jump your claims and flood your markets.
-- **Space combat, done properly.** Past Mars, raiders can find you.
+- You are not alone. Other companies' ships berth and come and go at every station, and their drives streak along the lanes. Rival outfits snipe your contract offers, jump your claims and flood your markets.
+- Space combat, done properly. Past Mars, raiders can find you.
     - You see their drive light up tens of thousands of kilometres away, and have time to decide: pay, comply, run or fight.
     - Missiles are small spacecraft you can outrun or shoot down.
     - Coilgun slugs take seconds to arrive, so you have to aim at where the raider will be.
     - Hits break your drive, radiators or hull, not a health bar.
-- **The journey is the game.** Plan the transfer, burn, flip and brake, match speed with a tumbling rock, set down gently, anchor, drill. Run out of reaction mass on the wrong path and the company writes off the ship.
+- The journey is the game. Plan the transfer, burn, flip and brake, match speed with a tumbling rock, set down gently, anchor, drill. Run out of reaction mass on the wrong path and the company writes off the ship.
 
 |                                                                                           |                                                                                                   |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -42,11 +42,11 @@ Play it at **[melonlorrd.github.io/spacefreight](https://melonlorrd.github.io/sp
 
 ![The start menu](docs/screenshots/menu.jpg)
 
-- **Career.** You start docked at a station near Earth or Mars with a leased ship, a million credits and a twenty-five-million debt.
+- Career. You start docked at a station near Earth or Mars with a leased ship, a million credits and a twenty-five-million debt.
     - Take contracts: survey a rock, extract water, nickel-iron or platinum-group metals, haul freight, rescue a disabled crew or tow a hulk home.
     - Sell what you mine where it pays best. Pay off the lease, then buy upgrades and new ships.
     - A lost ship costs you standing with the company. You get a replacement.
-- **Exploration.** Start from any of seven stations, from Earth's L1 point to Pluto, in any ship.
+- Exploration. Start from any of seven stations, from Earth's L1 point to Pluto, in any ship.
     - There are no contracts and no money, and every dock refuels and repairs you for free.
     - Fly anywhere. Your logbook records every planet, moon and asteroid you visit.
 
@@ -54,19 +54,19 @@ Play it at **[melonlorrd.github.io/spacefreight](https://melonlorrd.github.io/sp
 
 ## Your first flight
 
-The game guides you through your first contract with a **NEXT** hint at the top of the screen. In short:
+The game guides you through your first contract with a NEXT hint at the top of the screen. In short:
 
-1. **Take a job.** Press **C** for the comms board, then a number to accept an offer.
-2. **Leave the station.** Press **Space** to undock.
-3. **Choose where to go.** Press **Tab** until the contract's asteroid is your target.
-4. **Let the autopilot fly.** Press **B**, then speed up time with **.** (full stop).
+1. Take a job. Press C for the comms board, then a number to accept an offer.
+2. Leave the station. Press Space to undock.
+3. Choose where to go. Press Tab until the contract's asteroid is your target.
+4. Let the autopilot fly. Press B, then speed up time with . (full stop).
     - The ship burns toward the target.
     - Halfway, warp slows while it flips round.
     - Then it brakes the rest of the way.
-5. **Land.** Near the rock, press **L** to autoland, **U** to anchor, and **/** to take a sample, then **/** again to drill.
-6. **Get paid.** Fly back, dock with **Space**, and the delivery pays out.
+5. Land. Near the rock, press L to autoland, U to anchor, and / to take a sample, then / again to drill.
+6. Get paid. Fly back, dock with Space, and the delivery pays out.
 
-Press **H** at any time for every control.
+Press H at any time for every control.
 
 ![The controls card](docs/screenshots/controls.jpg)
 

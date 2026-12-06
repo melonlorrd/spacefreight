@@ -1,13 +1,13 @@
 # Physics
 
-The simulation runs in SI units (m, s, kg, K, W) and float64. Every constant and equation here is real unless it is marked **Bend**. A bend says what was changed, why, and how large the error is.
+The simulation runs in SI units (m, s, kg, K, W) and float64. Every constant and equation here is real unless it is marked Bend. A bend says what was changed, why, and how large the error is.
 
 ## Frames and time
 
-- **Inertial frame:** heliocentric ecliptic and equinox of J2000 (ICRF-aligned). The x axis points to the vernal equinox and z to the ecliptic north pole. All state vectors live here.
-- **Body-fixed frames:** each planet, moon and asteroid rotates by its IAU pole (right ascension α₀, declination δ₀) and prime meridian W(t) = W₀ + Ẇ·d, where d is days since J2000. The source is the IAU WGCCRE report (Archinal et al. 2018). Contact and landing use the body-fixed frame.
-- **Proximity frame (Encke):** within 50 km of a small body, the ship's state is kept relative to that body's centre. This avoids subtracting two nearly equal heliocentric vectors when centimetres matter.
-- **Time:** the simulation clock is TDB seconds since J2000.0 (JD 2451545.0). UTC/TDB differences (about 69 s) are ignored, because nothing in the game needs them. The calendar shown on the HUD is derived from the Julian date. The default start epoch is 2210-01-01. Near 7×10⁹ s a float64 holds the clock to about a microsecond, so each frame's step is taken as (t + Δt) − t, the step the clock really makes. The ship and the ephemeris then share one clock at any frame rate.
+- Inertial frame: heliocentric ecliptic and equinox of J2000 (ICRF-aligned). The x axis points to the vernal equinox and z to the ecliptic north pole. All state vectors live here.
+- Body-fixed frames: each planet, moon and asteroid rotates by its IAU pole (right ascension α₀, declination δ₀) and prime meridian W(t) = W₀ + Ẇ·d, where d is days since J2000. The source is the IAU WGCCRE report (Archinal et al. 2018). Contact and landing use the body-fixed frame.
+- Proximity frame (Encke): within 50 km of a small body, the ship's state is kept relative to that body's centre. This avoids subtracting two nearly equal heliocentric vectors when centimetres matter.
+- Time: the simulation clock is TDB seconds since J2000.0 (JD 2451545.0). UTC/TDB differences (about 69 s) are ignored, because nothing in the game needs them. The calendar shown on the HUD is derived from the Julian date. The default start epoch is 2210-01-01. Near 7×10⁹ s a float64 holds the clock to about a microsecond, so each frame's step is taken as (t + Δt) − t, the step the clock really makes. The ship and the ephemeris then share one clock at any frame rate.
 
 ## Constants
 
@@ -47,7 +47,7 @@ Sources:
 
 ## Planet and moon positions
 
-The planets follow E. M. Standish, _Keplerian Elements for Approximate Positions of the Major Planets_ (JPL), **Tables 2a and 2b, valid 3000 BC to 3000 AD**. These tables are chosen over Table 1 (1800 to 2050) because the game is set in the 23rd century.
+The planets follow E. M. Standish, _Keplerian Elements for Approximate Positions of the Major Planets_ (JPL), Tables 2a and 2b, valid 3000 BC to 3000 AD. These tables are chosen over Table 1 (1800 to 2050) because the game is set in the 23rd century.
 
 For centuries T since J2000, each element is x(T) = x₀ + ẋ·T, giving a, e, I, L, ϖ and Ω. Jupiter to Neptune add the correction b·T² + c·cos(f·T) + s·sin(f·T) to the mean anomaly. Then:
 
@@ -61,14 +61,14 @@ r = R_z(Ω) · R_x(I) · R_z(ω) · (x', y', 0)
 
 The velocity comes from the same anomaly: v' = (√(μa)/r)·(−sin E, √(1−e²)·cos E, 0), rotated the same way.
 
-- **Earth:** Standish gives the Earth–Moon barycentre. Earth is at r_EMB − (μ_Moon / (μ_Earth + μ_Moon)) · r_Moon,geo, and the Moon at the same point plus r_Moon,geo. The mass fraction is about 0.01215.
-- **Moon:** mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys.
-- **Other moons:** Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use JPL's mean elements at J2000 (a, e, ω, M, i, node; https://ssd.jpl.nasa.gov/sats/elem/), so they are near their real places. The mean motion follows from GM and a.
-    - **Bend:** the elements are given in each moon's Laplace plane, taken here as the planet's equator. That is close for inner moons, but about 15° off for Iapetus. JPL notes that mean elements are not meant for precise ephemerides; they drift from the true positions over decades.
-- **The Moon's** Meeus longitudes are of date; general precession (5029.0966"/century) is subtracted to refer them to the fixed J2000 equinox.
-- **Planet velocities** are the central difference (±1 h) of the tabulated positions, so they include the slow turning of each orbit and match how the position really moves.
-- **Tidally locked moons** keep their body x axis toward their planet.
-- **Accuracy:** about arcminutes for the planets, which is thousands of km at Jupiter. That is far below anything a player can see without instruments. Planets are on rails, so their motion is exact with respect to the game's own physics.
+- Earth: Standish gives the Earth–Moon barycentre. Earth is at r_EMB − (μ_Moon / (μ_Earth + μ_Moon)) · r_Moon,geo, and the Moon at the same point plus r_Moon,geo. The mass fraction is about 0.01215.
+- Moon: mean elements a = 384,400 km and e = 0.0549, with i = 5.145° to the ecliptic. The node regresses with an 18.61-year period and perigee advances with an 8.85-year period. This is good to a few thousand km, which is fine for a backdrop and for flybys.
+- Other moons: Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon use JPL's mean elements at J2000 (a, e, ω, M, i, node; https://ssd.jpl.nasa.gov/sats/elem/), so they are near their real places. The mean motion follows from GM and a.
+    - Bend: the elements are given in each moon's Laplace plane, taken here as the planet's equator. That is close for inner moons, but about 15° off for Iapetus. JPL notes that mean elements are not meant for precise ephemerides; they drift from the true positions over decades.
+- The Moon's Meeus longitudes are of date; general precession (5029.0966"/century) is subtracted to refer them to the fixed J2000 equinox.
+- Planet velocities are the central difference (±1 h) of the tabulated positions, so they include the slow turning of each orbit and match how the position really moves.
+- Tidally locked moons keep their body x axis toward their planet.
+- Accuracy: about arcminutes for the planets, which is thousands of km at Jupiter. That is far below anything a player can see without instruments. Planets are on rails, so their motion is exact with respect to the game's own physics.
 
 ## Gravity on the ship
 
@@ -81,39 +81,39 @@ a_J2   = −(3/2) J₂ μ R² / ρ⁵ · [ (1 − 5 z²/ρ²) x,  (1 − 5 z²/�
 
 The J₂ term is computed in the body's equatorial frame, with ρ = |r − r_body|. It is included within 20 body radii of the planet.
 
-- **Sources:** the Sun, the 8 planets, Pluto, the Moon, the major moons and the four largest asteroids (Ceres, Vesta, Pallas, Hygiea).
-- **Pruning:** a source is skipped when its acceleration falls below 1e-9 of the total. For example, Saturn's moons do not matter at Ceres.
-- **Spheres of influence** (r_SOI = a·(m/M)^(2/5)): Earth 0.924 million km, Mars 0.577 million km, Jupiter 48.2 million km, Saturn 54.8 million km. They are used only for the on-rails switch and for HUD labels.
+- Sources: the Sun, the 8 planets, Pluto, the Moon, the major moons and the four largest asteroids (Ceres, Vesta, Pallas, Hygiea).
+- Pruning: a source is skipped when its acceleration falls below 1e-9 of the total. For example, Saturn's moons do not matter at Ceres.
+- Spheres of influence (r_SOI = a·(m/M)^(2/5)): Earth 0.924 million km, Mars 0.577 million km, Jupiter 48.2 million km, Saturn 54.8 million km. They are used only for the on-rails switch and for HUD labels.
 
 ### Small bodies
 
 An asteroid's own field comes from its procedural shape:
 
-- **Far away (more than 3 shape radii):** a point mass with μ = G·ρ·V. Here G·ρ·V is used because there is no measured μ for a procedural rock.
-- **Near:** mascons. The shape's interior is sampled on a grid, and each cell becomes a point mass G·ρ·V_cell. This reproduces lumpy, non-radial gravity near the surface. That matters on an elongated or contact-binary rock, where "down" is not toward the centre.
+- Far away (more than 3 shape radii): a point mass with μ = G·ρ·V. Here G·ρ·V is used because there is no measured μ for a procedural rock.
+- Near: mascons. The shape's interior is sampled on a grid, and each cell becomes a point mass G·ρ·V_cell. This reproduces lumpy, non-radial gravity near the surface. That matters on an elongated or contact-binary rock, where "down" is not toward the centre.
 
-**Example.** A 1 km rock with ρ = 2000 kg/m³ has μ ≈ 70 m³/s². Surface gravity is 2.8e-4 m/s² (0.03 milli-g), and escape velocity is about 0.53 m/s. A careless bump at 1 m/s leaves for good.
+Example. A 1 km rock with ρ = 2000 kg/m³ has μ ≈ 70 m³/s². Surface gravity is 2.8e-4 m/s² (0.03 milli-g), and escape velocity is about 0.53 m/s. A careless bump at 1 m/s leaves for good.
 
-**Spin.** Asteroids spin at realistic periods. Rubble piles over about 200 m stay above the roughly 2.2 h spin barrier. Some rocks tumble in non-principal-axis rotation, integrated with Euler's torque-free equations. On the surface, the centrifugal and Coriolis effects arise naturally, because the ship is integrated inertially and contact is resolved in the rotating body frame.
+Spin. Asteroids spin at realistic periods. Rubble piles over about 200 m stay above the roughly 2.2 h spin barrier. Some rocks tumble in non-principal-axis rotation, integrated with Euler's torque-free equations. On the surface, the centrifugal and Coriolis effects arise naturally, because the ship is integrated inertially and contact is resolved in the rotating body frame.
 
 ## Integration
 
-- **Relative to the dominant body.** The ship is integrated relative to the body whose sphere of influence holds it (the central body c). Every other body j acts as a third body (Vallado, section 8.6.3):
+- Relative to the dominant body. The ship is integrated relative to the body whose sphere of influence holds it (the central body c). Every other body j acts as a third body (Vallado, section 8.6.3):
 
     ```
     a = −μ_c r / |r|³ + J₂_c + Σ_j μ_j [ (r_j − r_ship) / |r_j − r_ship|³ − (r_j − r_c) / |r_j − r_c|³ ]
     ```
 
     A pull that moves the ship and its planet alike then has no effect on the orbit between them. This keeps a parking orbit consistent with the on-rails planet, which a heliocentric integration would not (Jupiter's pull alone would drift a low Earth orbit by hundreds of metres a day).
-- **Adaptive Dormand–Prince RK5(4)** with thrust and mass flow in the derivative. The per-step error allowance is 10 µm in position, 10 nm/s in velocity and 1 g in mass. With it, a coasting orbit keeps its energy to 1e-9 over 100 orbits; that is a test.
-- **On rails.** At warp of 1,000x or more with the engine off, the ship switches to analytic two-body propagation about the dominant body using universal variables (Stumpff functions C(z) and S(z), Laguerre iteration on χ). It moves in chunks of at most 1/64 of an orbit, so a change of dominant body is noticed. This is exact for the two-body problem and costs O(1) per chunk at any warp.
-    - **Bend:** on rails ignores third-body perturbations. Over one high-warp coast, the drift against full n-body is typically under 0.1% of the distance travelled.
-- **Warp limits.**
+- Adaptive Dormand–Prince RK5(4) with thrust and mass flow in the derivative. The per-step error allowance is 10 µm in position, 10 nm/s in velocity and 1 g in mass. With it, a coasting orbit keeps its energy to 1e-9 over 100 orbits; that is a test.
+- On rails. At warp of 1,000x or more with the engine off, the ship switches to analytic two-body propagation about the dominant body using universal variables (Stumpff functions C(z) and S(z), Laguerre iteration on χ). It moves in chunks of at most 1/64 of an orbit, so a change of dominant body is noticed. This is exact for the two-body problem and costs O(1) per chunk at any warp.
+    - Bend: on rails ignores third-body perturbations. Over one high-warp coast, the drift against full n-body is typically under 0.1% of the distance travelled.
+- Warp limits.
     - While the drive burns, warp is capped at 10,000x.
     - When the orbit dips into a body or its atmosphere, a frame may cover at most 5% of the time until the ship reaches it, computed exactly from Kepler's equation.
     - Losing the ship drops warp to 1x.
-- **Attitude** is integrated separately (below) with RK4 in 20 ms substeps and renormalisation of the quaternion.
-    - **Bend:** above 10x warp the ship holds its attitude (its spin is stopped), as an always-on attitude hold would. Turning drops warp to 10x.
+- Attitude is integrated separately (below) with RK4 in 20 ms substeps and renormalisation of the quaternion.
+    - Bend: above 10x warp the ship holds its attitude (its spin is stopped), as an always-on attitude hold would. Turning drops warp to 10x.
 
 ## Attitude
 
@@ -124,30 +124,30 @@ q̇ = ½ · q ⊗ (0, ω)
 I·ω̇ + ω × (I·ω) = τ
 ```
 
-- **RCS:** two thrusters per axis couple, at half the ship's length for pitch and yaw and at the hull radius for roll. A long ship therefore pitches slowly and a squat one fast.
+- RCS: two thrusters per axis couple, at half the ship's length for pitch and yaw and at the hull radius for roll. A long ship therefore pitches slowly and a squat one fast.
     - The RCS is bipropellant (MMH/NTO, v_e ≈ 2.8 km/s, like the Shuttle's).
     - Propellant is spent in proportion to the average torque used: 2 F / v_e per second at full effort. An empty tank or dead thrusters give no torque.
-- **SAS** damps the spin with a saturated rate loop.
-- **Attitude holds** slew the nose onto a direction.
+- SAS damps the spin with a saturated rate loop.
+- Attitude holds slew the nose onto a direction.
     - The commanded rate is ω = min(0.6·√(2 α θ), θ / 4 s): time-optimal for large errors, linear for small ones, because √ alone has unbounded gain at zero and chatters.
     - Within ±0.5° of the target the thrusters rest and the ship drifts until a short pulse brings it back. This is the deadband limit cycle real spacecraft use; holding an orbit-relative attitude costs almost no propellant.
     - A 90° slew of the 600 t torch ship takes about half a minute and about 150 kg of RCS propellant.
-- **Flip-and-burn** is a hold onto the opposite of the current nose direction.
-- **Bend:** above 10x warp the ship does not rotate dynamically. It points straight at its hold direction each frame, since a slew of under a minute fits inside one warped frame. Turning by hand drops warp to 10x.
+- Flip-and-burn is a hold onto the opposite of the current nose direction.
+- Bend: above 10x warp the ship does not rotate dynamically. It points straight at its hold direction each frame, since a slew of under a minute fits inside one warped frame. Turning by hand drops warp to 10x.
 
 ## Propulsion
 
-- **Rocket equation:** Δv = v_e · ln(m₀ / m_f), with mass flow ṁ = F / v_e. m_f keeps everything aboard except the reaction mass.
-- **Jet power:** P_jet = ½ · F · v_e = ½ · ṁ · v_e². This is why high exhaust velocity needs enormous power.
-- **Burns** reduce mass continuously during integration, so acceleration rises as reaction mass burns off, F / m(t).
-- **Fusion fuel:** the torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu). Each kilogram of reaction mass expelled carries ½·v_e² = 1.25e13 J, so the fuel used is about 3.5% of the reaction mass. With no fuel the drive gives no thrust.
+- Rocket equation: Δv = v_e · ln(m₀ / m_f), with mass flow ṁ = F / v_e. m_f keeps everything aboard except the reaction mass.
+- Jet power: P_jet = ½ · F · v_e = ½ · ṁ · v_e². This is why high exhaust velocity needs enormous power.
+- Burns reduce mass continuously during integration, so acceleration rises as reaction mass burns off, F / m(t).
+- Fusion fuel: the torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu). Each kilogram of reaction mass expelled carries ½·v_e² = 1.25e13 J, so the fuel used is about 3.5% of the reaction mass. With no fuel the drive gives no thrust.
 - Drive figures per class are in [ships.md](ships.md).
 
 ### The fusion torch
 
 At v_e = 5,000 km/s (1.7% of c), a 400 t ship at 0.3 g has F ≈ 1.18 MN and P_jet ≈ 2.9 TW.
 
-**Bend:** a real reactor this powerful would need radiators of square kilometres to reject even 1% losses. The game assumes a magnetic nozzle that carries almost all losses out with the exhaust. Only a fraction f_w = 1e-6 of jet power reaches the hull as waste heat, about 3 MW in this example. This keeps heat a resource the player manages rather than an impossibility. It is the game's one deliberate engineering fiction.
+Bend: a real reactor this powerful would need radiators of square kilometres to reject even 1% losses. The game assumes a magnetic nozzle that carries almost all losses out with the exhaust. Only a fraction f_w = 1e-6 of jet power reaches the hull as waste heat, about 3 MW in this example. This keeps heat a resource the player manages rather than an impossibility. It is the game's one deliberate engineering fiction.
 
 ### Relativity
 
@@ -155,15 +155,15 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 
 ## Trajectory planning
 
-- **Hohmann** between circular coplanar orbits r₁ and r₂:
+- Hohmann between circular coplanar orbits r₁ and r₂:
     - Δv₁ = √(μ/r₁)·(√(2r₂/(r₁+r₂)) − 1)
     - Δv₂ = √(μ/r₂)·(1 − √(2r₁/(r₁+r₂)))
     - t = π·√((r₁+r₂)³ / (8μ))
-- **Brachistochrone** (straight line, no gravity): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Then t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d). This is the quick estimate in [design.md](design.md).
-- **Lambert:** the universal-variable formulation (Curtis, algorithm 5.2), solved by bisection on z, which cannot wander off.
+- Brachistochrone (straight line, no gravity): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Then t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d). This is the quick estimate in [design.md](design.md).
+- Lambert: the universal-variable formulation (Curtis, algorithm 5.2), solved by bisection on z, which cannot wander off.
     - It is single-revolution, short or long way by the sense of motion. It finds the conic joining two positions in a given time.
     - The economy planner scans Lambert transfers to the target over the next three years and picks the arrival time that needs the least impulsive Δv.
-- **Transfer guidance:** generalised zero-effort-miss / zero-effort-velocity feedback (Guo, Hawkins and Wie, 2011).
+- Transfer guidance: generalised zero-effort-miss / zero-effort-velocity feedback (Guo, Hawkins and Wie, 2011).
     - Each update coasts the ship and the target, unpowered, to the arrival time along their real paths:
 
     ```
@@ -175,18 +175,18 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 
     - This is the energy-optimal command; it varies linearly in time between the two ends. Gravity enters through the coasting paths: two-body about the dominant body, or about the Sun once the ship is unbound.
     - Re-solving every frame closes the loop on all errors, including the n-body pull the coast leaves out.
-    - **Fastest: flip-and-burn.** Away from the target the fastest plan flies a true brachistochrone.
-        - **Velocity-to-be-gained guidance:** the wanted velocity points at the arrival point, at the speed the ship can still brake from, √(2·0.85·a·d). The drive thrusts at the chosen acceleration a toward the difference between that and the actual relative velocity.
-        - **The flight:** the ship burns straight at the target, flips once when it is going faster than it can stop, and brakes retrograde at full thrust. Sideways drift is cancelled along the way.
-        - **The flip on screen:** a burn direction more than 30° off the nose is a flip. Warp drops to 10x while the ship turns, then returns, so the 180° slew is flown and seen rather than snapped.
-        - **Δv still needed:** with v₀ the closing speed and b = 0.85·a, it is (2·v_p − v₀) plus any sideways speed, where v_p² = (2·a·d + v₀²)·b/(a + b) is the peak speed.
-        - **Hand-over:** inside the last 15 minutes, ZEM/ZEV takes over for a precise arrival. t_go there is the shortest for which both ends fit within the chosen acceleration.
-    - **Longer plans** (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
-    - **Terminal phase:** in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
+    - Fastest: flip-and-burn. Away from the target the fastest plan flies a true brachistochrone.
+        - Velocity-to-be-gained guidance: the wanted velocity points at the arrival point, at the speed the ship can still brake from, √(2·0.85·a·d). The drive thrusts at the chosen acceleration a toward the difference between that and the actual relative velocity.
+        - The flight: the ship burns straight at the target, flips once when it is going faster than it can stop, and brakes retrograde at full thrust. Sideways drift is cancelled along the way.
+        - The flip on screen: a burn direction more than 30° off the nose is a flip. Warp drops to 10x while the ship turns, then returns, so the 180° slew is flown and seen rather than snapped.
+        - Δv still needed: with v₀ the closing speed and b = 0.85·a, it is (2·v_p − v₀) plus any sideways speed, where v_p² = (2·a·d + v₀²)·b/(a + b) is the peak speed.
+        - Hand-over: inside the last 15 minutes, ZEM/ZEV takes over for a precise arrival. t_go there is the shortest for which both ends fit within the chosen acceleration.
+    - Longer plans (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
+    - Terminal phase: in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
     - The longer plans' energy-optimal profile ramps thrust down to zero at the midpoint and up again, spending less Δv than flip-and-burn.
-- **Departure:** leaving a planet or moon for a target outside its sphere of influence, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. Guidance steering at a far target from deep in a gravity well would otherwise thrust partly downhill for half of every orbit.
-- **Arrival:** at a circular parking orbit about the target, at a standoff of 1.25 radii (plus atmosphere), or one radius above a small body. It is placed on the side the ship came from.
-- **Kepler propagation** uses universal variables (Laguerre iteration on χ), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
+- Departure: leaving a planet or moon for a target outside its sphere of influence, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. Guidance steering at a far target from deep in a gravity well would otherwise thrust partly downhill for half of every orbit.
+- Arrival: at a circular parking orbit about the target, at a standoff of 1.25 radii (plus atmosphere), or one radius above a small body. It is placed on the side the ship came from.
+- Kepler propagation uses universal variables (Laguerre iteration on χ), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
 
 ## Rendezvous and proximity
 
@@ -200,21 +200,21 @@ Near a small body this frame is relative to the body's centre, and its own gravi
 
 ## Small bodies, contact and landing
 
-- **Shape:** one radial function r(direction) per body (`core/shapes.js`). It is built from the body's semi-axes, its form (rubble pile, faceted monolith, contact binary, near-spheroid), craters at several scales, boulders, an equatorial ridge on fast-spinning rubble piles, and fine fbm relief. The render mesh, contact and gravity all come from it.
-- **Gravity:** within four bounding radii, the pull is summed over mascons. These are grid cells inside the shape sharing the body's GM, softened by half a cell, with their centre of mass at the origin. Farther out it is a point mass. The test bar: mascons agree with a point mass to 1% at 20 radii.
-- **Spin:** each body turns about a seeded pole at its measured (named) or drawn (charted) rotation period. Rubble piles over 200 m spin no faster than 2.2 h.
-- **Tumbling:** 15% of charted bodies under 5 km (not binaries) tumble, as torque-free symmetric tops (Landau and Lifshitz, Mechanics §33).
+- Shape: one radial function r(direction) per body (`core/shapes.js`). It is built from the body's semi-axes, its form (rubble pile, faceted monolith, contact binary, near-spheroid), craters at several scales, boulders, an equatorial ridge on fast-spinning rubble piles, and fine fbm relief. The render mesh, contact and gravity all come from it.
+- Gravity: within four bounding radii, the pull is summed over mascons. These are grid cells inside the shape sharing the body's GM, softened by half a cell, with their centre of mass at the origin. Farther out it is a point mass. The test bar: mascons agree with a point mass to 1% at 20 radii.
+- Spin: each body turns about a seeded pole at its measured (named) or drawn (charted) rotation period. Rubble piles over 200 m spin no faster than 2.2 h.
+- Tumbling: 15% of charted bodies under 5 km (not binaries) tumble, as torque-free symmetric tops (Landau and Lifshitz, Mechanics §33).
     - The short axis cones about the fixed angular momentum at nutation θ (20° to 70°), precessing every 20 to 200 h.
     - The turn about the short axis is ψ̇ = φ̇ cos θ (I₁/I₃ − 1), with the moments of a uniform ellipsoid, I = m(b² + c²)/5.
     - The spin vector is ω = φ̇ L̂ + ψ̇ ẑ. Contact, autoland and the landed ride all use it.
-    - **Bend:** I₁ is the mean of the two smaller moments, so the long-axis wobble of a real triaxial tumbler is left out. The share and periods are drawn loosely after Pravec et al. 2005 (Icarus 173), not fitted to it.
-- **Contact:**
+    - Bend: I₁ is the mean of the two smaller moments, so the long-axis wobble of a real triaxial tumbler is left out. The share and periods are drawn loosely after Pravec et al. 2005 (Icarus 173), not fitted to it.
+- Contact:
     - The landing legs are at the ship's tail. Contact is judged against the shape in the body frame.
     - The ground's velocity is v_body + ω × r, so a touch is measured against the turning surface.
-- **Touchdown limits:** with gear down, sink under 2 m/s, slide under 0.5 m/s and tilt under 15°. With gear up, a sink over 0.3 m/s wrecks the hull. Anything over the limits loses the ship.
-- **Landed:** the ship rides the body: its offset and attitude are fixed in the body frame as the body turns. It lifts off when drive and RCS push up harder than the body pulls. Anchoring (only when landed) holds it down regardless.
-- **RCS translation:** two thrusters per axis push 2F/m. Bipropellant is spent as for rotation.
-- **Autoland:**
+- Touchdown limits: with gear down, sink under 2 m/s, slide under 0.5 m/s and tilt under 15°. With gear up, a sink over 0.3 m/s wrecks the hull. Anything over the limits loses the ship.
+- Landed: the ship rides the body: its offset and attitude are fixed in the body frame as the body turns. It lifts off when drive and RCS push up harder than the body pulls. Anchoring (only when landed) holds it down regardless.
+- RCS translation: two thrusters per axis push 2F/m. Bipropellant is spent as for rotation.
+- Autoland:
     - It flies against the radial direction from the body's centre, because the local surface normal flips at every facet edge.
     - Descent speed is the smallest of 10 m/s, 0.25 m/s + 0.01·height, and 0.25 m/s + √(a_RCS·height). The last term means RCS alone can always stop the fall, so braking never needs a flip.
     - High up, the nose follows the whole command and the drive supplies the part along the nose; RCS supplies the rest.
@@ -222,7 +222,7 @@ Near a small body this frame is relative to the body's centre, and its own gravi
     - Holding station over turning ground feeds forward the centripetal acceleration ω × (ω × r).
     - Drift under 5 cm/s is left alone. The gear comes down below 3 km.
     - Tests land on a 1 km rubble pile and on Eros from above its long-axis tip. There, co-rotating takes almost as much push as gravity gives.
-- **Micro-g:** escape velocity from a 1 km rock is about half a metre per second, so a careless push leaves for good.
+- Micro-g: escape velocity from a 1 km rock is about half a metre per second, so a careless push leaves for good.
 
 ## Heat
 
@@ -233,12 +233,12 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 ```
 
 - A_sun is a quarter of the hull area (the cross-section of a convex body). Absorptivity 0.3 and emissivity 0.85: a white-painted, sooty working hull.
-- **Shadows:** a planet's or moon's shadow cuts off sunlight. Penumbra comes from the solar disc's true angular size.
-- **Radiators** add twice their panel area (both faces) when deployed, scaled by their condition.
-- **Waste heat:** the drive's share of jet power (the class's waste fraction) and the hotel load of the reactor and life support.
-- **Integration:** the linearised equation is solved exactly over each step, T ← T_eq + (T − T_eq)·exp(−dt/τ) with τ = C / (4εσA T³). A warped frame of any length relaxes toward equilibrium without overshooting.
-- **Damage:** above 700 K the hull and radiators lose condition at a rate proportional to the excess. At 1100 K, or at zero hull condition, the structure fails and the ship is lost.
-- **Examples:**
+- Shadows: a planet's or moon's shadow cuts off sunlight. Penumbra comes from the solar disc's true angular size.
+- Radiators add twice their panel area (both faces) when deployed, scaled by their condition.
+- Waste heat: the drive's share of jet power (the class's waste fraction) and the hotel load of the reactor and life support.
+- Integration: the linearised equation is solved exactly over each step, T ← T_eq + (T − T_eq)·exp(−dt/τ) with τ = C / (4εσA T³). A warped frame of any length relaxes toward equilibrium without overshooting.
+- Damage: above 700 K the hull and radiators lose condition at a rate proportional to the excess. At 1100 K, or at zero hull condition, the structure fails and the ship is lost.
+- Examples:
     - A black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K.
     - The torch at full thrust makes 20 MW of waste heat plus a 2 MW hotel load. That settles near 660 K with radiators stowed and 480 K with them out, so hard burns want the radiators.
     - The hauler's ion drive turns 40% of its electrical power into heat. That is why it carries 9,000 m² of radiator.
@@ -249,10 +249,10 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 - At a strain of 1 the pilot blacks out: manual controls stop, the autopilot keeps flying. The pilot wakes below 0.6.
 - At a strain of 3 the crew does not survive and the ship is lost.
 - Only thrust is felt: free fall, however fast, weighs nothing.
-- **Bend:** the curve is a gameplay model. It is shaped by NASA data, not a medical simulation.
+- Bend: the curve is a gameplay model. It is shaped by NASA data, not a medical simulation.
 
 ## Light
 
 - Solar irradiance falls as 1/r². The renderer uses it directly for exposure, as described in [rendering.md](rendering.md).
-- **Bend:** stars are drawn as a dark-adapted eye sees them, with their own exposure and compressed brightness ([rendering.md](rendering.md)). Beside a sunlit hull they are 10 to 100 times brighter than a camera would record. Nothing in the simulation depends on it.
+- Bend: stars are drawn as a dark-adapted eye sees them, with their own exposure and compressed brightness ([rendering.md](rendering.md)). Beside a sunlit hull they are 10 to 100 times brighter than a camera would record. Nothing in the simulation depends on it.
 - Light-time is real. Messages from stations and contract offers arrive delayed by distance / c, which is up to about 5.5 hours from the Kuiper belt.

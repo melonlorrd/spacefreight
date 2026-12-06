@@ -12,13 +12,13 @@ flowchart LR
     ui --> core
 ```
 
-- **`core/`** is pure.
+- `core/` is pure.
     - It has no DOM, `window`, `navigator`, storage, `fetch`, `Date.now()`, `performance.now()` or `Math.random()`.
     - Randomness is an injected seeded `rng`, and time is passed in as `dt`.
     - All quantities are SI in float64. Meshes and other bulk outputs are typed arrays.
-- **`ui/`** renders what `core` hands it. It holds GPU pipelines and buffers, WGSL source as template strings, and the Canvas2D HUD. It does no physics and makes no game decisions.
-- **`platform/`** wraps browser APIs: WebGPU device and context, storage, Web Audio, frame scheduling, device and input detection. It imports nothing from the other layers.
-- **`main.js`** wires them together and owns the loop.
+- `ui/` renders what `core` hands it. It holds GPU pipelines and buffers, WGSL source as template strings, and the Canvas2D HUD. It does no physics and makes no game decisions.
+- `platform/` wraps browser APIs: WebGPU device and context, storage, Web Audio, frame scheduling, device and input detection. It imports nothing from the other layers.
+- `main.js` wires them together and owns the loop.
 
 `src/architecture.test.js` enforces these rules by reading the source files.
 
@@ -115,12 +115,12 @@ Budgets, measured in Node for the core and in Safari for the GPU, at 75% render 
 
 - Closed orbits that stay well inside their sphere of influence go on rails in one exact step per frame.
 - Crater normals use analytic gradients, one pass per octave instead of three.
-- **Adaptive render scale:** the scene renders at 50% to 100% of the canvas, judged against the display's own refresh (30, 60, 120 Hz or variable).
+- Adaptive render scale: the scene renders at 50% to 100% of the canvas, judged against the display's own refresh (30, 60, 120 Hz or variable).
     - The refresh is learned as the fastest recent frame.
     - The scale drops when frames run 30% behind it, and rises while they keep within 10%.
     - The HUD stays at full resolution.
-- **Any frame rate:** everything steps by real elapsed time, capped at 0.1 s a frame. The ship is integrated by the step the clock actually takes, so it never drifts from the ephemeris. A test flies 200 s at 30 Hz and at 144 Hz and needs the two to agree within 5 cm.
-- **Any screen:**
+- Any frame rate: everything steps by real elapsed time, capped at 0.1 s a frame. The ship is integrated by the step the clock actually takes, so it never drifts from the ephemeris. A test flies 200 s at 30 Hz and at 144 Hz and needs the two to agree within 5 cm.
+- Any screen:
     - the canvas follows the window and the device pixel ratio (capped at 2) every frame
     - the HUD reflows: two columns, one on narrow screens, around touch controls, or as the cockpit console
 
@@ -130,7 +130,7 @@ The game is a static site on GitHub Pages. Pushing to `main` runs the deploy wor
 
 ## Testing
 
-- **Core:** table-driven `node:test` cases next to each module, covering edge cases and physics invariants. Examples:
+- Core: table-driven `node:test` cases next to each module, covering edge cases and physics invariants. Examples:
     - Kepler residuals at e = 0, 0.5 and 0.99
     - elements to state to elements round trips
     - energy and angular momentum drift over 100 orbits
@@ -140,9 +140,9 @@ The game is a static site on GitHub Pages. Pushing to `main` runs the deploy wor
     - mesh determinism per seed
     - contact thresholds
     - integer money
-- **`src/testing.js`:** a seeded rng (mulberry32), ready-made games, a recording Canvas2D context and a recording fake `GPUDevice`. The renderer's setup code is tested against these.
-- **`src/architecture.test.js`:** checks the layer rules and that `core` uses no browser globals, `Math.random` or `Date.now`.
-- **GPU code** cannot run in Node. WGSL is checked in Safari: the dev build turns on validation error scopes and logs every shader compile message to the console.
+- `src/testing.js`: a seeded rng (mulberry32), ready-made games, a recording Canvas2D context and a recording fake `GPUDevice`. The renderer's setup code is tested against these.
+- `src/architecture.test.js`: checks the layer rules and that `core` uses no browser globals, `Math.random` or `Date.now`.
+- GPU code cannot run in Node. WGSL is checked in Safari: the dev build turns on validation error scopes and logs every shader compile message to the console.
 
 ## Manual verification in Safari (MCP)
 

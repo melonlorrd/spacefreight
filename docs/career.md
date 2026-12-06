@@ -22,15 +22,15 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 | Tow     | Make a tow fast to a 300 to 1,500 t hulk near the client's host body and bring it in, within 12 days    | Docked at the client with the hulk in tow                                                                  |
 | Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                                                                |
 
-- **Bodies:** the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies appear in the target list wherever they are.
-- **Pay:** 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
-- **Deadline:** three times a 0.3 g brachistochrone over the distance, at least five days.
-- **Points:** 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
-- **Reputation** with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
-- **Disabled ships** drift on circular orbits in their host's equator, between 2 and 8 host radii. They are targets while under contract, and the autopilot stops 1 km off.
-- **Rescue and tow pay:** a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
-- **A hulk in tow** trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
-- **Offer mix:** 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
+- Bodies: the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies appear in the target list wherever they are.
+- Pay: 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
+- Deadline: three times a 0.3 g brachistochrone over the distance, at least five days.
+- Points: 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
+- Reputation with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
+- Disabled ships drift on circular orbits in their host's equator, between 2 and 8 host radii. They are targets while under contract, and the autopilot stops 1 km off.
+- Rescue and tow pay: a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
+- A hulk in tow trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
+- Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
 
 ## Economy
 
@@ -40,16 +40,16 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 | Nickel-iron | 300 cr/t     |                                                       |
 | PGM         | 30,000 cr/kg | Platinum-group metals, tens of ppm in metal-rich rock |
 
-- **Location factors:** each station multiplies the base prices by its own factors ([world.md](world.md)). Water is worth 3x at Tsiolkovsky Yard (lifting it from Earth is costly) and 0.5x to 0.6x in the Belt and outer system. PGM is highest at Earth.
-- **Market drift:** each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
-- **Gluts:** selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
-- **Refuelling** (2) tops up everything, and rearms ([combat.md](combat.md)):
+- Location factors: each station multiplies the base prices by its own factors ([world.md](world.md)). Water is worth 3x at Tsiolkovsky Yard (lifting it from Earth is costly) and 0.5x to 0.6x in the Belt and outer system. PGM is highest at Earth.
+- Market drift: each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
+- Gluts: selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
+- Refuelling (2) tops up everything, and rearms ([combat.md](combat.md)):
     - reaction mass at 0.4 cr/kg (methalox), 2 cr/kg (argon) or 0.12 cr/kg (water), times the station's fuel factor
     - helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations)
     - RCS bipropellant at 10 cr/kg
     - life support at 3,000 cr per crew-day
-- **Repairs** (3) cost 20,000 cr per percentage point per system.
-- **Upgrades** (4) are fitted once each, at any station. Pods, radiators and tanks show on the hull.
+- Repairs (3) cost 20,000 cr per percentage point per system.
+- Upgrades (4) are fitted once each, at any station. Pods, radiators and tanks show on the hull.
 
     | Upgrade             | Effect                                                  | Price        |
     | ------------------- | ------------------------------------------------------- | ------------ |
@@ -66,9 +66,9 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 
 ## Mining
 
-1. **Survey.** With a small body targeted and within 30 radii (60 with the better spectrometer), a spectrometer pass completes in an hour of game time.
-2. **Land and anchor** (U). See [physics.md](physics.md).
-3. **Core sample** (/). This reveals the site's grade, 0.4 to 1.6 from 3D noise through the body, and its composition.
+1. Survey. With a small body targeted and within 30 radii (60 with the better spectrometer), a spectrometer pass completes in an hour of game time.
+2. Land and anchor (U). See [physics.md](physics.md).
+3. Core sample (/). This reveals the site's grade, 0.4 to 1.6 from 3D noise through the body, and its composition.
 
     | Class | Water | Nickel-iron | PGM     |
     | ----- | ----- | ----------- | ------- |
@@ -80,12 +80,12 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
     | D     | 25%   | 2%          | 0.5 ppm |
     | Icy   | 60%   | 1%          | none    |
 
-4. **Extraction** (/ again starts and stops the drill).
+4. Extraction (/ again starts and stops the drill).
     - The rig digs 60 t of regolith an hour, slowed by up to 60% in metal-rich rock and by wear.
     - The processor keeps PGM, then nickel-iron, then water, up to the hold's free space, times the site's grade. Silicate waste is ejected as tailings.
     - The rig adds 4 MW of waste heat and wears out after about 2,000 t (repairable).
     - The drill stops when the hold is full, the rig is worn out, or the ship is no longer anchored.
-5. **Leave.** Cargo is mass: the hold's contents lower the Δv.
+5. Leave. Cargo is mass: the hold's contents lower the Δv.
 
 ## Docking
 
@@ -105,9 +105,9 @@ Saves go to `localStorage` through `platform/storage.js` as a versioned JSON doc
 
 Validation and versions:
 
-- **Validated on load:** the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
-- **Older versions are upgraded by defined migrations, step by step.** A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load.
-- **Old storage keys still load:** the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
+- Validated on load: the version, the times, the ship class, the mode, the base station, the logbook, whole-credit money, the ship's position and the body names. A bad save is rejected with the reason, never silently "fixed".
+- Older versions are upgraded by defined migrations, step by step. A version-1 save (careers only) becomes a career based at its home station with an empty logbook. A version-2 save (before rival companies) gets a rivals clock starting a day after its time. A version-3 ship (before weapons) gets its class's full weapons load.
+- Old storage keys still load: the key is `spacefreight-save`, and saves under the earlier names' keys are read if there is none.
 
 The game autosaves on docking, every 10 real minutes, and on Shift + P. On the start screen, 3 continues the saved game.
 
@@ -115,7 +115,7 @@ The game autosaves on docking, every 10 real minutes, and on Shift + P. On the s
 
 Exploration is the second way to play ([design.md](design.md)). Its career record has mode `explore` and a base station chosen at the start (any of the seven).
 
-- **No business:** no lease, money, contracts, offers, markets, mining jobs or points.
-- **Docking:** every dock refuels and repairs at once, for free. The berth screen offers to do it again (1) or to take a different ship (2 tug, 3 hauler, 4 torch).
-- **A lost ship** costs nothing. The replacement is delivered to the base station.
-- **The logbook:** coming within ten radii of a body, or landing on it, logs it once, with a notice. The status strip shows how many of the solar system's 33 bodies are logged, and a LOGBOOK panel lists the latest.
+- No business: no lease, money, contracts, offers, markets, mining jobs or points.
+- Docking: every dock refuels and repairs at once, for free. The berth screen offers to do it again (1) or to take a different ship (2 tug, 3 hauler, 4 torch).
+- A lost ship costs nothing. The replacement is delivered to the base station.
+- The logbook: coming within ten radii of a body, or landing on it, logs it once, with a notice. The status strip shows how many of the solar system's 33 bodies are logged, and a LOGBOOK panel lists the latest.

@@ -8,32 +8,32 @@ There are no image assets. Every pixel comes from geometry generated in `core/` 
 
 The look is cinematic hard-SF: what a camera crew would see if they flew alongside. It is our own visual language, built from these principles.
 
-- **True scale, no size boosts.**
+- True scale, no size boosts.
     - Ships are 20 to 150 m long. Asteroids range from 50 m boulders to Ceres (940 km). Mars from 800,000 km is about half a degree wide, the size of the full Moon from Earth.
     - Far objects stay as small as they really are. HUD brackets, labels and the nav map find them.
-- **One hard light.**
+- One hard light.
     - The Sun is a disk of its true angular size. It is 0.53° at 1 AU and 0.06° at Saturn.
     - Irradiance falls as 1/r², and there is no ambient term. Shadow sides are black except for planetshine, reflected light from a nearby planet or moon, which is computed from its albedo and phase.
-- **Physically based exposure.** Everything renders in HDR radiance units.
+- Physically based exposure. Everything renders in HDR radiance units.
     - Shaders write radiance times the current exposure (pre-exposure), so float16 never overflows even with the Sun in frame.
     - Auto-exposure reads a luminance histogram (compute) of the "subject" pixels only: lit bodies and ships, flagged in alpha. The 98.5th percentile sets exposure, so a lit ship over a night-side planet is exposed for the ship. With no subject in view, a fixed sky key exposes the stars like a long photograph. It adapts over about a second, as a camera iris would.
     - Near Saturn sunlight is about 1% as strong, and the exposure opens to match, so the scene stays readable but feels dim and cold.
     - A filmic tonemap rolls highlights off smoothly.
-- **The camera is a camera.**
+- The camera is a camera.
     - Bloom from a mip-chain downsample and a subtle anamorphic lens flare from the Sun and drive plumes.
     - Light film grain, vignette, and slight chromatic aberration at the frame edges.
     - The chase camera has spring lag, and shake grows with thrust and g-load.
-- **Detail at every distance.** Procedural does not mean simple.
+- Detail at every distance. Procedural does not mean simple.
     - Meshes carry the large forms.
     - Shaders add mid detail with noise-driven normals and parallax.
     - Micro detail is a noise-based roughness and albedo variation that keeps surfaces from looking like plastic.
 
 ## Precision at true scale
 
-- **Floating origin.** All positions are float64 in `core`. Each frame the renderer subtracts the camera position in float64 and only then converts to float32. Near the camera, float32 is then accurate to well under a millimetre.
-- **Reversed-Z depth** in `depth32float` with an infinite far plane, so depth precision is high near and acceptable at any distance.
-- **Analytic impostors for spheres.** The Sun, planets, moons and large asteroids treated as spheroids are drawn as screen-space bounding quads. Each one is ray-traced in the fragment shader: a ray against a sphere or ellipsoid, with the depth written. They need no tessellation and stay accurate from orbit down to a few km above the surface.
-- **Rings** are a ray-plane intersection inside the same pass.
+- Floating origin. All positions are float64 in `core`. Each frame the renderer subtracts the camera position in float64 and only then converts to float32. Near the camera, float32 is then accurate to well under a millimetre.
+- Reversed-Z depth in `depth32float` with an infinite far plane, so depth precision is high near and acceptable at any distance.
+- Analytic impostors for spheres. The Sun, planets, moons and large asteroids treated as spheroids are drawn as screen-space bounding quads. Each one is ray-traced in the fragment shader: a ray against a sphere or ellipsoid, with the depth written. They need no tessellation and stay accurate from orbit down to a few km above the surface.
+- Rings are a ray-plane intersection inside the same pass.
 
 ## Frame passes
 
@@ -55,13 +55,13 @@ flowchart TD
 
 ### Sky
 
-- **Stars:** baked into a cube map by a compute shader at startup from a fixed seed.
+- Stars: baked into a cube map by a compute shader at startup from a fixed seed.
     - Positions are uniform on the sphere.
     - Counts follow the real magnitude distribution, roughly ×3 more stars per magnitude fainter.
     - Colours come from blackbody temperatures weighted by real spectral-class fractions.
     - Each star is splatted with a small point-spread function so bright stars bloom.
-- **Milky Way:** a band along the real galactic plane (galactic north pole at RA 192.86°, Dec 27.13°), rotated into the ecliptic frame. Its brightness is fbm with dark dust lanes cut by ridged noise.
-- **Exposure, as the eye sees it:** the sky has its own exposure (600), not the scene camera's.
+- Milky Way: a band along the real galactic plane (galactic north pole at RA 192.86°, Dec 27.13°), rotated into the ecliptic frame. Its brightness is fbm with dark dust lanes cut by ridged noise.
+- Exposure, as the eye sees it: the sky has its own exposure (600), not the scene camera's.
     - Glare from a bright subject dims it only as the fifth root of how far that subject pulls the camera's exposure down.
     - Brightness is compressed as L^0.5, so sixth-magnitude stars show beside first-magnitude ones and the Milky Way reads as a faint band.
     - This is a bend (see [physics.md](physics.md)): a camera exposed for a sunlit hull would record no stars at all.
@@ -83,7 +83,7 @@ Each body has a seeded parameter set, so every surface is procedural:
 | Uranus, Neptune                 | Faint banding, methane blue                                                                                                                                              | Limb darkening                                                                                                        |
 | Ceres, Vesta                    | Large-body cratering; Ceres's bright salt spots                                                                                                                          | None                                                                                                                  |
 
-**Saturn's rings** use the real radii:
+Saturn's rings use the real radii:
 
 | Ring             | Radius                |
 | ---------------- | --------------------- |
@@ -97,24 +97,24 @@ Each body has a seeded parameter set, so every surface is procedural:
 - Ring optical depth is a 1D procedural profile with ringlets.
 - Phase function: backlit rings forward-scatter, so they glow when the Sun is behind them.
 - Shadows: the planet shadows the rings and the rings shadow the planet.
-- Light: single scattering from a slab (Chandrasekhar), with a **Bend** for multiple scattering that brightens optically thick ring up to 2.2x, near Cassini's measured I/F.
+- Light: single scattering from a slab (Chandrasekhar), with a Bend for multiple scattering that brightens optically thick ring up to 2.2x, near Cassini's measured I/F.
 
 ### Asteroids
 
-- **Large, near-round bodies** (Ceres, Vesta, Pallas, Hygiea, Chiron) are drawn as ellipsoid impostors with the rocky surface shader.
-- **Near small bodies** are drawn as their shape mesh from `core/shapes.js`: a level-5 icosphere (10,242 vertices) pushed out to the radial function.
+- Large, near-round bodies (Ceres, Vesta, Pallas, Hygiea, Chiron) are drawn as ellipsoid impostors with the rocky surface shader.
+- Near small bodies are drawn as their shape mesh from `core/shapes.js`: a level-5 icosphere (10,242 vertices) pushed out to the radial function.
     - Per pixel, up to three octaves of crater gradients add relief finer than the mesh, skipping octaves below the pixel footprint. An fbm mottles the albedo between the class's two colours.
     - Shading is Lommel–Seeliger, 2μ₀ / (μ₀ + μ), with an opposition surge, plus planetshine. This gives the dusty, flat look of airless rock.
     - Colour and albedo come from the spectral class.
     - A body switches from a point to its mesh once it is 1.5 pixels across.
-- **The charted catalogue far off:** every charted body (about 7,400) is one instanced point.
+- The charted catalogue far off: every charted body (about 7,400) is one instanced point.
     - Its vertex shader solves Kepler's equation for the body's position.
     - Brightness follows the H magnitude system: H from diameter and albedo (D = 1329 km / √p · 10^(−H/5)), apparent magnitude H + 5 log₁₀(rΔ) plus linear phase darkening, drawn as a flux-conserving Gaussian spot.
-    - **Bend:** within 0.3 AU a body is drawn no fainter than magnitude 7.5, so the belt shows as a sparse field around the ship as in a long exposure. It stays sparse: real asteroids are millions of km apart.
+    - Bend: within 0.3 AU a body is drawn no fainter than magnitude 7.5, so the belt shows as a sparse field around the ship as in a long exposure. It stays sparse: real asteroids are millions of km apart.
 
 ### Ship
 
-- **Mesh:** built in `core/shipgen.js` from a seeded part list. The layout is tall-ship: decks stacked along the thrust axis.
+- Mesh: built in `core/shipgen.js` from a seeded part list. The layout is tall-ship: decks stacked along the thrust axis.
     - drive section with bell or magnetic nozzle
     - reactor and shielding
     - tanks
@@ -124,17 +124,17 @@ Each body has a seeded parameter set, so every surface is procedural:
     - landing legs
     - cargo frames, RCS quads
     - greebles: conduits, antennas, hatches, hardpoints
-- **Materials:** PBR (metallic and roughness). Hull plates have panel lines and seams from cellular noise, wear and soot gradients near the drive, and a seeded livery with company markings drawn from procedural glyphs.
-- **Lights:** red and green running lights, strobes and interior port glow.
+- Materials: PBR (metallic and roughness). Hull plates have panel lines and seams from cellular noise, wear and soot gradients near the drive, and a seeded livery with company markings drawn from procedural glyphs.
+- Lights: red and green running lights, strobes and interior port glow.
 
 ### Effects
 
-- **Fusion plume:** a ray-marched cone that is blue-white at the throat and fades along its length, with Mach-diamond banding and blackbody colour from the plasma temperature. It is the brightest thing in the frame and lights the scene through bloom.
-- **Chemical flame:** shorter and orange-blue, with shock diamonds.
-- **Ion beam:** a faint violet column.
-- **RCS:** brief cold-gas puffs as expanding, fading particle cones.
-- **Dust:** thruster plume impingement lifts regolith particles. They follow ballistic arcs in micro-g (simulated on the GPU) and drift for a long time.
-- **Mining:** drill cuttings and a debris plume.
+- Fusion plume: a ray-marched cone that is blue-white at the throat and fades along its length, with Mach-diamond banding and blackbody colour from the plasma temperature. It is the brightest thing in the frame and lights the scene through bloom.
+- Chemical flame: shorter and orange-blue, with shock diamonds.
+- Ion beam: a faint violet column.
+- RCS: brief cold-gas puffs as expanding, fading particle cones.
+- Dust: thruster plume impingement lifts regolith particles. They follow ballistic arcs in micro-g (simulated on the GPU) and drift for a long time.
+- Mining: drill cuttings and a debris plume.
 
 ### Plumes
 
@@ -150,7 +150,7 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 
 ### Cockpit
 
-- **Geometry:** a procedural interior (`cockpitMesh`), an enclosed pressure cabin rather than an open canopy:
+- Geometry: a procedural interior (`cockpitMesh`), an enclosed pressure cabin rather than an open canopy:
     - a curved bulkhead 1.75 m from the pilot's eye wraps round the seat from floor to roof
     - it is pierced by small windows, each in a heavy two-layer frame: a row of five trapezoidal panes ahead, two overhead and one each side
     - ribs and handholds on the walls, and switch panels with lit indicators
@@ -158,40 +158,40 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
     - side consoles with a sidestick and a throttle, a crash couch, and an overhead switch panel
 
     The hull is not drawn from the seat.
-- **Cabin light:** interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. Auto-exposure treats the cabin like any other subject, so a sunlit scene outside leaves the cabin dark, as it would for a camera.
-- **MFDs:** the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
-- **g-load:** the view sinks and shakes under g.
+- Cabin light: interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. Auto-exposure treats the cabin like any other subject, so a sunlit scene outside leaves the cabin dark, as it would for a camera.
+- MFDs: the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
+- g-load: the view sinks and shakes under g.
 
 ### Sun shadows
 
-- **Casters:** a depth-only pass draws the hull, any station near enough to see and any disabled ship from the Sun's direction into a 2048² shadow map.
-- **The light's box:** orthographic, centred on the ship, 0.85 of its length to each side (at least 30 m), or 450 m near a station so its ring and hub shadow too. That is about 4 to 6 cm a texel on a ship.
-- **Receivers:** ships, stations and rocks sample the map with a 3x3 filter, offset two texels along the normal so nothing shadows itself. A ship casts its shadow on the asteroid below it.
-- **The cockpit** keeps its canopy approximation and is not shadow-mapped.
+- Casters: a depth-only pass draws the hull, any station near enough to see and any disabled ship from the Sun's direction into a 2048² shadow map.
+- The light's box: orthographic, centred on the ship, 0.85 of its length to each side (at least 30 m), or 450 m near a station so its ring and hub shadow too. That is about 4 to 6 cm a texel on a ship.
+- Receivers: ships, stations and rocks sample the map with a 3x3 filter, offset two texels along the normal so nothing shadows itself. A ship casts its shadow on the asteroid below it.
+- The cockpit keeps its canopy approximation and is not shadow-mapped.
 
 ### Hull detail
 
 The hull plating is drawn in the shader, with no textures and no extra triangles:
 
-- **Plates:** 2.4 by 1.6 m, in staggered rows round the hull. Each is raised slightly and tinted a shade of its own.
-- **Seams:** dark, sunken lines between the plates.
-- **Rivets:** domed heads every 20 cm along each seam.
-- **Hatches:** about one plate in twelve has a hatch outline.
-- **Grime:** streaked along the thrust axis.
+- Plates: 2.4 by 1.6 m, in staggered rows round the hull. Each is raised slightly and tinted a shade of its own.
+- Seams: dark, sunken lines between the plates.
+- Rivets: domed heads every 20 cm along each seam.
+- Hatches: about one plate in twelve has a hatch outline.
+- Grime: streaked along the thrust axis.
 
 The height of plates, seams and rivets bends the lighting through screen-space bump mapping (Mikkelsen 2010). Lathed parts use 72 segments round and tubes 12 sides, so curves stay smooth up close.
 
 ### Traffic and fights
 
-- **Traffic:** traffic within 3,000 km is drawn with the class hulls in its company's livery colour, with drive plumes when lit, up to 12 at a time, nearest first.
-- **The raider:** drawn with the torch hull in dark red, with its plume.
-- **Sprites:** missile motors, coilgun tracers and hit flashes are soft additive sprites, never smaller than about two pixels, so a far missile still shows as a point. Up to 64 at a time.
+- Traffic: traffic within 3,000 km is drawn with the class hulls in its company's livery colour, with drive plumes when lit, up to 12 at a time, nearest first.
+- The raider: drawn with the torch hull in dark red, with its plume.
+- Sprites: missile motors, coilgun tracers and hit flashes are soft additive sprites, never smaller than about two pixels, so a far missile still shows as a point. Up to 64 at a time.
 
 ### RCS jets
 
-- **Which nozzles fire:** every RCS quad has four nozzles: two round the hull, one fore and one aft (`rcsNozzles`). Each frame, the flight records the torque and translation the thrusters gave. A nozzle fires if its push helps the translation, or if its moment carries at least half the best share of the torque asked for.
-- **How a jet looks:** a short cone of six soft sprites along the exhaust. It glows faintly near the mouth, scatters sunlight and flickers as the thrusters pulse.
-- **Where they draw:** additive, after the hull, and not from the cockpit.
+- Which nozzles fire: every RCS quad has four nozzles: two round the hull, one fore and one aft (`rcsNozzles`). Each frame, the flight records the torque and translation the thrusters gave. A nozzle fires if its push helps the translation, or if its moment carries at least half the best share of the torque asked for.
+- How a jet looks: a short cone of six soft sprites along the exhaust. It glows faintly near the mouth, scatters sunlight and flickers as the thrusters pulse.
+- Where they draw: additive, after the hull, and not from the cockpit.
 
 ### Anti-aliasing
 
@@ -224,28 +224,28 @@ Every element has its own zone, and no two overlap.
 
 ### Panels
 
-- **Shape:** rounded glass panels with a title over a hairline. Rows are section headings, labelled values with dim units right-aligned, thin gauges under the row (propellants, heat, strain, hold, wear), and lines of text.
-- **Tones:** colour marks state: ink for normal, green for good, amber for caution, red for warning. A warning also edges the screen in red.
-- **Fitting the columns:**
+- Shape: rounded glass panels with a title over a hairline. Rows are section headings, labelled values with dim units right-aligned, thin gauges under the row (propellants, heat, strain, hold, wear), and lines of text.
+- Tones: colour marks state: ink for normal, green for good, amber for caution, red for warning. A warning also edges the screen in red.
+- Fitting the columns:
     - The right column is placed first.
     - A panel that does not fit its column goes into the other one if there is room.
     - Otherwise it shows only its title.
     - On a narrow screen everything goes in one column, urgent panels first.
-- **Long text:** it is cut with an ellipsis, never wrapped over something else.
+- Long text: it is cut with an ellipsis, never wrapped over something else.
 
 ### Markers and paths
 
-- **Markers:** brackets and labels mark bodies, the ship and the target. Prograde and retrograde markers show velocity, and a THRUST chevron shows where the drive pushes. Distances are from the ship.
-- **Placement:**
+- Markers: brackets and labels mark bodies, the ship and the target. Prograde and retrograde markers show velocity, and a THRUST chevron shows where the drive pushes. Distances are from the ship.
+- Placement:
     - Labels that would overlap each other are thinned, with the ship and the target placed first.
     - A marker under any panel or pill is not drawn, and a label that would run under one is dropped.
     - Near the right edge, labels sit on the bracket's left.
-- **Orbit paths** are guide lines and may cross anything.
+- Orbit paths are guide lines and may cross anything.
 
 ### Modal screens
 
-- **Rows:** choices with key chips sized to their keys, section headings and text, with a footer naming the keys that close the screen.
-- **Overflow:** a screen too tall for one column flows into two, split at the section heading nearest the middle. Any rows still left over are counted in the footer.
+- Rows: choices with key chips sized to their keys, section headings and text, with a footer naming the keys that close the screen.
+- Overflow: a screen too tall for one column flows into two, split at the section heading nearest the middle. Any rows still left over are counted in the footer.
 
 ### Cockpit
 

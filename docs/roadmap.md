@@ -5,45 +5,45 @@ This is the only place where plans live. The other docs describe what has been d
 ## M0: Design docs (done)
 
 - `AGENTS.md` and `docs/`: design, physics, rendering, world, ships, career, architecture, roadmap.
-- **Done when:** the user has reviewed and agreed the docs. No code is written before then.
+- Done when: the user has reviewed and agreed the docs. No code is written before then.
 
 ## M1: Core and sky (done)
 
-- **Tooling:** flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test, build script and GitHub Pages deployment.
-- **Core:** units, time, Kepler, ephemeris, gravity (n-body + J₂), RK45 integrator, on-rails propagation, attitude.
-- **WebGPU bootstrap:** "needs WebGPU" detection, HDR target, sky cube map, Sun, planets and moons as ray-traced impostors with procedural surfaces and atmospheres, Saturn's rings, auto-exposure, bloom, tonemap.
-- **Play:** an untextured placeholder ship on a parking orbit around Earth or Mars, with attitude control and throttle. Free and chase cameras, time warp, HUD with date, position, velocity and orbit elements.
-- **Game loop:** standing points, losing the ship on impact, and respawning at home in a replacement ([design.md](design.md)).
-- **Done when:**
+- Tooling: flake, `package.json`, Biome, `tsconfig`, `server.py`, architecture test, build script and GitHub Pages deployment.
+- Core: units, time, Kepler, ephemeris, gravity (n-body + J₂), RK45 integrator, on-rails propagation, attitude.
+- WebGPU bootstrap: "needs WebGPU" detection, HDR target, sky cube map, Sun, planets and moons as ray-traced impostors with procedural surfaces and atmospheres, Saturn's rings, auto-exposure, bloom, tonemap.
+- Play: an untextured placeholder ship on a parking orbit around Earth or Mars, with attitude control and throttle. Free and chase cameras, time warp, HUD with date, position, velocity and orbit elements.
+- Game loop: standing points, losing the ship on impact, and respawning at home in a replacement ([design.md](design.md)).
+- Done when:
     - Mars, Jupiter, Saturn and the Moon match JPL Horizons at J2000.
     - A coasting orbit conserves energy to 1e-9 relative over 100 orbits.
     - Safari screenshots show Earth, Mars and Saturn at true scale.
 
 ## M2: Ships and navigation (done)
 
-- **Ships:** the three classes ([ships.md](ships.md)), rocket equation, mass budget, thermal model, crew g-load.
-- **Meshes:** procedural ship meshes with PBR, plumes and RCS effects.
-- **Views:** cockpit view with live MFDs, plus the nav map.
-- **Flight computer:** SAS, attitude holds with a deadband, flip.
-- **Planning:** ZEM/ZEV transfer guidance (fastest at a chosen acceleration, longer fixed-time plans, an economy plan from a Lambert scan), departure from a planet, terminal countdown, arrival in a parking orbit; target range, relative velocity and closest approach; the nav map with orbit paths.
-- **Done when:** a torch ship flies itself from Mars orbit to a parking orbit at Ceres (a test: 13.6 days at 0.3 g in 2210's geometry).
+- Ships: the three classes ([ships.md](ships.md)), rocket equation, mass budget, thermal model, crew g-load.
+- Meshes: procedural ship meshes with PBR, plumes and RCS effects.
+- Views: cockpit view with live MFDs, plus the nav map.
+- Flight computer: SAS, attitude holds with a deadband, flip.
+- Planning: ZEM/ZEV transfer guidance (fastest at a chosen acceleration, longer fixed-time plans, an economy plan from a Lambert scan), departure from a planet, terminal countdown, arrival in a parking orbit; target range, relative velocity and closest approach; the nav map with orbit paths.
+- Done when: a torch ship flies itself from Mars orbit to a parking orbit at Ceres (a test: 13.6 days at 0.3 g in 2210's geometry).
 
 ## M3: Asteroids and landing (done)
 
-- **Bodies:** named small bodies from SBDB as full bodies; seeded population catalogues (Kirkwood gaps, Hildas and plutinos in resonance, trojans at L4/L5, power-law sizes); the twelve nearest offered as targets; the whole catalogue drawn as points.
-- **Shapes:** procedural shapes, rock shading with crater detail, mascon gravity.
-- **Landing:** contact on the turning surface, touchdown limits, the landed state, anchoring, gear, RCS translation, autoland, the surface panel.
-- **Done when:** the autoland sets a ship down on a 1 km rubble pile and on Eros (tests).
-- **Left for later:** tumbling bodies and thruster dust (M5).
+- Bodies: named small bodies from SBDB as full bodies; seeded population catalogues (Kirkwood gaps, Hildas and plutinos in resonance, trojans at L4/L5, power-law sizes); the twelve nearest offered as targets; the whole catalogue drawn as points.
+- Shapes: procedural shapes, rock shading with crater detail, mascon gravity.
+- Landing: contact on the turning surface, touchdown limits, the landed state, anchoring, gear, RCS translation, autoland, the surface panel.
+- Done when: the autoland sets a ship down on a 1 km rubble pile and on Eros (tests).
+- Left for later: tumbling bodies and thruster dust (M5).
 
 ## M4: Mining career (done)
 
-- **Places:** seven stations at real places with procedural spinning rings; docking at the hub.
-- **Business:** contracts (survey, extract, haul, rush) on a comms board with light delay; drifting, saturating markets; refuelling, repairs, upgrades that show on the hull; the lease and debt; reputation; the shipyard.
-- **Mining:** survey, anchored core samples, drilling with heat and wear; cargo mass in the Δv.
-- **Saves:** versioned, validated, autosaved; continue from the start screen.
-- **Done when:** a test runs the loop (contract, land, sample, drill, deliver, get paid, upgrade) and survives a save and reload.
-- **Left for later:** rescue and tow contracts and tailings plumes, both since done in M5.
+- Places: seven stations at real places with procedural spinning rings; docking at the hub.
+- Business: contracts (survey, extract, haul, rush) on a comms board with light delay; drifting, saturating markets; refuelling, repairs, upgrades that show on the hull; the lease and debt; reputation; the shipyard.
+- Mining: survey, anchored core samples, drilling with heat and wear; cargo mass in the Δv.
+- Saves: versioned, validated, autosaved; continue from the start screen.
+- Done when: a test runs the loop (contract, land, sample, drill, deliver, get paid, upgrade) and survives a save and reload.
+- Left for later: rescue and tow contracts and tailings plumes, both since done in M5.
 
 ## M5: Polish
 
@@ -64,9 +64,9 @@ This is the only place where plans live. The other docs describe what has been d
 
 ## M6: Look and feel (done)
 
-- **Type:** JetBrains Mono (SIL Open Font License), vendored in `fonts/` with its licence, for every HUD and screen.
-- **Stars as the eye sees them:** the sky gets its own exposure, dimmed only partly by glare from bright subjects, with gentle brightness compression so faint stars show. This is a bend, listed in [physics.md](physics.md).
-- **HUD redesign:** fixed zones that never overlap.
+- Type: JetBrains Mono (SIL Open Font License), vendored in `fonts/` with its licence, for every HUD and screen.
+- Stars as the eye sees them: the sky gets its own exposure, dimmed only partly by glare from bright subjects, with gentle brightness compression so faint stars show. This is a bend, listed in [physics.md](physics.md).
+- HUD redesign: fixed zones that never overlap.
     - status strip
     - next-step hint and notices
     - a left column for flight and systems
@@ -74,7 +74,7 @@ This is the only place where plans live. The other docs describe what has been d
     - modal screens over a dimmed backdrop
 
     Panels hold labelled rows with aligned values, units and gauges, with rounded corners. Markers are kept off panels. Key help moves to a controls card (H).
-- **Ships by engineering:** each hull is laid out the way its drive needs:
+- Ships by engineering: each hull is laid out the way its drive needs:
     - pressure vessels with domed ends
     - open trusses
     - shadow shields
@@ -84,35 +84,35 @@ This is the only place where plans live. The other docs describe what has been d
     - landing legs at the drive end
 
     Rounded and bevelled parts replace sharp boxes, and there is more detail: hatches, antennas, lights and lettering-free markings.
-- **Done when:** no two HUD elements overlap at 1280x720 through 3024x1690, nor with touch controls; stars are visible in every view; `check` passes and Safari shows no errors.
+- Done when: no two HUD elements overlap at 1280x720 through 3024x1690, nor with touch controls; stars are visible in every view; `check` passes and Safari shows no errors.
 
 ## M7: Second pass (done)
 
-- **Name:** SpaceFreight (package and repository `spacefreight`).
-- **Keys:** a key map with no function keys, Esc or Ctrl, which the browser would take. Shift turns the rotation keys into RCS translation. The controls card has one action per row, in two columns.
-- **HUD:** one notice box with a maximum width, and the warp range allowed here shown in the status strip.
-- **Autopilot:** the fastest plan flies a true flip-and-burn, with warp dropped while the ship turns.
-- **Thrust you can see:** RCS jets on the hull from the real torque and translation, a THRUST marker, and RCS FIRING in the DRIVE panel.
-- **Anti-aliasing:** 4x MSAA on the 3D scene.
-- **Cockpit:** an enclosed cabin with small framed windows.
-- **Exploration mode:** start from any station in any ship, free berths, no penalty for losses, and a logbook. Saves move to version 2, with a migration from version 1.
-- **Docs:** a README for players, with screenshots.
+- Name: SpaceFreight (package and repository `spacefreight`).
+- Keys: a key map with no function keys, Esc or Ctrl, which the browser would take. Shift turns the rotation keys into RCS translation. The controls card has one action per row, in two columns.
+- HUD: one notice box with a maximum width, and the warp range allowed here shown in the status strip.
+- Autopilot: the fastest plan flies a true flip-and-burn, with warp dropped while the ship turns.
+- Thrust you can see: RCS jets on the hull from the real torque and translation, a THRUST marker, and RCS FIRING in the DRIVE panel.
+- Anti-aliasing: 4x MSAA on the 3D scene.
+- Cockpit: an enclosed cabin with small framed windows.
+- Exploration mode: start from any station in any ship, free berths, no penalty for losses, and a logbook. Saves move to version 2, with a migration from version 1.
+- Docs: a README for players, with screenshots.
 
 ## M8: A shared sky (done)
 
-- **Look:**
+- Look:
     - sun shadows on ships, stations and rocks
     - surface detail in the shader: raised plates, rivets, hatches, grime streaks, bump lighting
     - smoother hulls
-- **Traffic:** ships at every station and in the lanes, in company liveries, on the map ([combat.md](combat.md)).
-- **Rivals:** offers taken by other companies, claim jumping, market dumping and sabotage.
-- **Raiders and combat:**
+- Traffic: ships at every station and in the lanes, in company liveries, on the map ([combat.md](combat.md)).
+- Rivals: offers taken by other companies, claim jumping, market dumping and sabotage.
+- Raiders and combat:
     - sensors and contacts
     - a combat bubble
     - defence guns, missiles and a coilgun
     - damage by hull section
     - raiders that hail, chase, fight, break off and surrender
-- **Done when:**
+- Done when:
     - tests cover missile intercept and burn-out, slug hit geometry, damage, raider decisions and rival events
     - a scripted fight in a test ends in a surrender
     - Safari shows the shadows and a fight with no errors

@@ -26,14 +26,14 @@ All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ =
 
 The Δv rows use the full cargo loads listed above.
 
-**What the numbers mean in play:**
+What the numbers mean in play:
 
-- **Tug.** A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every trip should use the economy plan, which finds the cheapest arrival time from a scan of Lambert transfers.
-- **Hauler.** It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. It needs the economy plan and long warps.
-- **Torch.** This is the fast-torch fantasy, with its own limits:
-    - **Reaction mass.** Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
-    - **Speed against mass.** Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
-    - **Crew limits.** The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
+- Tug. A Hohmann transfer from Mars to Ceres alone costs about 6.1 km/s heliocentric, plus Ceres's 10.6° plane change. The tug cannot make that trip loaded. It works where the Δv is small: near-Earth asteroids and hops between nearby Belt bodies, at around 1 to 2 km/s. Every trip should use the economy plan, which finds the cheapest arrival time from a scan of Lambert transfers.
+- Hauler. It reaches 6 km/s at 0.03 milli-g in about 250 days, so the game runs at 100,000x warp and the trip takes minutes of real time. It is cheap per tonne and slow per trip. It needs the economy plan and long warps.
+- Torch. This is the fast-torch fantasy, with its own limits:
+    - Reaction mass. Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
+    - Speed against mass. Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
+    - Crew limits. The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
 
 ## Consumables
 
@@ -86,23 +86,23 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
 
 `core/shipgen.js` builds each hull from its class and fitted upgrades. Each layout follows from its drive, laid out as a tall ship: decks stack along the thrust axis, so "down" under thrust is toward the drive. The drive exit and the landing feet are at the tail (z = −L/2), and the cockpit is in the crew module near the nose.
 
-- **Shapes as built:**
+- Shapes as built:
     - pressure vessels are cylinders with 2:1 elliptical heads, or spheres
     - lathed parts have filleted corners and smooth normals
     - boxes are rounded
     - struts are round tubes, and spines are open square trusses
-- **Prospector tug (30 m), methalox:**
+- Prospector tug (30 m), methalox:
     - a regeneratively cooled bell under a thrust cone
     - the oxygen sphere in gold foil, aft because it is heavier, and the white methane sphere forward of an intertank truss
     - ore bins either side, and a crew capsule with ports, a livery band, small radiators and a docking port
     - four long legs with footpads for rough rock
     - RCS quads at both ends
-- **Bulk hauler (120 m), nuclear-electric:**
+- Bulk hauler (120 m), nuclear-electric:
     - four plasma thrusters on a power-processing block
     - the reactor right behind them under a shadow shield, and three foiled argon tanks
     - an open truss nearly the length of the ship, carrying radiator wings near the reactor (edge-on to it) and 24 ore containers
     - the crew module as far from the reactor as the ship allows, with ports, a dish and a docking port
-- **Torch ship (70 m), fusion:**
+- Torch ship (70 m), fusion:
     - a magnetic nozzle of three superconducting coils tied by longerons around an open throat
     - the reactor with coolant rings and pipes, fusion-fuel spheres beside it, and a shadow shield
     - an open spine with four foiled water tanks and radiator wings in the shield's shadow
@@ -110,14 +110,14 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     - crew decks with port rows, hatches and a livery band, and a docking collar, sensor mast and dish
     - RCS quads at the shield rim and the crew decks, for the longest lever arm
     - four landing legs
-- **Materials:**
+- Materials:
     - white hull plate with panel seams and wear
     - dark composite and bright metal
     - dark high-emissivity radiators
     - lit ports
     - livery orange
     - crinkled gold multilayer insulation (foil), which scatters sunlight broadly
-- **RCS layout:** two quads per class, one near each end for the longest lever arm, each with four nozzles: two round the hull, one fore and one aft (32 in all). `RCS_QUADS` in `core/shipgen.js` places them, both on the mesh and for the jets drawn when they fire.
+- RCS layout: two quads per class, one near each end for the longest lever arm, each with four nozzles: two round the hull, one fore and one aft (32 in all). `RCS_QUADS` in `core/shipgen.js` places them, both on the mesh and for the jets drawn when they fire.
 
     | Class  | Aft quads                       | Forward quads      |
     | ------ | ------------------------------- | ------------------ |
@@ -125,7 +125,7 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     | Hauler | r 3.2 m, z −46.2 m              | r 2.85 m, z 56.2 m |
     | Torch  | r 4.9 m, z −20.4 m (shield rim) | r 4.0 m, z 27.6 m  |
 
-- **Weapons** ([combat.md](combat.md)):
+- Weapons ([combat.md](combat.md)):
 
     | Class  | Missiles | Coilgun slugs      | Defence turrets |
     | ------ | -------- | ------------------ | --------------- |
@@ -134,6 +134,6 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     | Torch  | 8        | 60                 | 2               |
 
     Every ship carries 6,000 defence rounds.
-- **Upgrades that show:** cargo pods clamped outboard, a second pair of radiator panels square to the first, and foiled drop tanks.
+- Upgrades that show: cargo pods clamped outboard, a second pair of radiator panels square to the first, and foiled drop tanks.
 
 Attitude dynamics use the inertia of a uniform cylinder of the class's length and radius (`cylinderInertia` in `core/drives.js`), not the parts drawn. That is close enough for a long, slender stack.

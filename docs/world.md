@@ -4,9 +4,9 @@ The game's solar system is the real one at true scale. Physics and ephemerides a
 
 ## Real bodies
 
-- **Sun, planets, Pluto:** Standish elements (Tables 2a and 2b), IAU poles and rotation.
-- **Moons:** the Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon, on JPL's mean elements (see [physics.md](physics.md)).
-- **Named small bodies:** heliocentric osculating elements, size, GM, albedo, rotation and spectral class from the JPL Small-Body Database (fetched 2026-12-05). Hilda, Patroclus and Arrokoth could not be fetched and are left to the procedural populations.
+- Sun, planets, Pluto: Standish elements (Tables 2a and 2b), IAU poles and rotation.
+- Moons: the Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Enceladus, Rhea, Titan, Iapetus, Triton and Charon, on JPL's mean elements (see [physics.md](physics.md)).
+- Named small bodies: heliocentric osculating elements, size, GM, albedo, rotation and spectral class from the JPL Small-Body Database (fetched 2026-12-05). Hilda, Patroclus and Arrokoth could not be fetched and are left to the procedural populations.
 
 | Body          | Group               | Class | Size (km)             | GM (m³/s²)       | Notes                                     |
 | ------------- | ------------------- | ----- | --------------------- | ---------------- | ----------------------------------------- |
@@ -22,7 +22,7 @@ The game's solar system is the real one at true scale. Physics and ephemerides a
 | 624 Hektor    | Jupiter trojan (L4) | D     | about 225 (bilobed)   | 4.0e8, estimated | GM from an assumed 1000 kg/m³             |
 | 2060 Chiron   | Centaur             | B     | 166                   | 1.6e8, estimated | GM from an assumed 1000 kg/m³             |
 
-**Bend:** the named bodies follow their osculating elements as pure Kepler orbits about the Sun. Over two centuries planetary perturbations would move the real ones elsewhere along (and off) these orbits.
+Bend: the named bodies follow their osculating elements as pure Kepler orbits about the Sun. Over two centuries planetary perturbations would move the real ones elsewhere along (and off) these orbits.
 
 ## Asteroid populations
 
@@ -38,8 +38,8 @@ These are generated from published orbital-element distributions. Each populatio
 | Saturn system                   | Saturn-centric                                                                             |                                          |                                        | Ring particles (cm to about 10 m ice), irregular moonlets like Phoebe                          |
 | Kuiper belt                     | Plutinos at 39.4 AU (3:2 with Neptune); classical 42 to 48 AU; scattered disc beyond 50 AU | Classical under 0.1, plutinos 0.1 to 0.3 | Cold classical under 5°, hot up to 30° |                                                                                                |
 
-- **Sizes:** a collisional power law, N(>D) ∝ D^−2.5 (Dohnanyi). The smallest charted body is 50 m.
-- **Charted counts:**
+- Sizes: a collisional power law, N(>D) ∝ D^−2.5 (Dohnanyi). The smallest charted body is 50 m.
+- Charted counts:
 
     | Population              | Charted  | Sizes        |
     | ----------------------- | -------- | ------------ |
@@ -52,22 +52,22 @@ These are generated from published orbital-element distributions. Each populatio
     | Kuiper belt (plutinos)  | 400      | 20 to 300 km |
 
     Each is named `KV-` (the Combine's survey), a population letter and an index. The target list offers the twelve nearest the ship.
-- **Bend:** the real belt has millions of bodies over 100 m. The game charts about 7,400, sized so the target search and the point field stay fast. Their distributions match reality, but the count is far lower.
-- **Spin:** periods are log-normal around six hours, with none under 2.2 h for bodies over 200 m. 15% of charted bodies under 5 km tumble slowly ([physics.md](physics.md)).
+- Bend: the real belt has millions of bodies over 100 m. The game charts about 7,400, sized so the target search and the point field stay fast. Their distributions match reality, but the count is far lower.
+- Spin: periods are log-normal around six hours, with none under 2.2 h for bodies over 200 m. 15% of charted bodies under 5 km tumble slowly ([physics.md](physics.md)).
 
 ## Procedural asteroid shapes
 
 `core/shapes.js` turns a seed and a size into a mesh and an SDF:
 
-1. **Base form:**
+1. Base form:
     - Under 1 km, 60% are rubble piles: lumpy, with a "spinning-top" equatorial ridge if spinning fast.
     - Monoliths are angular and faceted.
     - 15% are contact binaries: two lobes and a neck.
     - Large bodies over 200 km are near-spheroids, from hydrostatic relaxation.
-2. **Craters:** many radii following a power law. Each crater has a raised rim and ejecta. Fresh craters are bright and old ones are softened.
-3. **Boulders:** cellular noise displacement, plus separate small boulder meshes scattered on rubble piles.
-4. **Grooves and fractures:** ridged noise lines, as on Phobos and Eros.
-5. **Regolith:** smooth ponds in low spots, made by clamping displacement in gravitational lows.
+2. Craters: many radii following a power law. Each crater has a raised rim and ejecta. Fresh craters are bright and old ones are softened.
+3. Boulders: cellular noise displacement, plus separate small boulder meshes scattered on rubble piles.
+4. Grooves and fractures: ridged noise lines, as on Phobos and Eros.
+5. Regolith: smooth ponds in low spots, made by clamping displacement in gravitational lows.
 
 The output is typed arrays (positions, normals, indices) with several levels of detail, plus a coarse SDF grid. That grid is used for contact and for mascon gravity sampling.
 
@@ -82,7 +82,7 @@ The output is typed arrays (positions, normals, indices) with several levels of 
 | P, D  | Hildas, trojans                     | 1.0 to 1.5      | 0.03 to 0.07 | Organic-rich crust over ice                                       |
 | Icy   | Saturn rings, centaurs, Kuiper belt | 0.5 to 1.0      | 0.1 to 0.6   | Water ice, CO₂, CH₄, NH₃, N₂                                      |
 
-**Survey.** Every body has a seeded composition within its class range. A survey (spectrometer pass, then core samples after landing) reveals it. The richest deposits are local: concentrations come from 3D noise inside the body, so where you land matters.
+Survey. Every body has a seeded composition within its class range. A survey (spectrometer pass, then core samples after landing) reveals it. The richest deposits are local: concentrations come from 3D noise inside the body, so where you land matters.
 
 ## Stations
 
