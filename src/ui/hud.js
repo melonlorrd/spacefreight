@@ -86,6 +86,11 @@ export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
     ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = 'alphabetic';
     drawPaths(ctx, hud);
+    if (hud.screen) {
+        // Dim the whole view behind a screen, evenly; the status strip is drawn on top afterwards.
+        ctx.fillStyle = 'rgba(2, 4, 6, 0.45)';
+        ctx.fillRect(0, 0, width, height);
+    }
     const touch = inset.bottom > 0;
     const top = Math.max(EDGE, inset.top + 8);
     const bottom = height - Math.max(EDGE, inset.bottom + 8) - (touch ? 0 : 18);
@@ -678,8 +683,6 @@ function drawMarker(ctx, marker, labelled, flip) {
  * @param {number} bottom
  */
 function drawScreen(ctx, screen, width, height, top, bottom) {
-    ctx.fillStyle = 'rgba(2, 4, 6, 0.45)';
-    ctx.fillRect(0, top - 8, width, height - top + 8);
     // Key chips fit their keys; the text column starts after the widest chip.
     ctx.font = LABEL_FONT;
     const chip = Math.max(22, ...screen.rows.map((row) => ('key' in row ? ctx.measureText(row.key).width + 14 : 0)));
