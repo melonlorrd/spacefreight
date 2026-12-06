@@ -31,6 +31,7 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Rescue and tow pay: a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
 - A hulk in tow trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
 - Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
+- Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do. Each offer's round trip is estimated with the class's own plan: the torch's fastest at 0.3 g, the tug's and the hauler's economy. Its Δv must be under 80% of the ship's full Δv, and its time, with the work at the site, within the ship's life support. The deadline is 1.5 times that estimated round trip, at least five days. An offer that does not fit is not drawn; another is drawn in its place.
 
 ## Economy
 
@@ -86,6 +87,18 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
     - The rig adds 4 MW of waste heat and wears out after about 2,000 t (repairable).
     - The drill stops when the hold is full, the rig is worn out, or the ship is no longer anchored.
 5. Leave. Cargo is mass: the hold's contents lower the Δv.
+
+## Fleet
+
+Once the lease is paid off, the company can own more than one ship.
+
+- Buying: the shipyard at Tsiolkovsky Yard sells each class at its price. A new ship is berthed at the Yard, full.
+- Berths: every ship not flying is berthed at a station. Berth fees are 2,000 cr a day per ship berthed, taken daily; the ship the pilot flies and ships out on a job pay none.
+- Switching: docked at a station, the fleet screen (7 on the market screen) lists the company's ships. Any ship berthed at the same station can be taken over; the one left behind stays berthed there.
+- Sending a ship on a job: from the fleet screen, a ship berthed where the pilot is can be given one of the pilot's held contracts it can fly (the offer fit, above, for that ship). It leaves, and the contract moves to it.
+    - Bend: a ship on a job is not flown step by step. Its voyage is scheduled from the planner's estimate for its class (Δv, time, propellant, life support). It shows on the nav map along a straight path between its stops. Flying every fleet ship through the full physics at once would multiply the cost of a frame by the fleet's size.
+    - At the estimated time it completes the contract and is paid as the pilot would be, then returns to the station it set out from and berths. It fails the contract if the estimate overruns the deadline (it never takes one that does). Raiders and rivals do not touch fleet ships.
+- Losing the ship flown: the pilot takes over any ship berthed anywhere in the fleet, and the replacement lease applies only when there is none.
 
 ## Docking
 

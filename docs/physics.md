@@ -263,18 +263,30 @@ Lambert guidance (economy plans, and trips inside a planet's system):
 
 Weak drives:
 
-- If r_g would lie beyond half the sphere of influence, the drive is too weak to capture there. The ion hauler at Mars is an example: 0.08 milli-g against Mars's pull.
-- Inside a planet's system, a drive under a tenth of the planet's pull where the target is cannot manoeuvre there at all (the hauler to Phobos).
-- The autopilot then says so rather than flying a plan that ends in the ground. The tug and the torch can do it. Low-thrust spirals are a separate plan ([roadmap.md](roadmap.md)).
+- If r_g would lie beyond half the sphere of influence, the drive is too weak to capture by gate and descent. The ion hauler at Mars is an example: 0.08 milli-g against Mars's pull.
+- Such drives spiral instead (below).
 
 Before engaging:
 
 - The autopilot estimates the Δv and the trip time for the chosen plan: a straight-line trip at the planned acceleration, stretched by the plan, plus the relative velocity to match.
 - It warns when either is more than the ship has. The estimate errs high, so it warns rather than refuses.
 
+Bodies in the way:
+
+- At each update of the cruise, every planet and moon but the target is checked against the ship's path relative to it, as a straight coast: when and how close it would pass.
+- A pass closer than a clearance (1.5 radii plus any atmosphere, at least 200 km above the surface) within the time to go is a threat. The nearest threat in time is steered round: a push across the line of sight, away from the body, sized to move the closest approach out to the clearance in the time left, 2·(clearance − miss) / t², added to the cruise's command.
+- This bends the path round the body; it does not plan a new route. The Yard-to-rock trip that passed through the Moon now clears it.
+
+Low-thrust spirals (the ion hauler):
+
+- A drive under a tenth of the planet's pull where it works cannot fly the gate and descent or the Lambert arc. It spirals instead, by tangential thrust (Edelbaum 1961): prograde raises the orbit, retrograde lowers it, and between circular orbits it costs |v₁ − v₂|.
+- To a target circling the planet (a moon's L-point, a station): spiral to the target's radius, offset by a phasing term, then trim. The target radius is r* = a_t·(1 + k·θ), with θ the angle the ship trails the target by (negative if it leads) and k = 0.05 per radian, clamped to ±5%. A lower orbit is faster and gains on the target, a higher one falls back; as θ closes, r* returns to a_t.
+- Capturing into a planet's system from the Sun: the cruise flies to the edge of the strong well (half the sphere of influence), matching the planet's velocity, then spirals down to the parking orbit or the target's radius.
+- Leaving a planet: the prograde departure burn is already a spiral at low thrust.
+- With 0.08 milli-g, a spiral between Hall Dock and Phobos takes days at 100,000x warp, minutes of real time.
+
 Known limits:
 
-- Flip-and-burn flies straight lines and does not steer round a body in the way. A trip whose line passes through the Moon, say, can end there.
 - A chemical tug cannot reach the Moon from a low equatorial Earth orbit: the plane change alone costs about 6 km/s, more than it carries. From Tsiolkovsky Yard it can.
 
 ## Rendezvous and proximity

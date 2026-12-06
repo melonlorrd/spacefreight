@@ -140,12 +140,22 @@ Found by a headless play-test of every route: the autopilot hovers short of the 
     - no arrival is ever reported on a collision course (a test drives a ship straight at a rock)
     - Safari shows an arrival at the Moon and at a rock with no errors
 
-Later:
+## M10: Every ship, every route, a fleet
 
-- Low-thrust spirals for the hauler inside a planet's system: Edelbaum-style tangential thrust (Edelbaum 1961) to raise or lower the orbit, then phasing. Until then the hauler is declined there.
-- Steering round a body that lies on a flip-and-burn's straight line.
-- Contracts that fit the ship: deadlines and sites drawn from what the ship class can reach.
+Everything left open after M9.
+
+- Saturn's rings: confirm or fix a dark fringe where a planet's limb crosses the rings.
+- Contracts that fit the ship: offers are drawn and timed for what the ship can do, with its class's plan ([career.md](career.md#contracts)).
+- Bodies in the way: the cruise steers round a planet or moon that lies on its path ([physics.md](physics.md#arrival)).
+- Low-thrust spirals: the hauler manoeuvres inside a planet's well by tangential thrust and phasing, and captures into a planet's system the same way, instead of being declined ([physics.md](physics.md#arrival)).
+- A fleet: once the lease is paid, ships can be bought and kept, berthed at stations, switched between when docked together, and sent on contracts on their own ([career.md](career.md#fleet)). Saves move to version 6.
+- Done when:
+    - tests: every offer made to a tug, hauler or torch is one its estimate says it can fly in time with Δv to spare
+    - tests: the Yard-to-rock trip that hit the Moon arrives; a path drawn through a moon steers clear of it
+    - tests: the hauler reaches Phobos and Deimos from Hall Dock, and Mars orbit from Earth
+    - tests: a fleet ship sent on a contract completes it and is paid, or fails it, on schedule; berth fees are charged; a save round-trips a fleet; version 5 saves migrate
+    - Safari shows the fleet screen, a switch between ships, and a hauler spiral, with no errors
 
 ## Open questions
 
-- Whether to support more than one ship owned at once (a fleet) after the debt is paid.
+None.
