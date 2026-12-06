@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls, orbiting} from '../testing.js';
+import {alarms} from './alarms.js';
 import {LEASE_PAYMENT, START_CREDITS} from './career.js';
 import {createGame, stepGame} from './game.js';
+import {guidePanel} from './guide.js';
 import {priceOf, UPGRADES} from './market.js';
 import {between} from './math/quat.js';
 import {buildSave, restoreGame} from './save.js';
@@ -147,6 +149,17 @@ test('the whole loop: contract, land, sample, drill, deliver, get paid, upgrade,
     assert.equal(restored.ship.docked, 0);
 });
 
+test('the guide ticks off steps as they happen, and alarms stay quiet when docked', () => {
+    const game = docked();
+    assert.deepEqual(alarms(game), []);
+    press(game, {digit: 1});
+    assert.ok(game.career.guide.done.includes(0), 'accepting a contract ticks the first step');
+    press(game, {dock: true});
+    assert.ok(game.career.guide.done.includes(1), 'undocking ticks the second');
+    press(game, {guide: true});
+    assert.equal(guidePanel(game), null, 'F1 hides it');
+});
+
 test('bad saves are rejected with a reason', async (t) => {
     const good = buildSave(docked());
     const cases = [
@@ -157,6 +170,7 @@ test('bad saves are rejected with a reason', async (t) => {
         ['fractional credits', {...good, career: {...good.career, credits: 1.5}}],
         ['broken position', {...good, ship: {...good.ship, position: [1, 2]}}],
         ['unknown body', {...good, loaded: 'Nowhere'}],
+        ['no guide', {...good, career: {...good.career, guide: undefined}}],
     ];
     for (const [name, doc] of cases) {
         await t.test(String(name), () => assert.throws(() => restoreGame(doc)));

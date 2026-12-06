@@ -2,15 +2,19 @@
 // subtracted before they lose precision.
 
 import {cameraPose, pixelRadius} from '../core/camera.js';
+import {feetAltitude} from '../core/contact.js';
 import {SHIP_CLASSES} from '../core/drives.js';
+import {dominantBody} from '../core/gravity.js';
 import {planetshine, sunlight} from '../core/light.js';
 import {perspectiveReversedInfinite} from '../core/math/mat.js';
 import {toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
+import {thrustAcceleration} from '../core/ship.js';
 import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {ORBIT_FLOATS} from './shaders/belt.js';
 import {BODY_FLOATS, STYLES} from './shaders/bodies.js';
+import {DUST_FLOATS} from './shaders/dust.js';
 import {PLUME_FLOATS} from './shaders/plume.js';
 import {ROCK_FLOATS} from './shaders/rock.js';
 
@@ -269,4 +273,55 @@ function cross3(a, b) {
 function unit3(v) {
     const l = Math.hypot(v[0], v[1], v[2]) || 1;
     return v.map((x) => x / l);
+}
+
+/** Dust rises within this height of the ground, m. */
+const DUST_HEIGHT = 300;
+
+/**
+ * The two regolith emitters, thruster dust and drill tailings, as Dust uniform blocks. Strength 0 hides one.
+ * @param {Game} game
+ * @param {CameraPose} pose
+ * @param {number} seconds
+ * @returns {Float32Array<ArrayBuffer>[]}
+ */
+export function dustUniforms(game, pose, seconds) {
+    const ship = game.ship;
+    const blank = () => new Float32Array(DUST_FLOATS);
+    if (!game.started || ship.crashed || ship.docked !== null) {
+        return [blank(), blank()];
+    }
+    const index = ship.landed ? ship.landed.body : dominantBody(game.bodies, game.states, ship.position);
+    const body = game.bodies[index];
+    if (!body.look.shape) {
+        return [blank(), blank()];
+    }
+    const state = game.states[index];
+    const {height, normal, feet} = feetAltitude(body, state, ship);
+    if (height > DUST_HEIGHT) {
+        return [blank(), blank()];
+    }
+    const r = Math.hypot(...feet.map((x, k) => x - state.position[k]));
+    const g = body.mu / (r * r);
+    const sun = sunlight(game.bodies, game.states, feet);
+    // Sunlit regolith in a thin cloud: a fraction of the radiance of the ground itself.
+    const lit = (body.look.albedo * sun.irradiance) / Math.PI;
+    const ground = feet.map((x, k) => x - normal[k] * Math.max(0, height) - pose.eye[k]);
+    const blowing =
+        Math.min(1, thrustAcceleration(ship) / 0.02 + (game.autopilot.mode === 'landing' ? 0.4 : 0)) *
+        (1 - Math.max(0, height) / DUST_HEIGHT);
+    const thruster = new Float32Array(DUST_FLOATS);
+    thruster.set([...ground, blowing], 0);
+    thruster.set([...normal, Math.cos(1.2)], 4);
+    thruster.set([...normal.map((x) => -x * g), 12], 8);
+    thruster.set([25, seconds % 10_000, lit * 0.6, 0], 12);
+    thruster.set([...sun.direction, 0], 16);
+    const tailings = new Float32Array(DUST_FLOATS);
+    const vent = feet.map((x, k) => x - pose.eye[k]);
+    tailings.set([...vent, game.career.mining.drilling ? 1 : 0], 0);
+    tailings.set([...normal, Math.cos(0.45)], 4);
+    tailings.set([...normal.map((x) => -x * g), 3], 8);
+    tailings.set([90, seconds % 10_000, lit * 0.9, 0], 12);
+    tailings.set([...sun.direction, 0], 16);
+    return [thruster, tailings];
 }

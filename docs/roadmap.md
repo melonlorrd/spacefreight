@@ -47,12 +47,20 @@ This is the only place where plans live. The other docs describe what has been d
 
 ## M5: Polish
 
-- Procedural audio: drive rumble through the hull, RCS clicks, alarms, comms chirps.
-- Onboarding missions.
-- Gamepad and touch.
-- Performance passes and dynamic render scale.
+- Done:
+    - Procedural audio: drive rumble, RCS hiss, drill, alarm and event tones.
+    - Master caution panel.
+    - First-journey checklist.
+    - Lasting notices.
+    - Gamepad.
+    - Thruster dust and drill tailings.
+    - Dynamic render scale.
+- Next:
+    - Touch controls.
+    - Tumbling (non-principal-axis) small bodies.
+    - A detailed cockpit interior.
+    - Rescue and tow contracts.
 
 ## Open questions
 
 - Whether to support more than one ship owned at once (a fleet) after the debt is paid.
-- Whether docking should require matching a station's spin or always use the despun hub.

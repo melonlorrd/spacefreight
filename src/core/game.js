@@ -53,6 +53,9 @@ const IMPACT_FRACTION = 0.05;
 const NOMINAL_FRAME = 1 / 60;
 /** Number keys 1 to 8 pick these attitude holds when no screen is open. */
 const HOLD_KEYS = /** @type {const} */ (['prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'target', 'antitarget']);
+/** Notices stay this many real seconds, and at most this many at once. */
+const NOTICE_TIME = 5;
+const MAX_NOTICES = 5;
 /** Standing points lost with a company ship. */
 export const SHIP_LOSS_PENALTY = 500;
 
@@ -85,6 +88,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         page: 'main',
         saveRequested: false,
         saveAvailable: false,
+        notices: [],
     };
 }
 
@@ -95,7 +99,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
  * @param {number} realDt
  */
 export function stepGame(game, controls, realDt) {
-    game.events = [];
+    keepNotices(game, realDt);
     if (!game.started) {
         if (controls.cycleClass) {
             game.shipClass = CLASS_ORDER[(CLASS_ORDER.indexOf(game.shipClass) + 1) % CLASS_ORDER.length];
@@ -112,6 +116,9 @@ export function stepGame(game, controls, realDt) {
         } else {
             game.paused = !game.paused;
         }
+    }
+    if (controls.guide) {
+        game.career.guide.hidden = !game.career.guide.hidden;
     }
     if (controls.save) {
         game.saveRequested = true;
@@ -156,6 +163,22 @@ export function stepGame(game, controls, realDt) {
     if (intact && ship.crashed) {
         loseShip(game);
     }
+}
+
+/**
+ * Last frame's events become notices that stay on screen a few real seconds; old ones fade out.
+ * @param {Game} game
+ * @param {number} realDt
+ */
+function keepNotices(game, realDt) {
+    for (const text of game.events) {
+        game.notices.push({text, age: 0});
+    }
+    game.events = [];
+    for (const notice of game.notices) {
+        notice.age += Math.max(0, realDt);
+    }
+    game.notices = game.notices.filter((n) => n.age < NOTICE_TIME).slice(-MAX_NOTICES);
 }
 
 /**

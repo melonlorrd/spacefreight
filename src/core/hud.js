@@ -1,5 +1,6 @@
 // What the HUD shows this frame, as finished strings and screen markers.
 
+import {alarms} from './alarms.js';
 import {cameraPose, pixelRadius, project, SHIP_FOCUS} from './camera.js';
 import {feetAltitude, surfaceVelocity} from './contact.js';
 import {describe} from './contracts.js';
@@ -8,6 +9,7 @@ import {SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY} from './game.js';
 import {altitude, dominantBody, effectiveMu, sphereOfInfluence} from './gravity.js';
+import {guidePanel} from './guide.js';
 import {elementsFromState} from './kepler.js';
 import {orbitPath} from './map.js';
 import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market.js';
@@ -110,8 +112,19 @@ export function buildHud(game) {
         `POINTS ${game.career.points}`,
         `LOST   ${game.career.shipsLost}`,
     ];
-    const panels = [careerPanel(game), systemsPanel(game), ...surfacePanel(game), ...targetPanels(game)];
-    const center = [...game.events];
+    const caution = alarms(game);
+    const guide = guidePanel(game);
+    const panels = [
+        ...(caution.length > 0
+            ? [{title: caution.some((a) => a.level === 'warning') ? 'MASTER WARNING' : 'MASTER CAUTION', lines: caution.map((a) => a.text)}]
+            : []),
+        ...(guide ? [guide] : []),
+        careerPanel(game),
+        systemsPanel(game),
+        ...surfacePanel(game),
+        ...targetPanels(game),
+    ];
+    const center = [...game.notices.map((n) => n.text), ...game.events];
     if (ship.crashed) {
         center.unshift(
             `SHIP LOST: ${ship.crashed.toUpperCase()}`,
@@ -176,14 +189,14 @@ export function buildHud(game) {
         markers,
         paths: game.camera.view === 'map' ? mapPaths(game, pose) : [],
         view: game.camera.view,
-        alert: Boolean(ship.crashed) || ship.blackout || ship.hullTemperature > DAMAGE_TEMPERATURE,
+        alert: Boolean(ship.crashed) || caution.some((a) => a.level === 'warning'),
         screen: screenOf(game),
     };
 }
 
 const HELP_LINES = [
     'TAB target · B autopilot · N accel · Y plan · 1-8 holds · F flip · T SAS · R radiators · V cockpit · M map · , . warp',
-    'IJKL HN RCS translate · P autoland · G gear · U anchor · / sample and drill · SPACE dock · O comms · F2 save',
+    'IJKL HN RCS translate · P autoland · G gear · U anchor · / sample and drill · SPACE dock · O comms · F2 save · F1 guide · F4 mute',
 ];
 
 /**

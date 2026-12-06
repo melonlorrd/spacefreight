@@ -1,9 +1,11 @@
 // Entry point: opens WebGPU, wires input, the game and the renderer, and runs the loop.
 
+import {soundscape} from './core/alarms.js';
 import {createGame, stepGame} from './core/game.js';
 import {buildHud} from './core/hud.js';
 import {buildSave, restoreGame} from './core/save.js';
 import {createInput} from './input.js';
+import {createAudio} from './platform/audio.js';
 import {startLoop} from './platform/frame.js';
 import {openGpu, reportShader} from './platform/gpu.js';
 import {loadSave, storeSave} from './platform/storage.js';
@@ -55,6 +57,8 @@ try {
     let game = createGame();
     game.saveAvailable = loadSave() !== null;
     let lastSave = 0;
+    const audio = createAudio();
+    const heard = {alarmCount: 0};
     const input = createInput(overlay);
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
@@ -90,6 +94,10 @@ try {
         }
         game.view = {width, height};
         stepGame(game, controls, dt);
+        if (input.takeMute()) {
+            game.events.push(audio.toggleMute() ? 'Sound off' : 'Sound on');
+        }
+        audio.play(soundscape(game, heard));
         if (game.started && (game.saveRequested || seconds - lastSave > AUTOSAVE_INTERVAL)) {
             storeSave(buildSave(game));
             game.saveRequested = false;

@@ -65,6 +65,10 @@ export function restoreGame(doc) {
     if (!Number.isInteger(save.career.credits) || !Number.isInteger(save.career.debt)) {
         throw new Error('save money is not whole credits');
     }
+    const guide = save.career.guide;
+    if (!guide || !Array.isArray(guide.done) || typeof guide.hidden !== 'boolean') {
+        throw new Error(`save has a malformed guide ${JSON.stringify(guide)}`);
+    }
     const game = createGame({time: save.time});
     if (save.loaded !== null) {
         const charted = allCharted().find((b) => b.name === save.loaded);

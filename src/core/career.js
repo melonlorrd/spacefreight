@@ -4,6 +4,7 @@
 import {feetPosition} from './contact.js';
 import {acceptOffer, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
 import {SHIP_CLASSES} from './drives.js';
+import {stepGuide} from './guide.js';
 import {buyUpgrade, createMarket, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
 import {between} from './math/quat.js';
@@ -49,6 +50,7 @@ export function createCareer(home, time) {
         nextId: 1,
         market: createMarket(),
         mining: {surveyed: [], survey: null, sample: null, drilling: false},
+        guide: {done: [], hidden: false},
     };
 }
 
@@ -59,6 +61,7 @@ export function createCareer(home, time) {
  * @param {number} dt
  */
 export function stepCareer(game, dt) {
+    stepGuide(game);
     stepMarkets(game);
     postOffers(game);
     expireContracts(game);

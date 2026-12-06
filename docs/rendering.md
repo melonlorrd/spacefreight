@@ -152,6 +152,13 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 - **Canopy:** faint reflections of the interior and a subtle dirt and scratch layer from noise.
 - **g-load:** the view sinks and shakes under g.
 
+### Dust and tailings
+
+- Within 300 m of a small body's surface, the drive and RCS blow regolith off the ground: 3,000 grains launched in a cone (about 70° half-angle) at up to 12 m/s.
+- A working drill throws a narrower, slower plume of tailings.
+- Each grain flies a ballistic arc in the body's gravity, computed in the vertex shader from its index and the clock, so there is no particle state.
+- Grains are lit by the Sun at a fraction of the ground's radiance, brighter when backlit, and fade over their life.
+
 ## HUD and MFD overlay
 
 A Canvas2D canvas sits over the WebGPU canvas. It draws:

@@ -63,7 +63,7 @@
  *   zoom: number, start: Home | null, cycleClass: boolean, digit: number | null, flip: boolean, targetNext: boolean,
  *   targetPrev: boolean, autopilot: boolean, accelNext: boolean, stretchNext: boolean, map: boolean,
  *   radiators: boolean, translate: Vec3, gear: boolean, anchor: boolean, land: boolean, dock: boolean, comms: boolean,
- *   mine: boolean, save: boolean, resume: boolean}} Controls
+ *   mine: boolean, save: boolean, resume: boolean, guide: boolean}} Controls
  *
  * Where a career starts and where replacement ships are delivered.
  * @typedef {'earth' | 'mars'} Home
@@ -87,7 +87,7 @@
  * offered, the markets and mining.
  * @typedef {{home: Home, points: number, shipsLost: number, credits: number, debt: number, nextPayment: number,
  *   reputation: number[], contracts: Contract[], offers: Contract[], nextOffers: number, nextId: number,
- *   market: Market, mining: Mining}} Career
+ *   market: Market, mining: Mining, guide: {done: number[], hidden: boolean}}} Career
  *
  * A named small body: JPL SBDB osculating elements (a in AU, angles in deg) at epoch (JD TDB), with physical data.
  * @typedef {{name: string, a: number, e: number, i: number, node: number, peri: number, meanAnomaly: number,
@@ -168,7 +168,7 @@
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
  *   overlay: 'comms' | 'market' | null, page: 'main' | 'upgrades' | 'ships', saveRequested: boolean,
- *   saveAvailable: boolean}} Game
+ *   saveAvailable: boolean, notices: {text: string, age: number}[]}} Game
  */
 
 export {};
