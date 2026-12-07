@@ -203,13 +203,15 @@ Once a torch is owned, no other class is worth flying: it carries every contract
     - tests: the torch refuses to burn inside the no-burn zone; saves from the previous version migrate
     - Safari shows the fusion freighter's hull and a flight with no errors (checked in WebKit through cmux's browser: the hull, a flight from the Yard to Hall Dock, and a torch flight through both no-burn zones, with no errors or WebGPU messages)
 
-## M14: Gravity assists
+## M14: Gravity assists (done)
 
 Slow ships go farther, or for less, by passing a planet on the way ([physics.md](physics.md#gravity-assists)).
 
 - Stage 1 (done), the autopilot flies assists: the economy plan about the Sun searches one-flyby routes past a planet, with a burn at periapsis where that helps, and flies the cheaper of that and the direct route. The autopilot panel names the flyby, and the nav map marks the planet. Saves keep the plan.
-- Stage 2, the contract board knows them: voyage estimates take a flyby route where it is cheaper, so slow ships are offered work they can now reach.
-- Stage 3, the Moon on the way out of Earth: a lunar flyby in the departure from Earth's system.
+- Stages 2 and 3 dropped, measured first:
+    - the contract board taking flyby routes: across every pair of stations at different planets, at four dates, a flyby beat the direct estimate for the tug, clipper or pulse freighter in six cases, all the clipper's, and brought none within reach (legs of 30 to 67 km/s against 12.1 aboard; the best saving 13 km/s). The fusion freighter's board estimate is its timed plan, limited by time rather than Δv, and contract sites are the bodies nearest the client. No offer would change.
+    - a lunar flyby leaving Earth's system: at most about 1 km/s saved, against shortfalls of 20 to 50 km/s on crossings for the ships short of Δv.
+    - Worth revisiting if those ships gain Δv (bigger tanks, new classes).
 - Also: the on-screen touch controls are removed. The game is played at a desk, with keyboard and mouse or a gamepad.
 - Done when:
     - tests: the flyby turn and powered-flyby Δv match the closed forms, and the bisection finds the r_p that turns v∞,in onto v∞,out
