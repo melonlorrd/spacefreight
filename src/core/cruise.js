@@ -147,7 +147,7 @@ export function cruise(game, arrival, accel, most) {
             beginDescent(game, arrival, arrival.gate);
         } else {
             pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
-            pilot.eta = game.time + edgeTime(arrival, miss.distance, accel);
+            pilot.eta = game.time + edgeTime(arrival, miss.distance, miss.speed, accel);
         }
         return false;
     }
@@ -158,7 +158,7 @@ export function cruise(game, arrival, accel, most) {
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
         pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
-        pilot.eta = game.time + edgeTime(arrival, miss.distance, accel);
+        pilot.eta = game.time + edgeTime(arrival, miss.distance, miss.speed, accel);
         return false;
     }
     if (pilot.stretch === 1 && pilot.eta <= 0) {
@@ -266,13 +266,16 @@ export function steerClear(game, accel, most, holding = false) {
 /**
  * How long a torch's stop at the edge may take from where the cruise hands over, s: inside a planet's system the
  * cruise hands over once it must brake, which can leave the stop a trip of its own (390,000 km at the Yard on the 2x
- * plan), about 2·√(d/a) on the trim's profile. Nothing for any other arrival, whose trim begins at its point.
+ * plan), about 2·√(d/a) on the trim's profile, and twice the time to kill the speed it comes in at (130 km/s by
+ * Jupiter). Nothing for any other arrival, whose trim begins at its point.
  * @param {ReturnType<typeof arrivalFor>} arrival
  * @param {number} distance m
+ * @param {number} speed m/s
  * @param {number} accel m/s²
  */
-function edgeTime(arrival, distance, accel) {
-    return arrival.edge > 0 ? 2 * Math.sqrt(distance / Math.max(accel, 1e-9)) : 0;
+function edgeTime(arrival, distance, speed, accel) {
+    const a = Math.max(accel, 1e-9);
+    return arrival.edge > 0 ? 2 * Math.sqrt(distance / a) + (2 * speed) / a : 0;
 }
 
 /**

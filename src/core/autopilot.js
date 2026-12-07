@@ -93,6 +93,11 @@ const EDGE_SPEED = 0.5;
 /** Farther than this many edge distances from its edge point, the stop fires no RCS to translate. */
 const EDGE_DRIVE_ONLY = 2;
 
+/** Farther than this many edge distances out, the stop takes frames of at most this fraction of its time to go. */
+const EDGE_FAR = 20;
+
+const EDGE_FRAMES = 40;
+
 /** The edge stop brakes on the whole drive once closing speed squared passes this many times the planned acceleration
  * times the distance: it could no longer stop in time even at the whole planned acceleration. The trim itself closes
  * at half that, so the two never take turns. */
@@ -854,6 +859,15 @@ export function autopilotFrameLimit(game) {
     if (pilot.mode === 'transfer' && rcsLeg && game.target) {
         // On RCS inside a torch's zone the leg lasts hours at tens of metres a second: long frames far out.
         return Math.max(HOLD_FRAME, Math.min(RCS_LEG_FRAME, (targetDistance(game) - RCS_LEG_NEAR) / 1000));
+    }
+    const range = game.target ? targetDistance(game) : 0;
+    if (pilot.mode === 'transfer' && pilot.phase === 'edge' && range > EDGE_FAR * NO_BURN_EDGE) {
+        // Handed over far out (millions of kilometres at Jupiter on the 2x plan), the stop is a trip of its own: frames
+        // in proportion to the time to go, as the cruise takes. Short frames would turn the hull by RCS for a day.
+        const v = [0, 0, 0];
+        targetTrack(game, /** @type {import('../types.js').TargetRef} */ (game.target))(game.time, [0, 0, 0], v);
+        const speed = Math.hypot(...v.map((x, k) => x - game.ship.velocity[k]));
+        return Math.max(HOLD_FRAME, range / (EDGE_FRAMES * Math.max(speed, 1)));
     }
     if (pilot.mode === 'holding' || (pilot.mode === 'transfer' && (pilot.phase === 'trim' || pilot.phase === 'edge'))) {
         return HOLD_FRAME;
