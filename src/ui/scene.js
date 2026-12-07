@@ -68,6 +68,8 @@ export function frameUniforms(game, pose, target, seconds) {
  */
 export function bodyInstances(game, pose, target) {
     const records = [];
+    /** The body each record draws: its index in game.bodies. */
+    const indices = [];
     const ringed = [];
     /** Small bodies big enough on screen to draw as their shape mesh instead. */
     const rocks = [];
@@ -109,6 +111,7 @@ export function bodyInstances(game, pose, target) {
         record.set([...(air?.mieColor ?? [1, 1, 1]), inside ? 1 : 0], 36);
         record.set([body.look.rings?.inner ?? 0, body.look.rings?.outer ?? 0, pixels, 0], 40);
         records.push(record);
+        indices.push(i);
         if (body.look.rings && !point && !inside) {
             ringed.push(records.length - 1);
         }
@@ -117,7 +120,7 @@ export function bodyInstances(game, pose, target) {
     for (const [k, r] of records.entries()) {
         data.set(r, k * BODY_FLOATS);
     }
-    return {data, count: records.length, ringed, rocks};
+    return {data, count: records.length, indices, ringed, rocks};
 }
 
 /**

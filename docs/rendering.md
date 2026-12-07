@@ -84,6 +84,18 @@ Each body has a seeded parameter set, so every surface is procedural:
 | Uranus, Neptune                 | Faint banding, methane blue                                                                                                                                              | Limb darkening                                                                                                        |
 | Ceres, Vesta                    | Large-body cratering; Ceres's bright salt spots                                                                                                                          | None                                                                                                                  |
 
+Surface bake: the body that covers most of the screen (at least 200 render pixels in radius) has its surface baked into cube maps, so the body pass samples them instead of evaluating noise at every pixel ([architecture.md](architecture.md#performance)). The bake is made in WGSL from the same procedural surface: no image assets.
+
+- Contents, 1024 texels a face with mips:
+    - albedo and specular (sRGB)
+    - slope east and north, emission and regolith (slopes and emission square-root companded for 8-bit precision)
+    - Earth's cloud cover, in the frame that drifts with the clouds
+- Spread over frames: one face a frame, then the mips on the seventh, so a new bake never stalls a frame. Until it is done, the body is drawn procedurally as before.
+- Where it applies: while a pixel covers at least half a bake texel. Closer in, the procedural surface takes over, with a blend between 0.35 and 0.5 texels, so close-ups keep every octave.
+- Three builds of the body shader, by a WGSL override: procedural only (every other body, and the baked one when all of it is too close for the bake), baked only (the baked body when all of it is far enough), and both blended. The GPU reserves registers for the costliest path a shader holds, even unused, so a build without the path it cannot take runs several times faster.
+- Which body: the largest on screen; the bake moves to another only once that one is 1.5 times larger.
+- Moving surfaces: gas giants and cloud decks drift with the planet clock, and their bake is redone every 10 days of it.
+
 Saturn's rings use the real radii:
 
 | Ring             | Radius                |
