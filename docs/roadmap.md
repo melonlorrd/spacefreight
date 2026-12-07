@@ -165,6 +165,20 @@ Everything left open after M9.
 - The autopilot refuses a timed plan the ship cannot afford instead of flying it into the ground.
 - CI only builds and deploys; `check` runs locally.
 
+## M12: Headroom
+
+Nothing new to play. This milestone keeps the code easy to change and the frame within budget as the game grows.
+
+- Smaller files: split `core/shipgen.js`, `core/hud.js` and `core/autopilot.js` into focused modules by responsibility, with no change in behaviour.
+- Cheaper surfaces: procedural detail that does not change from frame to frame (planet and moon surfaces) is baked into textures generated on the GPU at runtime and sampled, instead of evaluated per pixel every frame. No image assets: the textures are made in WGSL.
+- The core in a Web Worker: `core` steps off the main thread, which only reads input and renders. Long searches (autopilot plans, Lambert scans, offer estimates) no longer stall a frame.
+- Done when:
+    - no source file in `core` or `ui` is longer than about 800 lines, and every existing test passes unchanged
+    - Earth filling the screen costs at most 4 ms of GPU time in Safari (from about 7 ms), and close-ups look the same in screenshots
+    - the main thread spends under 2 ms a frame outside rendering in every scenario in [architecture.md](architecture.md#performance), including autopilot planning
+    - saves, determinism per seed and the frame-rate agreement test (30 Hz against 144 Hz) are unchanged
+    - Safari shows no errors or WebGPU validation messages
+
 ## Open questions
 
 None.
