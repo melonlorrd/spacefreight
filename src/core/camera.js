@@ -1,6 +1,7 @@
 // The camera rig: orbiting a focus (the ship or a body) in a chase or free frame, and projecting points to the screen.
 
 import {rotate} from './math/quat.js';
+import {RING_RADIUS, STATIONS, stationState} from './stations.js';
 
 /**
  * @typedef {import('../types.js').CameraRig} CameraRig
@@ -15,6 +16,11 @@ const MAX_DISTANCE = 2e13;
 /** The camera stays at least this far outside the focus, as a fraction of its radius. */
 const SURFACE_MARGIN = 0.02;
 const MIN_SHIP_DISTANCE_FACTOR = 0.8;
+/** The camera arm is sampled this many times for a station in the way, and stops this share of the ring's radius
+ * short of it. */
+const ARM_SAMPLES = 64;
+const ARM_MARGIN = 0.03;
+const SCRATCH = [0, 0, 0];
 
 /** @returns {CameraRig} */
 export function createRig() {
@@ -86,10 +92,67 @@ export function cameraPose(game) {
     const cp = Math.cos(rig.pitch);
     const dir = [0, 1, 2].map((k) => cp * Math.cos(rig.yaw) * back[k] + cp * Math.sin(rig.yaw) * side[k] + Math.sin(rig.pitch) * up[k]);
     const focus = focusPosition(game);
-    const eye = focus.map((p, k) => p + dir[k] * rig.distance);
+    const distance = rig.focus === SHIP_FOCUS ? clearOfStations(game, focus, dir, rig.distance) : rig.distance;
+    const eye = focus.map((p, k) => p + dir[k] * distance);
     const forward = dir.map((x) => -x);
     const right = normalized(cross(forward, up));
     return {eye, right, up: cross(right, forward), forward, fovY: rig.fovY};
+}
+
+/**
+ * How far out along dir the camera may sit from the ship, up to distance, without going inside a station's hub or
+ * ring: like a spring arm, it is pulled in toward the ship until clear, so the station is never seen from inside.
+ * @param {Game} game
+ * @param {Vec3} focus
+ * @param {Vec3} dir unit, from the focus toward the eye
+ * @param {number} distance
+ */
+function clearOfStations(game, focus, dir, distance) {
+    if (!game.started) {
+        return distance;
+    }
+    const centre = [0, 0, 0];
+    let allowed = distance;
+    for (const [index, station] of STATIONS.entries()) {
+        stationState(game.bodies, game.states, station, game.time, centre, SCRATCH);
+        const ring = RING_RADIUS[index];
+        const offset = Math.hypot(centre[0] - focus[0], centre[1] - focus[1], centre[2] - focus[2]);
+        if (offset > allowed + ring * 1.2) {
+            continue;
+        }
+        const host = game.states[game.bodies.findIndex((b) => b.name === station.host)];
+        const axis = [host.axes[6], host.axes[7], host.axes[8]];
+        let clear = 0;
+        for (let k = 1; k <= ARM_SAMPLES; k++) {
+            const d = (allowed * k) / ARM_SAMPLES;
+            const p = [0, 1, 2].map((i) => focus[i] + dir[i] * d - centre[i]);
+            if (insideStation(p, axis, ring)) {
+                allowed = clear;
+                break;
+            }
+            clear = d - ARM_MARGIN * ring;
+        }
+        allowed = Math.max(0, allowed);
+    }
+    return allowed;
+}
+
+/**
+ * Whether a point relative to a station's centre lies within its hub or its ring (with a margin), as stationMesh
+ * builds them about the axis.
+ * @param {number[]} p
+ * @param {number[]} axis
+ * @param {number} ring the ring's radius, m
+ */
+function insideStation(p, axis, ring) {
+    const h = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+    const r = Math.hypot(p[0] - h * axis[0], p[1] - h * axis[1], p[2] - h * axis[2]);
+    const hub = ring * 0.12 * (1 + ARM_MARGIN * 4);
+    if (Math.abs(h) < ring * 0.5 && r < hub) {
+        return true;
+    }
+    const tube = ring * 0.09 * (1 + ARM_MARGIN * 4);
+    return ((r - ring) / tube) ** 2 + (h / (1.4 * tube)) ** 2 < 1;
 }
 
 /** Field of view from the pilot's seat: wide, as a person sees, not a telephoto chase camera. */

@@ -5,6 +5,7 @@ import {noControls, orbiting} from '../testing.js';
 import {cameraPose, project, SHIP_FOCUS} from './camera.js';
 import {BURN_WARP, createGame, SHIP_LOSS_PENALTY, stepGame, warpLimit} from './game.js';
 import {buildHud, formatDistance, formatPower, formatSpeed} from './hud.js';
+import {RING_RADIUS, STATIONS, stationState} from './stations.js';
 import {WARP_LEVELS} from './time.js';
 import {AU} from './units.js';
 
@@ -268,4 +269,29 @@ test('the flight does not depend on the display frame rate', () => {
     assert.ok(Math.abs(skew) < 0.01, `clocks differ by ${skew} s`);
     const apart = Math.hypot(...slow.r.map((x, k) => x + slow.v[k] * skew - fast.r[k]));
     assert.ok(apart < 0.05, `30 Hz and 144 Hz differ by ${apart} m after 200 s`);
+});
+
+test('the chase camera never sits inside a station: docked, swung all round, it stays clear of the hub and ring', () => {
+    const game = createGame();
+    stepGame(game, noControls({start: 'earth'}), 1 / 60);
+    game.overlay = null;
+    stepGame(game, noControls(), 1 / 60);
+    const centre = [0, 0, 0];
+    stationState(game.bodies, game.states, STATIONS[0], game.time, centre, [0, 0, 0]);
+    const host = game.states[game.bodies.findIndex((b) => b.name === STATIONS[0].host)];
+    const axis = [host.axes[6], host.axes[7], host.axes[8]];
+    const ring = RING_RADIUS[0];
+    for (let yaw = 0; yaw < 2 * Math.PI; yaw += 0.2) {
+        for (const pitch of [-1.2, -0.6, 0, 0.6, 1.2]) {
+            for (const distance of [100, 300, 600]) {
+                Object.assign(game.camera, {yaw, pitch, distance});
+                const p = cameraPose(game).eye.map((x, k) => x - centre[k]);
+                const h = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+                const r = Math.hypot(p[0] - h * axis[0], p[1] - h * axis[1], p[2] - h * axis[2]);
+                const inHub = Math.abs(h) < ring * 0.5 && r < ring * 0.12;
+                const inRing = ((r - ring) / (ring * 0.09)) ** 2 + (h / (1.4 * ring * 0.09)) ** 2 < 1;
+                assert.ok(!inHub && !inRing, `yaw ${yaw.toFixed(1)} pitch ${pitch} distance ${distance}`);
+            }
+        }
+    }
 });

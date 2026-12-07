@@ -23,6 +23,7 @@ The look is cinematic hard-SF: what a camera crew would see if they flew alongsi
     - Bloom from a mip-chain downsample and a subtle anamorphic lens flare from the Sun and drive plumes.
     - Light film grain, vignette, and slight chromatic aberration at the frame edges.
     - The chase camera has spring lag, and shake grows with thrust and g-load.
+    - Near a station the camera arm is pulled in toward the ship rather than pass inside the station's hub or ring, so a station is never seen from within.
 - Detail at every distance. Procedural does not mean simple.
     - Meshes carry the large forms.
     - Shaders add mid detail with noise-driven normals and parallax.
