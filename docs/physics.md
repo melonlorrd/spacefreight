@@ -226,16 +226,26 @@ An economy trip about the Sun may pass one planet on the way, letting its gravit
     - Powered flyby: when the two |v∞| differ, the burn is made at periapsis, where it costs Δv = |√(v∞,out² + 2μ/r_p) − √(v∞,in² + 2μ/r_p)|, far less than the same change made away from the planet (the Oberth effect).
     - The periapsis r_p is solved by bisection so the hyperbola turns v∞,in onto v∞,out. It is kept at or above the clearance that keeps cruises clear of planets (1.5 radii plus any air), and outside a planet's rings. If even that pass cannot turn far enough, the rest of the turn is paid for as a burn on v∞,out, 2·v∞,out·sin(shortfall/2).
 - The route's cost is the departure burn, the flyby's, and the arrival's: |v₁ − v_ship| + Δv_flyby + |v₂ − v_target|, the same measure as the direct economy plan.
-- The search, when an economy trip about the Sun is engaged: every planet but the one the ship departs and the target's own, a 24 × 24 grid of flyby time and arrival time within the horizon, then a pattern search about the best. It costs about 5,000 Lambert solutions (30 ms), so it is spread over frames, about 128 a frame (under 1 ms). The ship climbs out of its well meanwhile, and waits if it is ready first.
+- The search, when an economy trip about the Sun is engaged: every planet but the one the ship departs and the target's own, a 24 × 24 grid of flyby time and arrival time within the horizon, then a pattern search about the best. It costs about 5,000 Lambert solutions (30 ms), so it is spread over frames, about 128 a frame (under 1 ms). The ship waits where it is meanwhile, about a second.
     - The horizon is the economy planner's three years, but at most 90% of the life support aboard: a route the crew do not live through is no saving.
     - The flyby route is taken when it costs at most 90% of the direct one (a longer trip for a marginal saving is no bargain), or when only it arrives within the life support and the ship carries its Δv.
     - Measured from 2210-01-01: Earth to Ceres within 600 days, 47 km/s direct, 21.5 km/s via Venus; Earth to Saturn within three years, 49 km/s direct, 34 km/s via Venus. Many trips gain nothing, as the planets stand.
+- An economy trip about the Sun waits for the search before it leaves its well. If the route it settles on, flyby or direct, needs more than 90% of the Δv aboard, the plan is refused with the reason: the rest covers what finite burns and guidance lose against the impulsive plan. Flown with no margin, a pulse freighter ran dry over Mars and fell in.
 - Flying it: the cruise re-solves every frame, as the direct plan does.
     - Before the flyby, about the Sun, the arc aims at the B-plane point: the planet's position at the flyby time plus b·B̂, where b = r_p·√(1 + 2μ/(r_p·v∞²)) is the impact parameter and B̂ = v̂∞,in × ĥ, ĥ along v∞,in × v∞,out. The Sun-centred arc ignores the planet's pull; aiming the straight asymptote there is what the pull then bends onto the planned hyperbola.
     - Inside the planet's sphere of influence, the arc is solved about the planet, to the planned periapsis point at the flyby time, from the ship's own v∞,in.
     - From the flyby time, while still inside the sphere, the drive matches the speed the outgoing arc needs, √(v∞,out² + 2μ/r) along the ship's motion: the periapsis burn, spread over the pass for a weak drive. Then it coasts out.
     - Once outside, the economy plan's arc about the Sun takes it to the target as usual.
     - Cruises do not steer clear of the flyby planet while passing it: the planned pass already keeps the clearance.
+- Flown by the fusion freighter, each pass within a kilometre of its planned periapsis and at the planned minute, against the same trip flown direct (a direct plan settled in orbit every time):
+
+    | Start          | Trip           | By      | Days | Δv by the flyby | Δv direct |
+    | -------------- | -------------- | ------- | ---- | --------------- | --------- |
+    | 2210-01-01     | Earth to Ceres | Mercury | 360  | 31.9 km/s       | 67.8 km/s |
+    | 200 days later | Earth to Vesta | Venus   | 360  | 41.1 km/s       | 48.2 km/s |
+    | 200 days later | Mars to Vesta  | Mercury | 343  | 33.5 km/s       | 50.5 km/s |
+    | 600 days later | Mars to Pallas | Venus   | 360  | 31.6 km/s       | 41.4 km/s |
+    - Measured in Node, a frame of the search costs under 2 ms in all, and engaging about 2.3 ms.
 
 ### Arrival
 
@@ -269,7 +279,7 @@ Holding station (stations and small bodies):
 - Arrived: within 2% of the standoff (at least 5 m) and 2 cm/s, or 1% of the circular speed, whichever is more.
 - Hold: then the ship holds the point until the pilot takes over.
     - It drifts while within twice the arrival tolerance and corrects once outside, gently (distance over 5 minutes, velocity over 1 minute).
-    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands (under half what RCS can give, and never over 0.01 m/s²) go on RCS with the nose held still, since turning a big ship costs more than the correction. The cap matters for heavy ships with strong RCS: translating on RCS costs gas in proportion to the ship's mass. Below a fifth of its RCS gas, a ship with a drive translates on the drive only and keeps the rest for turning: hours of small corrections emptied the fusion freighter's tank by Ceres, and with no gas the hull tumbled.
+    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands (under half what RCS can give, never over 0.01 m/s², and never over 2% of the drive) go on RCS with the nose held still, since turning a big ship costs more than the correction. The cap matters for heavy ships with strong RCS: translating on RCS costs gas in proportion to the ship's mass. The share of the drive matters for a weak one: under the fusion freighter's 0.1 m/s² the small corrections of a descent to Ceres lasted hours and emptied its RCS, and with no gas the hull tumbled. Below a fifth of its RCS gas, a ship with a drive also translates on the drive only, keeping the rest for turning.
     - About 1 t of RCS gas in six hours beside Phobos or Deimos, a few hundred kilograms by a station or a rock.
 - The hold ends when the pilot:
     - flies by hand: throttle, a hold, or translation
@@ -474,6 +484,7 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 - Examples:
     - A black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K.
     - The torch at full thrust makes 20 MW of waste heat plus a 2 MW hotel load. That settles near 660 K with radiators stowed and 480 K with them out, so hard burns want the radiators.
+- Planned arcs about the Sun keep out of the heat: the economy plan and the flyby search consider no arc whose perihelion lies closer than where the hull, coasting with its radiators out, would settle at the 700 K damage temperature (about 0.05 to 0.09 AU by class). Before, the freighter's cheapest arc to Ceres dived to 0.03 AU and the hull failed.
 - The autopilot, flying a transfer, deploys stowed radiators once the hull passes 400 K, with a notice. It never stows them: that is the pilot's call (K). Before, a long burn to the outer planets on the autopilot failed the hull.
     - The freighter's neutron heat, 7.6 GW at full thrust, goes to the drive's own radiators at about 1,500 K, not into the hull (see D–D fusion).
 

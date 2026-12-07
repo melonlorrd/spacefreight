@@ -447,7 +447,9 @@ export function stepAutopilot(game) {
     }
     if (pilot.phase === 'cruise') {
         if (cruise(game, arrival, accel, most)) {
-            steerClear(game, accel, most, arrival.kind === 'hold');
+            if (pilot.mode === 'transfer') {
+                steerClear(game, accel, most, arrival.kind === 'hold');
+            }
             return [0, 0, 0];
         }
     }

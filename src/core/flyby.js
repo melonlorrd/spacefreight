@@ -3,15 +3,16 @@
 // and the flight of each leg.
 
 import {velocityCommand} from './arrival.js';
-import {lethalExhaust} from './drives.js';
+import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {bodyState} from './ephemeris.js';
 import {dominantBody} from './gravity.js';
-import {economyTof} from './guidance.js';
+import {dipsBelow, economyTof} from './guidance.js';
 import {lambert} from './lambert.js';
 import {NO_BURN_CLEARANCE} from './noburn.js';
 import {cross, frameStep, pointing, unit} from './pilot.js';
 import {deltaV} from './ship.js';
 import {targetName} from './targets.js';
+import {closestToSun} from './thermal.js';
 import {SECONDS_PER_DAY} from './units.js';
 
 /**
@@ -30,6 +31,9 @@ const HORIZON = 3 * 365.25 * SECONDS_PER_DAY;
 const LIFE_SHARE = 0.9;
 /** A flyby route must cost at most this share of the direct one: a longer trip for a marginal saving is no bargain. */
 const WORTH = 0.9;
+/** An economy plan is flown only if it needs at most this share of the Δv aboard: the rest covers what finite burns
+ * and guidance lose against the impulsive plan. Flown with no margin, a pulse freighter ran dry over Mars. */
+const AFFORD = 0.9;
 /** The search grid: flyby times by arrival times. */
 const GRID = 24;
 /** Lambert solutions per frame while searching: about 6 µs each. */
@@ -44,10 +48,12 @@ const IDLE = 1e-3;
 /** Frames near the flyby are at most this share of the time to it, or of the pass's own timescale r/v. */
 const FRAMES_PER_PASS = 40;
 
-/** Searches under way, per autopilot. Not saved: a save made in the second or so of searching flies the direct route. */
-const SEARCHES = /** @type {WeakMap<import('../types.js').Autopilot, {steps: Generator<void, void, void>, solves: number}>} */ (
-    new WeakMap()
-);
+/** Searches under way, per autopilot, and the Δv of the route a finished search found unaffordable. Not saved: a save
+ * made in the second or so of searching flies the direct route. */
+const SEARCHES =
+    /** @type {WeakMap<import('../types.js').Autopilot, {steps: Generator<void, void, void>, solves: number, refused: number}>} */ (
+        new WeakMap()
+    );
 
 /**
  * How far a hyperbola with periapsis rp turns v∞ when it enters at speed vin and leaves at vout, rad: asin(1/e) on
@@ -121,29 +127,43 @@ export function flybyFloor(game, i) {
 export function startFlybySearch(game, plan) {
     const pilot = game.autopilot;
     pilot.flyby = null;
-    const search = {steps: searchSteps(game, plan, () => search.solves++), solves: 0};
+    /** @type {{steps: Generator<void, void, void>, solves: number, refused: number}} */
+    const search = {
+        steps: searchSteps(
+            game,
+            plan,
+            () => search.solves++,
+            (need) => {
+                search.refused = need;
+            },
+        ),
+        solves: 0,
+        refused: 0,
+    };
     SEARCHES.set(pilot, search);
 }
 
 /**
- * Runs the search on for a frame's budget. Returns whether it is still going; when it ends it sets the flyby, and the
- * arrival time, if the route is the better one.
+ * Runs the search on for a frame's budget. When it ends it sets the flyby, and the arrival time, if the route is the
+ * better one. Returns 'searching' while it goes on, the Δv needed if the plan it settled on is more than the ship can
+ * afford, or null when there is no search (or it ended with an affordable plan).
  * @param {Game} game
  * @param {number} [budget] Lambert solutions this frame
+ * @returns {'searching' | number | null}
  */
 export function stepFlybySearch(game, budget = SOLVES_PER_FRAME) {
     const search = SEARCHES.get(game.autopilot);
     if (!search) {
-        return false;
+        return null;
     }
     search.solves = 0;
     while (search.solves < budget) {
         if (search.steps.next().done) {
             SEARCHES.delete(game.autopilot);
-            return false;
+            return search.refused > 0 ? search.refused : null;
         }
     }
-    return true;
+    return 'searching';
 }
 
 /**
@@ -229,13 +249,14 @@ export function flybyFrameLimit(game) {
  * The search as a generator that yields after each Lambert solution, so a frame runs as many as its budget allows.
  * The grid of flyby and arrival times past each planet, then a pattern search about the best; at the end the route is
  * taken if it costs at most WORTH of the direct economy plan, or if only it arrives within the life support and its Δv is
- * aboard.
+ * aboard. Whichever route is chosen must be affordable, or the plan is refused.
  * @param {Game} game
  * @param {import('./pilot.js').Plan} plan
  * @param {() => void} count
+ * @param {(need: number) => void} refuse
  * @returns {Generator<void, void, void>}
  */
-function* searchSteps(game, plan, count) {
+function* searchSteps(game, plan, count, refuse) {
     const pilot = game.autopilot;
     const ship = game.ship;
     const t0 = game.time;
@@ -246,7 +267,9 @@ function* searchSteps(game, plan, count) {
     const horizon = Math.min(HORIZON, LIFE_SHARE * ship.lifeSupport);
     const goal = heliocentric(game, plan.goal);
     // The direct economy plan, over the same horizon as it is flown (docs/physics.md, Trajectory planning).
-    const direct = economyTof(r0, v0, t0, goal, mu, horizon);
+    // Neither route may dive close enough to the Sun to cook the hull.
+    const sunFloor = closestToSun(SHIP_CLASSES[ship.classId], ship);
+    const direct = economyTof(r0, v0, t0, goal, mu, horizon, sunFloor);
     const candidates = flybyPlanets(game, plan);
     /** @type {{f: number, tf: number, t2: number, deltaV: number} | null} */
     let best = null;
@@ -254,7 +277,7 @@ function* searchSteps(game, plan, count) {
         if (!(tf > 0 && t2 > 0 && tf + t2 <= horizon)) {
             return Infinity;
         }
-        const route = routeCost(game, f, r0, v0, t0, tf, t2, goal);
+        const route = routeCost(game, f, r0, v0, t0, tf, t2, goal, sunFloor);
         count();
         count();
         return route;
@@ -273,6 +296,9 @@ function* searchSteps(game, plan, count) {
         }
     }
     if (!best) {
+        if (direct.deltaV > AFFORD * deltaV(ship)) {
+            refuse(direct.deltaV);
+        }
         return;
     }
     // Pattern search about the best grid point: try a step each way in each time, halve it when none helps.
@@ -298,7 +324,13 @@ function* searchSteps(game, plan, count) {
         }
     }
     const onlyOne = direct.tof > horizon && best.deltaV <= deltaV(ship);
-    if (best.deltaV <= WORTH * direct.deltaV || onlyOne) {
+    const flyby = best.deltaV <= WORTH * direct.deltaV || onlyOne;
+    const need = flyby ? best.deltaV : direct.deltaV;
+    if (need > AFFORD * deltaV(ship)) {
+        refuse(need);
+        return;
+    }
+    if (flyby) {
         pilot.flyby = {body: best.f, time: t0 + best.tf, passed: false};
         pilot.eta = t0 + best.tf + best.t2;
     }
@@ -314,8 +346,9 @@ function* searchSteps(game, plan, count) {
  * @param {number} tf time of flight to the flyby
  * @param {number} t2 time of flight from it to the target
  * @param {Track} goal heliocentric
+ * @param {number} sunFloor the closest either arc may pass the Sun, m
  */
-function routeCost(game, f, r0, v0, t0, tf, t2, goal) {
+function routeCost(game, f, r0, v0, t0, tf, t2, goal, sunFloor) {
     const mu = game.bodies[0].mu;
     const pf = [0, 0, 0];
     const vf = [0, 0, 0];
@@ -325,7 +358,7 @@ function routeCost(game, f, r0, v0, t0, tf, t2, goal) {
     const vt = [0, 0, 0];
     goal(t0 + tf + t2, pt, vt);
     const second = lambert(pf, pt, t2, mu);
-    if (!first || !second) {
+    if (!first || !second || dipsBelow(r0, first.v1, pf, first.v2, mu, sunFloor) || dipsBelow(pf, second.v1, pt, second.v2, mu, sunFloor)) {
         return Infinity;
     }
     const vin = first.v2.map((x, k) => x - vf[k]);

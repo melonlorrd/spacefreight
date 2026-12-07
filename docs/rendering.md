@@ -269,7 +269,7 @@ Every element has its own zone, and no two overlap.
 
 ### Markers and paths
 
-- Markers: brackets and labels mark bodies, the ship and the target. Prograde and retrograde markers show velocity, and a THRUST chevron shows where the drive pushes. Distances are from the ship.
+- Markers: brackets and labels mark bodies, the ship and the target, and a planet the autopilot will pass on the way (FLYBY, with the time to the pass; the AUTOPILOT panel names it too). Prograde and retrograde markers show velocity, and a THRUST chevron shows where the drive pushes. Distances are from the ship.
 - Placement:
     - Labels that would overlap each other are thinned, with the ship and the target placed first.
     - A marker under any panel or pill is not drawn, and a label that would run under one is dropped.

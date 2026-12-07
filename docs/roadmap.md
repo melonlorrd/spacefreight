@@ -207,15 +207,17 @@ Once a torch is owned, no other class is worth flying: it carries every contract
 
 Slow ships go farther, or for less, by passing a planet on the way ([physics.md](physics.md#gravity-assists)).
 
-- Stage 1, the autopilot flies assists: the economy plan about the Sun searches one-flyby routes past a planet, with a burn at periapsis where that helps, and flies the cheaper of that and the direct route. The autopilot panel names the flyby, and the nav map marks the planet. Saves keep the plan.
+- Stage 1 (done), the autopilot flies assists: the economy plan about the Sun searches one-flyby routes past a planet, with a burn at periapsis where that helps, and flies the cheaper of that and the direct route. The autopilot panel names the flyby, and the nav map marks the planet. Saves keep the plan.
 - Stage 2, the contract board knows them: voyage estimates take a flyby route where it is cheaper, so slow ships are offered work they can now reach.
 - Stage 3, the Moon on the way out of Earth: a lunar flyby in the departure from Earth's system.
 - Also: the on-screen touch controls are removed. The game is played at a desk, with keyboard and mouse or a gamepad.
 - Done when:
     - tests: the flyby turn and powered-flyby Δv match the closed forms, and the bisection finds the r_p that turns v∞,in onto v∞,out
-    - tests: an Earth to Ceres economy plan flies by Venus, and arrives within its life support for much less Δv than the direct plan; the planet's pull on the pass agrees with the plan (energy about the planet conserved on the unpowered hyperbola)
-    - tests: no frame of the search costs over 2 ms; saves round-trip the flyby plan
-    - Safari shows a flight by a flyby with no errors
+    - tests: a pass propagated on the planet's hyperbola turns by the closed-form angle and conserves its energy about the planet
+    - tests: the fusion freighter's economy plan from Earth to Ceres goes by Mercury, passes at the planned periapsis and time, settles in orbit within its life support, and uses under three quarters of the Δv of the same trip flown direct
+    - tests: the search is spread over frames (each under 2 ms, measured) and the ship waits for it; a plan the ship cannot afford is refused with the reason; saves round-trip the flyby plan
+    - found on the way, and fixed: economy crossings flew into the Moon from Tsiolkovsky Yard (their arcs were solved about the Moon), ignored the life support, met orbits at full speed, dived close enough to the Sun to cook the hull, and were flown when unaffordable; the fusion freighter emptied its RCS settling at Ceres and Vesta
+    - Safari shows a flight by a flyby with no errors (checked in WebKit through cmux's browser: the freighter from Earth to orbit about Ceres by Mercury, with the FLYBY marker and panel row)
 
 ## Open questions
 

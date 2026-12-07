@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {flybyTurn, poweredFlyby} from './flyby.js';
+import {noControls} from '../testing.js';
+import {flybyFloor, flybyTurn, poweredFlyby} from './flyby.js';
+import {createGame, stepGame} from './game.js';
+import {targetPanels} from './hudpanels.js';
 import {propagate} from './kepler.js';
+import {buildSave, restoreGame} from './save.js';
+import {deltaV} from './ship.js';
+import {selectTarget} from './targets.js';
 
 /** Earth's GM, m³/s² (IAU 2015 nominal). */
 const MU = 3.986004418e14;
@@ -77,4 +83,110 @@ test('the flyby finds the periapsis that turns v∞,in onto v∞,out, and costs 
             assert.equal(pass.deltaV < 1e-6, free);
         });
     }
+});
+
+/**
+ * A career at a home, in a class, undocked, with an economy plan engaged to a body.
+ * @param {'earth' | 'mars'} home
+ * @param {import('../types.js').ShipClassId} classId
+ * @param {string} target
+ */
+function economyTo(home, classId, target) {
+    const game = createGame();
+    for (let i = 0; i < 5 && game.shipClass !== classId; i++) {
+        stepGame(game, noControls({cycleClass: true}), 1 / 60);
+    }
+    stepGame(game, noControls({start: home}), 1 / 60);
+    game.combat.next = Infinity;
+    stepGame(game, noControls({dock: true}), 1 / 60);
+    game.overlay = null;
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === target)});
+    game.autopilot.stretch = 0;
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    return game;
+}
+
+/**
+ * Flies the transfer to its end with warp stepped up, noting the closest pass by the flyby planet.
+ * @param {import('../types.js').Game} game
+ */
+function flyOut(game) {
+    const start = deltaV(game.ship);
+    const flyby = game.autopilot.flyby ? {...game.autopilot.flyby} : null;
+    let closest = {distance: Infinity, time: 0};
+    for (let i = 0; i < 400_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+        if (flyby) {
+            const d = Math.hypot(...game.ship.position.map((x, k) => x - game.states[flyby.body].position[k]));
+            if (d < closest.distance) {
+                closest = {distance: d, time: game.time};
+            }
+        }
+    }
+    return {used: start - deltaV(game.ship), flyby, closest};
+}
+
+test('the economy search is spread over frames, and the plan waits for it', () => {
+    const game = economyTo('earth', 'freighter', 'Ceres');
+    let frames = 0;
+    while (game.autopilot.status.startsWith('Planning') && frames < 1000) {
+        assert.equal(game.ship.throttle, 0);
+        stepGame(game, noControls(), 1 / 60);
+        frames++;
+    }
+    // About 5,000 Lambert solutions at 128 a frame (under 2 ms, measured).
+    assert.ok(frames > 20 && frames < 100, `${frames} frames`);
+});
+
+test('the fusion freighter flies to Ceres by Mercury for less Δv than direct, and settles in orbit', () => {
+    const game = economyTo('earth', 'freighter', 'Ceres');
+    const life = game.ship.lifeSupport;
+    for (let i = 0; i < 200 && !game.autopilot.flyby; i++) {
+        stepGame(game, noControls(), 1 / 60);
+    }
+    const mercury = game.bodies.findIndex((b) => b.name === 'Mercury');
+    assert.equal(game.autopilot.flyby?.body, mercury);
+    assert.ok(
+        targetPanels(game).some(
+            (panel) => panel.title === 'AUTOPILOT' && panel.rows.some((row) => 'label' in row && row.label === 'FLYBY'),
+        ),
+        'the autopilot panel names the flyby',
+    );
+    const flown = flyOut(game);
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'arrived', game.autopilot.status);
+    assert.ok(game.ship.lifeSupport > 0.05 * life);
+    // The pass is at the planned periapsis, the lowest allowed here, at the planned time.
+    const floor = flybyFloor(game, mercury);
+    assert.ok(flown.closest.distance > 0.99 * floor && flown.closest.distance < 1.05 * floor, `${flown.closest.distance}`);
+    assert.ok(Math.abs(flown.closest.time - /** @type {{time: number}} */ (flown.flyby).time) < 3600);
+    // The same trip with no search to find the flyby (as after a save made mid-search) flies direct.
+    const direct = economyTo('earth', 'freighter', 'Ceres');
+    direct.autopilot = {...direct.autopilot};
+    const straight = flyOut(direct);
+    assert.equal(straight.flyby, null);
+    assert.equal(direct.autopilot.mode, 'arrived', direct.autopilot.status);
+    assert.ok(flown.used < 0.75 * straight.used, `${flown.used} by Mercury, ${straight.used} direct`);
+});
+
+test('an economy plan the ship cannot afford is refused with the reason', () => {
+    const game = economyTo('earth', 'pulse', 'Mars');
+    for (let i = 0; i < 200 && game.autopilot.mode === 'transfer'; i++) {
+        stepGame(game, noControls(), 1 / 60);
+    }
+    assert.equal(game.autopilot.mode, 'off');
+    assert.match(game.autopilot.status, /Not enough Δv for the economy plan: it needs about [\d.]+ km\/s/);
+});
+
+test('a save keeps the flyby plan, and a malformed one is refused', () => {
+    const game = economyTo('earth', 'freighter', 'Ceres');
+    for (let i = 0; i < 200 && !game.autopilot.flyby; i++) {
+        stepGame(game, noControls(), 1 / 60);
+    }
+    const save = buildSave(game);
+    assert.deepEqual(restoreGame(save).autopilot.flyby, game.autopilot.flyby);
+    assert.throws(
+        () => restoreGame({...save, autopilot: {...save.autopilot, flyby: {body: 0, time: 1, passed: false}}}),
+        /malformed flyby/,
+    );
 });

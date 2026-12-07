@@ -5,7 +5,7 @@
 // Integrated exactly for the linearised equation, so a frame of any length relaxes toward equilibrium without
 // overshooting: T ← T_eq + (T − T_eq) exp(−dt / τ), with τ = C / (4 ε σ A T^3).
 
-import {SIGMA} from './units.js';
+import {AU, SIGMA, SOLAR_CONSTANT} from './units.js';
 
 /** Absorptivity of the hull to sunlight and its infrared emissivity: a white-painted, sooty working ship. */
 const ABSORPTIVITY = 0.3;
@@ -26,6 +26,18 @@ const DAMAGE_RATE = 0.2;
  */
 export function heatInput(cls, solarIrradiance, jetPower, extra = 0) {
     return ABSORPTIVITY * solarIrradiance * (cls.hullArea / 4) + cls.wasteFraction * jetPower + cls.hotelPower + extra;
+}
+
+/**
+ * The closest a ship may coast to the Sun, m: where its hull, radiators out, settles at the damage temperature. From
+ * the balance ε·σ·A_rad·T⁴ = α·S·A_hull/4 + P_hotel, solved for the irradiance S and so the distance.
+ * @param {import('../types.js').ShipClass} cls
+ * @param {import('../types.js').Ship} ship
+ */
+export function closestToSun(cls, ship) {
+    const out = EMISSIVITY * SIGMA * radiatingArea(cls, {...ship, radiators: true}) * DAMAGE_TEMPERATURE ** 4 - cls.hotelPower;
+    const irradiance = out / (ABSORPTIVITY * (cls.hullArea / 4));
+    return irradiance > 0 ? AU * Math.sqrt(SOLAR_CONSTANT / irradiance) : Infinity;
 }
 
 /**

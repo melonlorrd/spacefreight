@@ -2,7 +2,7 @@
 // clear of bodies in the way.
 
 import {arrivalFor, velocityCommand} from './arrival.js';
-import {lethalExhaust} from './drives.js';
+import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {bodyState} from './ephemeris.js';
 import {flyFlyby, planetOf, stepFlybySearch} from './flyby.js';
 import {dominantBody, effectiveMu} from './gravity.js';
@@ -26,6 +26,7 @@ import {
 } from './pilot.js';
 import {deltaV, maxAcceleration} from './ship.js';
 import {targetName} from './targets.js';
+import {closestToSun} from './thermal.js';
 import {WARP_LEVELS} from './time.js';
 import {KM} from './units.js';
 
@@ -126,13 +127,22 @@ export function cruise(game, arrival, accel, most) {
         aimArrival(game, arrival);
     }
     const plan = planFrom(game, arrival);
-    const searching = stepFlybySearch(game);
-    if (departing(game, plan)) {
-        return true;
-    }
-    if (searching) {
+    // An economy trip about the Sun waits for its route before it leaves: the plan may yet be refused.
+    const search = stepFlybySearch(game);
+    if (search === 'searching') {
         ship.throttle = 0;
         pilot.status = `Planning the transfer · ${targetName(game, ref)}`;
+        return true;
+    }
+    if (search !== null) {
+        pilot.mode = 'off';
+        ship.throttle = 0;
+        ship.hold = 'kill';
+        pilot.status = `Not enough Δv for the economy plan: it needs about ${(search / 1000).toFixed(1)} km/s and a tenth to spare, ${(deltaV(ship) / 1000).toFixed(1)} on board`;
+        game.events.push(pilot.status);
+        return true;
+    }
+    if (departing(game, plan)) {
         return true;
     }
     if (pilot.eta <= 0 && pilot.lastUpdate === -Infinity && inSystem(game, plan)) {
@@ -407,7 +417,9 @@ function economyArrival(game, plan, all) {
         game.autopilot.deltaV = Infinity;
         game.autopilot.depart = game.time;
         const horizon = Math.min(ECONOMY_HORIZON, LIFE_SHARE * ship.lifeSupport);
-        return game.time + economyTof(ship.position, ship.velocity, game.time, plan.goal, game.bodies[0].mu, horizon).tof;
+        // Arcs that dive close enough to the Sun to cook the hull are not considered.
+        const floor = closestToSun(SHIP_CLASSES[ship.classId], ship);
+        return game.time + economyTof(ship.position, ship.velocity, game.time, plan.goal, game.bodies[0].mu, horizon, floor).tof;
     }
     if (game.planning?.c !== c) {
         game.planning = startSearch(game, plan, c);

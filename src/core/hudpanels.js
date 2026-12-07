@@ -205,6 +205,9 @@ export function targetPanels(game) {
             {label: 'ARRIVAL', value: formatDate(game.time + pilot.tgo).slice(0, 16)},
             {...measure('DELTA-V NEEDED', formatSpeed(pilot.deltaV)), tone: pilot.deltaV > deltaV(game.ship) ? 'warning' : 'normal'},
         );
+        if (pilot.flyby && !pilot.flyby.passed) {
+            rows.push({label: 'FLYBY', value: `${game.bodies[pilot.flyby.body].name} in ${formatDuration(pilot.flyby.time - game.time)}`});
+        }
     }
     const status = pilot.status || (game.target ? 'Press B to engage' : 'Select a target (Tab)');
     rows.push({text: status, tone: 'dim'});

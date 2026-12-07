@@ -63,6 +63,9 @@ const MU_SUN = 1.32712440041e20;
 /** Commands under this share of the RCS's push, and under this many m/s², are flown on RCS alone, without turning. */
 const QUIET_SHARE = 0.5;
 const QUIET_LIMIT = 0.01;
+/** ...and never over this share of the drive: under a weak drive the small corrections last hours, and the fusion
+ * freighter's twenty tonnes of RCS went in one descent to Ceres. */
+const QUIET_DRIVE_SHARE = 0.02;
 /** Below this share of its RCS gas a ship with a drive keeps the rest for turning: no translation on RCS. Hours of
  * small RCS corrections emptied the fusion freighter's tank by Ceres, and with no gas the hull tumbled. */
 const RCS_RESERVE = 0.2;
@@ -399,7 +402,7 @@ export function flyAcceleration(game, total, aim = null) {
     // tonnes of RCS gas would be gone in hours, so everything goes on the drive.
     const weakDrive = drive < rcs || ship.rcsGas < RCS_RESERVE * SHIP_CLASSES[ship.classId].rcsGas;
     // The share of RCS, but never more than the tug's: RCS translation costs gas in proportion to the ship's mass.
-    const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT);
+    const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT, QUIET_DRIVE_SHARE * drive);
     if (!weakDrive && size <= quiet && aimSize <= quiet) {
         ship.hold = 'kill';
         ship.throttle = 0;

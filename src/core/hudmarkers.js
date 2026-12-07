@@ -11,7 +11,7 @@ import {orbitPath} from './map.js';
 import {rotate} from './math/quat.js';
 import {thrustG} from './ship.js';
 import {targetName, targetTrack} from './targets.js';
-import {formatDate} from './time.js';
+import {formatDate, formatDuration} from './time.js';
 import {COMPANIES, trafficShips} from './traffic.js';
 import {AU} from './units.js';
 
@@ -175,6 +175,19 @@ export function shipMarkers(game, pose) {
             });
         }
     }
+    const flyby = upcomingFlyby(game);
+    if (flyby !== null) {
+        const at = project(pose, view, game.states[flyby.body].position);
+        if (at) {
+            markers.push({
+                x: at.x,
+                y: at.y,
+                label: `FLYBY · ${game.bodies[flyby.body].name.toUpperCase()}`,
+                detail: formatDuration(flyby.time - game.time),
+                kind: 'ship',
+            });
+        }
+    }
     const c = dominantBody(game.bodies, game.states, ship.position);
     const v = ship.velocity.map((x, k) => x - game.states[c].velocity[k]);
     const speed = Math.hypot(v[0], v[1], v[2]);
@@ -293,8 +306,8 @@ export function bodyMarkers(game, pose) {
     /** @type {Marker[]} */
     const markers = [];
     for (const [i, body] of game.bodies.entries()) {
-        // The target has a marker of its own.
-        if (game.target?.kind === 'body' && game.target.index === i) {
+        // The target, and a planet to be passed on the way, have markers of their own.
+        if ((game.target?.kind === 'body' && game.target.index === i) || upcomingFlyby(game)?.body === i) {
             continue;
         }
         const at = project(pose, game.view, game.states[i].position);
@@ -315,6 +328,15 @@ export function bodyMarkers(game, pose) {
         markers.push({x: at.x, y: at.y, label: body.name.toUpperCase(), detail: formatDistance(distance), kind: 'body'});
     }
     return markers;
+}
+
+/**
+ * The planet the autopilot's transfer is still to pass, or null.
+ * @param {Game} game
+ */
+function upcomingFlyby(game) {
+    const flyby = game.autopilot.flyby;
+    return game.autopilot.mode === 'transfer' && flyby && !flyby.passed ? flyby : null;
 }
 
 /**
