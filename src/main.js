@@ -76,11 +76,25 @@ try {
     const hud = /** @type {CanvasRenderingContext2D} */ (overlay.getContext('2d'));
     let clock = 0;
     let scale = START_SCALE;
+    let lost = false;
+    // The browser can take the device back (a backgrounded page, a GPU reset): every later frame would throw. Keep the
+    // career, stop drawing, and say how to go on.
+    gpu.device.lost.then((info) => {
+        lost = true;
+        if (game.started) {
+            storeSave(buildSave(game));
+        }
+        message.hidden = false;
+        message.textContent = `The graphics device was lost (${info.reason}). Reload the page to go on${game.started ? '; your career is saved: press 3 to continue' : ''}.`;
+    });
     /**
      * @param {number} dt
      * @param {number} seconds
      */
     const frame = (dt, seconds) => {
+        if (lost) {
+            return;
+        }
         clock = seconds;
         const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
         const width = window.innerWidth;

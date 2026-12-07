@@ -1,6 +1,6 @@
 # Rendering
 
-The renderer is WebGPU only, with WGSL shaders. If `navigator.gpu` or an adapter is missing, the page shows a clear "This game needs WebGPU" message with the browsers that support it (Safari 26+, Chrome/Edge 113+). There is no WebGL fallback: one renderer done well beats two done halfway.
+The renderer is WebGPU only, with WGSL shaders. If `navigator.gpu` or an adapter is missing, the page shows a clear "This game needs WebGPU" message with the browsers that support it (Safari 26+, Chrome/Edge 113+). There is no WebGL fallback: one renderer done well beats two done halfway. If the browser takes the device back while the game runs (a backgrounded page, a GPU reset), the page saves the career at once, stops drawing, and asks for a reload; the start screen's Continue picks up from there.
 
 There are no image assets. Every pixel comes from geometry generated in `core/` or from noise and physics evaluated in shaders.
 
