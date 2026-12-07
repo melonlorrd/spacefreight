@@ -103,7 +103,7 @@ The autopilot departs any planet first (prograde until the orbit is unbound), th
 
 - If the target goes away (a rescue expires, a raider leaves), the autopilot stops.
 - It flies to places, not to a raider: a raider is held on with 7.
-- On engaging, it warns when the trip looks like needing more Δv or life support than the ship has.
+- On engaging, a timed plan (fastest, 1.5x, 2x, 3x) that needs more Δv than the ship has is refused, with the estimate and a hint to pick a slower plan (Y): flying it would burn the ship dry on the way and leave it coasting on, into whatever lies ahead. The economy plan's arcs cost less than the straight-line estimate, so it is flown. Life support that looks short is warned about.
 - It never reports an arrival while the ship is on a line into the target.
 
 ## Time warp

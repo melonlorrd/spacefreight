@@ -233,6 +233,13 @@ export function engage(game) {
         pilot.status = `Too weak a drive to manoeuvre by ${name}: it orbits too fast for ${((accel / G0) * 1000).toFixed(2)} milli-g`;
         return;
     }
+    // A timed plan is flown close to a straight flip-and-burn: one that needs more Δv than is aboard would burn the
+    // ship dry on the way and leave it coasting on, so it is refused. The economy plan's arcs cost less; it is flown.
+    const need = timedNeed(game, accel);
+    if (need && need.deltaV > deltaV(game.ship)) {
+        pilot.status = `Not enough Δv for this plan: about ${(need.deltaV / 1000).toFixed(0)} km/s, ${(deltaV(game.ship) / 1000).toFixed(1)} on board (Y for a slower plan)`;
+        return;
+    }
     pilot.mode = 'transfer';
     pilot.phase = 'cruise';
     pilot.depart = 0;
@@ -257,26 +264,23 @@ export function engage(game) {
     }
     const plan = planFrom(game, arrival);
     // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
-    // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
     if (!inSystem(game, plan)) {
         setArrivalTime(game, plan, accel, pilot.stretch);
     }
     game.ship.hold = 'burn';
     pilot.status = `Transfer to ${name}`;
-    const warning = shortfall(game, accel);
-    if (warning) {
-        game.events.push(warning);
+    if (need && need.time > game.ship.lifeSupport) {
+        game.events.push(`Warning: life support may run out before ${name}; a faster plan would help`);
     }
 }
 
 /**
- * A warning when the transfer looks like needing more Δv or life support than the ship has, or null. The estimate
- * is a straight-line trip at the planned acceleration, stretched by the plan, plus matching velocity; the real
- * path can differ, so it warns rather than refuses.
+ * What a timed plan needs, as a straight trip at the planned acceleration stretched by the plan, plus matching
+ * velocity: its Δv and time; null for the economy plan, whose arcs are not straight.
  * @param {Game} game
  * @param {number} accel
  */
-function shortfall(game, accel) {
+function timedNeed(game, accel) {
     const pilot = game.autopilot;
     if (pilot.stretch === 0 || accel <= 0 || !game.target) {
         return null;
@@ -287,17 +291,9 @@ function shortfall(game, accel) {
     const d = Math.hypot(...p.map((x, k) => x - game.ship.position[k]));
     const relative = Math.hypot(...v.map((x, k) => x - game.ship.velocity[k]));
     // Accelerate, coast, brake over d in T = stretch·2√(d/a): the cruise speed is (aT − √(a²T² − 4ad)) / 2.
-    const T = pilot.stretch * 2 * Math.sqrt(d / accel);
-    const cruise = (accel * T - Math.sqrt(Math.max(0, accel * accel * T * T - 4 * accel * d))) / 2;
-    const needed = 2 * cruise + relative;
-    const name = targetName(game, game.target);
-    if (needed > deltaV(game.ship)) {
-        return `Warning: ${name} looks like about ${(needed / 1000).toFixed(0)} km/s of Δv, ${(deltaV(game.ship) / 1000).toFixed(0)} on board`;
-    }
-    if (T > game.ship.lifeSupport) {
-        return `Warning: life support may run out before ${name}; a faster plan would help`;
-    }
-    return null;
+    const time = pilot.stretch * 2 * Math.sqrt(d / accel);
+    const cruise = (accel * time - Math.sqrt(Math.max(0, accel * accel * time * time - 4 * accel * d))) / 2;
+    return {deltaV: 2 * cruise + relative, time};
 }
 
 /** @param {Game} game */
@@ -969,7 +965,9 @@ function departing(game, plan) {
     const ship = game.ship;
     const pilot = game.autopilot;
     const c = departureBody(game);
-    if (c === 0) {
+    // Never climb out of the well of the body the ship is bound for (the Moon from Earth–Moon L1, inside its sphere).
+    const arriving = game.target?.kind === 'body' && game.target.index === c;
+    if (c === 0 || arriving) {
         return false;
     }
     const goal = [0, 0, 0];
@@ -986,10 +984,9 @@ function departing(game, plan) {
         const accel = Math.min(pilot.accel, maxAcceleration(ship));
         const strong = mu / (distance * distance) > WELL_PULL * accel;
         const below = distance < Math.hypot(...goal.map((x, k) => x - centre.position[k]));
-        const arriving = game.target?.kind === 'body' && game.target.index === c;
         // Once the climb is done and the time is fixed, the guidance has the well in hand: no second climb. An
         // economy trip flies its Lambert arc straight from the parking orbit and never climbs.
-        if (!strong || !below || arriving || pilot.eta > 0 || pilot.stretch === 0) {
+        if (!strong || !below || pilot.eta > 0 || pilot.stretch === 0) {
             return false;
         }
     } else {

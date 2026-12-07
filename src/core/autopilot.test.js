@@ -276,3 +276,19 @@ test('a path through the Moon is bent round it: from beyond the Moon to Tsiolkov
     assert.ok(steered, 'it steered round the Moon');
     assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
 });
+
+test('a timed plan the ship cannot afford is refused with the reason, not flown into the ground', () => {
+    const game = createGame();
+    while (game.shipClass !== 'tug') {
+        stepGame(game, noControls({cycleClass: true}), 1 / 60);
+    }
+    stepGame(game, noControls({start: 'earth'}), 1 / 60);
+    game.overlay = null;
+    stepGame(game, noControls({dock: true}), 1 / 60);
+    game.autopilot.stretch = 1;
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Moon')});
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    assert.equal(game.autopilot.mode, 'off');
+    assert.match(game.autopilot.status, /Not enough Δv for this plan.*Y for a slower plan/);
+    assert.equal(game.ship.throttle, 0);
+});
