@@ -11,7 +11,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 
 ## Contracts
 
-Each station posts two offers a week on the comms board (C). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts.
+Each station posts two offers a week on the comms board (C). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts. A week's offers are drafted over a few frames, at most 24 drafts a frame, so drawing them up never stalls one; a new career's first week is drafted at once, since its board opens at the start.
 
 | Type    | Task                                                                                                    | Done when                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

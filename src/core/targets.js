@@ -3,7 +3,7 @@
 // by proximity, and selecting one loads it into the game's bodies so gravity, landing and drawing treat it alike.
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
-import {createStates, updateStates} from './ephemeris.js';
+import {bodyState, createStates, updateStates} from './ephemeris.js';
 import {dominantBody} from './gravity.js';
 import {stateFromElements} from './kepler.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
@@ -217,15 +217,7 @@ export function targetTrack(game, ref) {
         return (t, outPosition, outVelocity) => chartedState(el, t, outPosition, outVelocity);
     }
     const bodies = game.bodies;
-    const scratch = createStates(bodies);
-    return (t, outPosition, outVelocity) => {
-        updateStates(bodies, t, scratch, {axes: false});
-        const s = scratch[ref.index];
-        for (let k = 0; k < 3; k++) {
-            outPosition[k] = s.position[k];
-            outVelocity[k] = s.velocity[k];
-        }
-    };
+    return (t, outPosition, outVelocity) => bodyState(bodies, ref.index, t, outPosition, outVelocity);
 }
 
 /**

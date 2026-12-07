@@ -71,9 +71,13 @@ export function catalogue(population) {
     return list;
 }
 
-/** Every charted body in every population. */
+/** @type {Charted[] | null} */
+let everyCharted = null;
+
+/** Every charted body in every population, generated on first use; the same list each call (never change it). */
 export function allCharted() {
-    return POPULATIONS.flatMap((_, p) => catalogue(p));
+    everyCharted ??= POPULATIONS.flatMap((_, p) => catalogue(p));
+    return everyCharted;
 }
 
 /**

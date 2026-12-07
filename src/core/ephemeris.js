@@ -37,6 +37,9 @@ export function createStates(bodies) {
     return bodies.map(() => ({position: [0, 0, 0], velocity: [0, 0, 0], axes: [...IDENTITY]}));
 }
 
+const SCRATCH_REL = [0, 0, 0];
+const SCRATCH_REL_V = [0, 0, 0];
+
 /**
  * Fills states with every body's state at t seconds since J2000.
  * @param {BodyDef[]} bodies
@@ -103,6 +106,56 @@ export function updateStates(bodies, t, states, {axes = true, velocities = true}
         }
     }
     return states;
+}
+
+/**
+ * One body's state at t, as updateStates gives it, computing only its own system (its planet and that planet's
+ * moons) rather than every body: for tracks that sample one body many times.
+ * @param {BodyDef[]} bodies
+ * @param {number} index
+ * @param {number} t
+ * @param {Vec3} outPosition
+ * @param {Vec3} outVelocity
+ */
+export function bodyState(bodies, index, t, outPosition, outVelocity) {
+    const tree = treeOf(bodies);
+    const moon = bodies[index].kind === 'moon';
+    const planet = moon ? tree.parent[index] : index;
+    const orbit = bodies[planet].orbit;
+    const centuries = t / SECONDS_PER_CENTURY;
+    if (orbit?.kind === 'standish') {
+        standishState(orbit, centuries, outPosition, outVelocity);
+    } else if (orbit?.kind === 'kepler') {
+        keplerState(orbit, t, outPosition, outVelocity);
+    } else {
+        outPosition.fill(0);
+        outVelocity.fill(0);
+    }
+    const rel = SCRATCH_REL;
+    const relV = SCRATCH_REL_V;
+    let ownX = 0;
+    let ownY = 0;
+    let ownZ = 0;
+    let ownVX = 0;
+    let ownVY = 0;
+    let ownVZ = 0;
+    for (const m of tree.moons[planet]) {
+        moonRelativeState(bodies[m], bodies[planet], centuries, rel, relV);
+        const share = bodies[m].mu / bodies[planet].muSystem;
+        for (let k = 0; k < 3; k++) {
+            outPosition[k] -= share * rel[k];
+            outVelocity[k] -= share * relV[k];
+        }
+        if (m === index) {
+            [ownX, ownY, ownZ, ownVX, ownVY, ownVZ] = [rel[0], rel[1], rel[2], relV[0], relV[1], relV[2]];
+        }
+    }
+    outPosition[0] += ownX;
+    outPosition[1] += ownY;
+    outPosition[2] += ownZ;
+    outVelocity[0] += ownVX;
+    outVelocity[1] += ownVY;
+    outVelocity[2] += ownVZ;
 }
 
 /**

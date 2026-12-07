@@ -19,6 +19,7 @@ import {bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
 import {createCareer, deliverAtHome, mineAction, rideStation, screenChoice, stepCareer, toggleDock} from './career.js';
 import {answerHail, createCombat, fireCoilgun, fireMissile, stepCombat} from './combat.js';
+import {postOffers} from './contracts.js';
 import {updateCrew} from './crew.js';
 import {CLASS_ORDER, SHIP_CLASSES} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
@@ -316,6 +317,10 @@ function begin(game, home, mode = /** @type {import('../types.js').GameMode} */ 
     game.started = true;
     deliverShip(game);
     game.overlay = mode === 'career' ? 'comms' : 'market';
+    if (mode === 'career') {
+        // The board opens at once, so the first week is drafted whole rather than a station a frame.
+        postOffers(game, Infinity);
+    }
 }
 
 /**
@@ -577,7 +582,9 @@ function stepCamera(game, controls) {
         }
     }
     if (rig.view === 'cockpit') {
-        rig.lookYaw = Math.max(-1.8, Math.min(1.8, rig.lookYaw + controls.orbitDx));
+        // The cabin is closed all round, so the head turns all the way: yaw wraps at half a turn either way.
+        const yaw = rig.lookYaw + controls.orbitDx;
+        rig.lookYaw = yaw - 2 * Math.PI * Math.round(yaw / (2 * Math.PI));
         rig.lookPitch = Math.max(-1.2, Math.min(1.2, rig.lookPitch - controls.orbitDy));
         rig.shake = Math.min(1, thrustAcceleration(game.ship) / (3 * G0));
         return;

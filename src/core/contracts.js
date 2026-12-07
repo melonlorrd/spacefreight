@@ -37,9 +37,13 @@ const PLANNING_ACCEL = 0.3 * G0;
 /** Offers fit the ship: drafts are redrawn this many times, and deadlines are this multiple of the ship's own
  * estimated voyage (a rush this tighter one). */
 const FIT_TRIES = 24;
+/** Drafts made per frame while a week's offers are drawn up. */
+const DRAFTS_PER_FRAME = 24;
 const SLACK = 1.5;
 const RUSH_SLACK = 1.1;
 const NEAREST_BODIES = 20;
+/** The Sun's GM, m³/s² (IAU 2015 nominal). */
+const MU_SUN = 1.32712440041e20;
 /** A crew's air lasts this long after their ship is disabled; a hulk waits longer. */
 const RESCUE_TIME = 3 * SECONDS_PER_DAY;
 const TOW_TIME = 12 * SECONDS_PER_DAY;
@@ -48,24 +52,56 @@ const RESCUE_FEE = 4;
 const TOW_FEE = 3;
 const TOW_FEE_PER_TONNE = 1_500;
 
+/** A week's drafting under way, per career: the station drafted for, its nearest bodies, how many of its offers are
+ * done and how many drafts the current one has had, and this week's positions. Not saved: a save mid-week drafts
+ * nothing more for that week (a few frames' worth). */
+const BATCHES =
+    /** @type {WeakMap<import('../types.js').Career, {client: number, sites: {name: string, distance: number}[], made: number, tries: number,
+        states: import('../types.js').BodyState[], charted: Float64Array}>} */ (new WeakMap());
+
 /**
- * Posts the week's offers when it is time: from every station, for nearby bodies and other stations.
+ * Posts the week's offers when it is time: from every station, for nearby bodies and other stations. Drafts are
+ * redrawn until one fits the ship, up to FIT_TRIES for each offer. Each call makes at most this many drafts, so a
+ * week's drafting is spread over frames instead of stalling one.
  * @param {Game} game
+ * @param {number} [drafts]
  */
-export function postOffers(game) {
+export function postOffers(game, drafts = DRAFTS_PER_FRAME) {
     const career = game.career;
-    if (game.time < career.nextOffers) {
-        return;
+    let batch = BATCHES.get(career);
+    if (!batch) {
+        if (game.time < career.nextOffers) {
+            return;
+        }
+        career.nextOffers = game.time + OFFER_INTERVAL;
+        career.offers = career.offers.filter((o) => game.time - o.offered < OFFER_LIFETIME);
+        // Where the bodies and every charted body are this week, worked out once for all the stations' drafts.
+        const states = updateStates(SOLAR_SYSTEM, game.time, createStates(SOLAR_SYSTEM));
+        const charted = chartedPositions(game.time);
+        batch = {client: -1, sites: [], made: OFFERS_PER_STATION, tries: 0, states, charted};
+        BATCHES.set(career, batch);
     }
-    career.nextOffers = game.time + OFFER_INTERVAL;
-    career.offers = career.offers.filter((o) => game.time - o.offered < OFFER_LIFETIME);
-    const states = updateStates(SOLAR_SYSTEM, game.time, createStates(SOLAR_SYSTEM));
-    for (const [client] of STATIONS.entries()) {
-        for (let k = 0; k < OFFERS_PER_STATION; k++) {
-            const offer = fittingOffer(game, states, client);
-            if (offer) {
-                career.offers.push(offer);
+    for (let n = 0; n < drafts; n++) {
+        if (batch.made === OFFERS_PER_STATION) {
+            if (batch.client === STATIONS.length - 1) {
+                BATCHES.delete(career);
+                return;
             }
+            batch.client++;
+            batch.made = 0;
+            batch.tries = 0;
+            const from = [0, 0, 0];
+            stationState(SOLAR_SYSTEM, batch.states, STATIONS[batch.client], game.time, from, [0, 0, 0]);
+            batch.sites = nearestSites(from, batch.states, batch.charted);
+        }
+        const offer = draftOffer(game, batch.states, batch.client, batch.sites);
+        batch.tries++;
+        if (offer) {
+            career.offers.push(offer);
+        }
+        if (offer || batch.tries === FIT_TRIES) {
+            batch.made++;
+            batch.tries = 0;
         }
     }
 }
@@ -302,42 +338,36 @@ export function failContract(game, contract) {
 }
 
 /**
- * An offer the ship flown now can do (docs/career.md, Contracts): drafts are drawn until one fits, its deadline set
- * from the ship's own estimated voyage; null if none does in a few tries (a hauler deep in a planet's well, say).
+ * One draft of an offer the ship flown now can do (docs/career.md, Contracts): the offer with its deadline set from
+ * the ship's own estimated voyage, or null if this draft does not fit (a hauler deep in a planet's well, say).
  * @param {Game} game
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
+ * @param {{name: string, distance: number}[]} sites the bodies nearest the client, nearest first
  * @returns {Contract | null}
  */
-function fittingOffer(game, states, client) {
-    for (let k = 0; k < FIT_TRIES; k++) {
-        const offer = makeOffer(game, states, client);
-        const trip = voyage(game, game.ship, offer);
-        if (!trip.fits) {
-            continue;
-        }
-        if (offer.kind === 'rescue' || offer.kind === 'tow') {
-            // A crew's air and a hulk's patience are what they are: only a ship that makes it in time is asked.
-            if (game.time + trip.time <= offer.deadline) {
-                return offer;
-            }
-            continue;
-        }
-        const allowed = offer.rush
-            ? Math.max(2 * SECONDS_PER_DAY, RUSH_SLACK * trip.time)
-            : Math.max(5 * SECONDS_PER_DAY, SLACK * trip.time);
-        return {...offer, deadline: game.time + allowed};
+function draftOffer(game, states, client, sites) {
+    const offer = makeOffer(game, states, client, sites);
+    const trip = voyage(game, game.ship, offer);
+    if (!trip.fits) {
+        return null;
     }
-    return null;
+    if (offer.kind === 'rescue' || offer.kind === 'tow') {
+        // A crew's air and a hulk's patience are what they are: only a ship that makes it in time is asked.
+        return game.time + trip.time <= offer.deadline ? offer : null;
+    }
+    const allowed = offer.rush ? Math.max(2 * SECONDS_PER_DAY, RUSH_SLACK * trip.time) : Math.max(5 * SECONDS_PER_DAY, SLACK * trip.time);
+    return {...offer, deadline: game.time + allowed};
 }
 
 /**
  * @param {Game} game
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
+ * @param {{name: string, distance: number}[]} sites
  * @returns {Contract}
  */
-function makeOffer(game, states, client) {
+function makeOffer(game, states, client, sites) {
     const from = [0, 0, 0];
     stationState(SOLAR_SYSTEM, states, STATIONS[client], game.time, from, [0, 0, 0]);
     const roll = random(game);
@@ -361,7 +391,7 @@ function makeOffer(game, states, client) {
         distance = Math.hypot(...to.map((x, k) => x - from[k]));
         mass = (20 + Math.floor(random(game) * 60)) * 1000;
     } else {
-        const site = nearbyBody(game, from, states);
+        const site = sites[Math.floor(random(game) * sites.length)];
         body = site.name;
         distance = site.distance;
         if (kind === 'extract') {
@@ -395,29 +425,58 @@ function makeOffer(game, states, client) {
 }
 
 /**
- * A body for a job near a station: one of the twenty charted bodies nearest it, a named one, or a small moon.
- * @param {Game} game
- * @param {Vec3} from
- * @param {import('../types.js').BodyState[]} states
+ * Every charted body's heliocentric position at a time, as x, y, z triples.
+ * @param {number} time
  */
-function nearbyBody(game, from, states) {
+function chartedPositions(time) {
+    const list = allCharted();
+    const out = new Float64Array(list.length * 3);
     const p = [0, 0, 0];
     const v = [0, 0, 0];
-    const ranked = allCharted().map((body) => {
+    for (const [i, body] of list.entries()) {
         const el = elementsOf(body);
-        const n = Math.sqrt(1.32712440041e20 / el.a ** 3);
-        stateFromElements({...el, meanAnomaly: el.meanAnomaly + n * (game.time - CATALOGUE_EPOCH)}, 1.32712440041e20, p, v);
-        return {name: body.name, distance: Math.hypot(p[0] - from[0], p[1] - from[1], p[2] - from[2])};
-    });
+        const n = Math.sqrt(MU_SUN / el.a ** 3);
+        stateFromElements({...el, meanAnomaly: el.meanAnomaly + n * (time - CATALOGUE_EPOCH)}, MU_SUN, p, v);
+        out[3 * i] = p[0];
+        out[3 * i + 1] = p[1];
+        out[3 * i + 2] = p[2];
+    }
+    return out;
+}
+
+/**
+ * The bodies a job near a station is drawn from: the twenty nearest of the charted bodies, the named ones and the
+ * small landable moons (Phobos and Deimos, by Mars's stations), nearest first.
+ * @param {Vec3} from
+ * @param {import('../types.js').BodyState[]} states
+ * @param {Float64Array} charted positions from chartedPositions
+ */
+function nearestSites(from, states, charted) {
+    /** @type {{name: string, distance: number}[]} */
+    const nearest = [];
+    // Keeps the nearest few in order as it goes, rather than sorting thousands.
+    const consider = (/** @type {string} */ name, /** @type {number} */ distance) => {
+        if (nearest.length === NEAREST_BODIES && distance >= nearest[NEAREST_BODIES - 1].distance) {
+            return;
+        }
+        let k = nearest.length;
+        while (k > 0 && nearest[k - 1].distance > distance) {
+            k--;
+        }
+        nearest.splice(k, 0, {name, distance});
+        nearest.length = Math.min(nearest.length, NEAREST_BODIES);
+    };
+    const list = allCharted();
+    for (let i = 0; i < list.length; i++) {
+        consider(list[i].name, Math.hypot(charted[3 * i] - from[0], charted[3 * i + 1] - from[1], charted[3 * i + 2] - from[2]));
+    }
     for (const [i, def] of SOLAR_SYSTEM.entries()) {
-        // Named rocks, and small landable moons (Phobos and Deimos, by Mars's stations).
         if (def.kind === 'asteroid' || (def.kind === 'moon' && def.look.shape)) {
             const s = states[i].position;
-            ranked.push({name: def.name, distance: Math.hypot(s[0] - from[0], s[1] - from[1], s[2] - from[2])});
+            consider(def.name, Math.hypot(s[0] - from[0], s[1] - from[1], s[2] - from[2]));
         }
     }
-    ranked.sort((a, b) => a.distance - b.distance);
-    return ranked[Math.floor(random(game) * Math.min(NEAREST_BODIES, ranked.length))];
+    return nearest;
 }
 
 /**

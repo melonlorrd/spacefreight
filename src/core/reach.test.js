@@ -17,9 +17,11 @@ function boardFor(home, shipClass) {
         stepGame(game, noControls({cycleClass: true}), 1 / 60);
     }
     stepGame(game, noControls({start: home}), 1 / 60);
+    // Finish any week's drafting under way, then draft afresh for every station at once.
+    postOffers(game, Infinity);
     game.career.offers = [];
     game.career.nextOffers = 0;
-    postOffers(game);
+    postOffers(game, Infinity);
     return game;
 }
 

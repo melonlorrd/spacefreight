@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {BODIES, bodyIndex} from './bodies.js';
-import {createStates, treeOf, updateStates} from './ephemeris.js';
+import {bodyState, createStates, treeOf, updateStates} from './ephemeris.js';
 import {secondsSinceJ2000} from './time.js';
 import {AU, DEG, KM, SECONDS_PER_DAY} from './units.js';
 
@@ -150,4 +150,19 @@ test('treeOf finds parents and moons', () => {
         ['Phobos', 'Deimos'],
     );
     assert.throws(() => treeOf([{...BODIES[1], parent: 'Nowhere'}]));
+});
+
+test("one body's state matches the whole system's, for every body", () => {
+    for (const t of [0, 3.1e8, -2e9]) {
+        const states = updateStates(BODIES, t, createStates(BODIES));
+        for (const [i, body] of BODIES.entries()) {
+            const p = [0, 0, 0];
+            const v = [0, 0, 0];
+            bodyState(BODIES, i, t, p, v);
+            for (let k = 0; k < 3; k++) {
+                assert.ok(Math.abs(p[k] - states[i].position[k]) <= 1e-6 * Math.max(1, Math.abs(p[k])), `${body.name} position`);
+                assert.ok(Math.abs(v[k] - states[i].velocity[k]) <= 1e-9 * Math.max(1, Math.abs(v[k])) + 1e-9, `${body.name} velocity`);
+            }
+        }
+    }
 });

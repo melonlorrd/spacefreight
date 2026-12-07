@@ -94,7 +94,9 @@ fn fbm(p: vec3f, seed: u32, octaves: f32) -> f32 {
     var amplitude = 0.5;
     var q = p;
     let whole = i32(floor(octaves));
-    for (var o = 0; o <= whole && o < 12; o++) {
+    // The last, partial octave only when it has weight: a whole number of octaves would otherwise sample one more for nothing.
+    let last = select(whole - 1, whole, fract(octaves) > 0.0);
+    for (var o = 0; o <= last && o < 12; o++) {
         let weight = select(1.0, fract(octaves), o == whole);
         sum += gnoise(q, seed + u32(o) * 101u) * amplitude * weight;
         amplitude *= 0.5;
@@ -109,7 +111,9 @@ fn ridged(p: vec3f, seed: u32, octaves: f32) -> f32 {
     var amplitude = 0.5;
     var q = p;
     let whole = i32(floor(octaves));
-    for (var o = 0; o <= whole && o < 10; o++) {
+    // The last, partial octave only when it has weight: a whole number of octaves would otherwise sample one more for nothing.
+    let last = select(whole - 1, whole, fract(octaves) > 0.0);
+    for (var o = 0; o <= last && o < 10; o++) {
         let weight = select(1.0, fract(octaves), o == whole);
         let n = 1.0 - abs(gnoise(q, seed + u32(o) * 131u));
         sum += n * n * amplitude * weight;
