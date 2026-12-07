@@ -26,16 +26,16 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant Loop as main.js
+    participant Main as main.js
     participant Input as input.js
     participant Core as core/game.js
     participant UI as ui/renderer.js
-    Loop->>Input: read controls
-    Loop->>Core: stepGame(game, controls, realDt)
+    Main->>Input: read controls
+    Main->>Core: stepGame(game, controls, realDt)
     Core->>Core: time warp: simDt = realDt × warp
     Core->>Core: ephemeris at t, ship integration, attitude, contact, thermal, career
     Core->>Core: hud.js: strings and markers
-    Loop->>UI: render(game, view)
+    Main->>UI: render(game, view)
     UI->>UI: camera-relative float32 buffers, passes, overlay
 ```
 
