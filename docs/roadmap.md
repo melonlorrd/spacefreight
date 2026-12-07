@@ -45,22 +45,21 @@ This is the only place where plans live. The other docs describe what has been d
 - Done when: a test runs the loop (contract, land, sample, drill, deliver, get paid, upgrade) and survives a save and reload.
 - Left for later: rescue and tow contracts and tailings plumes, both since done in M5.
 
-## M5: Polish
+## M5: Polish (done)
 
-- Done:
-    - Procedural audio: drive rumble, RCS hiss, drill, alarm and event tones.
-    - Master caution panel.
-    - First-journey checklist.
-    - Lasting notices.
-    - Gamepad.
-    - Thruster dust and drill tailings.
-    - Dynamic render scale.
-    - Tumbling small bodies.
-    - Touch controls.
-    - Rescue and tow contracts.
-    - Decluttered HUD labels.
-    - A detailed, lamp-lit cockpit interior.
-    - The HUD kept clear of the touch controls.
+- Procedural audio: drive rumble, RCS hiss, drill, alarm and event tones.
+- Master caution panel.
+- First-journey checklist.
+- Lasting notices.
+- Gamepad.
+- Thruster dust and drill tailings.
+- Dynamic render scale.
+- Tumbling small bodies.
+- Touch controls.
+- Rescue and tow contracts.
+- Decluttered HUD labels.
+- A detailed, lamp-lit cockpit interior.
+- The HUD kept clear of the touch controls.
 
 ## M6: Look and feel (done)
 
