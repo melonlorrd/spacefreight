@@ -54,6 +54,9 @@ const MAX_BODIES = 64;
 const SUBJECT_WHITE = 0.9;
 /** Metering key with no subject in view: exposes the sky like a long photograph of the stars. */
 const SKY_KEY = 0.03;
+/** From the couch, exposure is set for the cabin: a pale panel under the 4 W/m² lamps and their bounce, about 0.9 W/m²/sr,
+ * meters as the brightest subject, and anything outside brighter than it burns out. */
+const CABIN_KEY = 0.9;
 const BLOOM_STRENGTH = 0.045;
 const GRAIN = 0.012;
 const VIGNETTE = 0.28;
@@ -555,7 +558,8 @@ export function createRenderer({device, context, format}, report) {
         if (plume) {
             device.queue.writeBuffer(plumeBuffer, 0, plume);
         }
-        device.queue.writeBuffer(meteringBuffer, 0, Float32Array.of(Math.min(dt, 0.25), SKY_KEY, SUBJECT_WHITE, 0));
+        const cabin = game.camera.view === 'cockpit' ? CABIN_KEY : 0;
+        device.queue.writeBuffer(meteringBuffer, 0, Float32Array.of(Math.min(dt, 0.25), SKY_KEY, SUBJECT_WHITE, cabin));
         device.queue.writeBuffer(gradeBuffer, 0, Float32Array.of(BLOOM_STRENGTH / BLOOM_LEVELS, GRAIN, seconds % 1000, VIGNETTE));
 
         const shipAt = [shipBlock[12], shipBlock[13], shipBlock[14]];
@@ -601,6 +605,21 @@ export function createRenderer({device, context, format}, report) {
         scene.setBindGroup(0, skyFrame);
         scene.setBindGroup(1, skyTextures);
         scene.draw(3);
+        if (game.started) {
+            // The player's ship first: nearest of all, so whatever it hides fails the depth test before it is shaded.
+            // From the pilot's seat the hull is all around; draw the cockpit instead.
+            const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hullFor(game.ship);
+            scene.setPipeline(shipPipeline);
+            scene.setBindGroup(0, shipFrame);
+            scene.setBindGroup(2, shipShadow);
+            scene.setBindGroup(1, shipData);
+            scene.setVertexBuffer(0, mesh.positions);
+            scene.setVertexBuffer(1, mesh.normals);
+            scene.setVertexBuffer(2, mesh.materials);
+            scene.setVertexBuffer(3, mesh.wires);
+            scene.setIndexBuffer(mesh.indices, 'uint32');
+            scene.drawIndexed(mesh.count);
+        }
         scene.setPipeline(beltPipeline);
         scene.setBindGroup(0, beltFrame);
         scene.setBindGroup(1, beltData);
@@ -708,18 +727,6 @@ export function createRenderer({device, context, format}, report) {
             }
         }
         if (game.started) {
-            // From the pilot's seat the hull is all around; draw the cockpit instead.
-            const mesh = game.camera.view === 'cockpit' ? cockpits[game.ship.classId] : hullFor(game.ship);
-            scene.setPipeline(shipPipeline);
-            scene.setBindGroup(0, shipFrame);
-            scene.setBindGroup(2, shipShadow);
-            scene.setBindGroup(1, shipData);
-            scene.setVertexBuffer(0, mesh.positions);
-            scene.setVertexBuffer(1, mesh.normals);
-            scene.setVertexBuffer(2, mesh.materials);
-            scene.setVertexBuffer(3, mesh.wires);
-            scene.setIndexBuffer(mesh.indices, 'uint32');
-            scene.drawIndexed(mesh.count);
             if (jets) {
                 scene.setPipeline(rcsPipeline);
                 scene.setBindGroup(0, rcsFrame);

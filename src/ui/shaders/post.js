@@ -12,7 +12,8 @@ const MAX_LOG = 28;
  */
 export const EXPOSURE_WGSL = /* wgsl */ `
 struct Metering {
-    // seconds since the last frame (x), sky key radiance (y), subject brightness that maps near white (z)
+    // seconds since the last frame (x), sky key radiance (y), subject brightness that maps near white (z), and the
+    // brightest the subject may meter as, or 0 for no limit (w): from the couch the eye adapts to the cabin
     params: vec4f,
 };
 @group(0) @binding(0) var hdr: texture_2d<f32>;
@@ -68,6 +69,9 @@ fn adapt() {
                 break;
             }
         }
+    }
+    if (metering.params.w > 0.0) {
+        key = min(key, metering.params.w);
     }
     let goal = log2(metering.params.z / key);
     let current = log2(exposure[0]);

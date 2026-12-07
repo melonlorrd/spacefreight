@@ -24,6 +24,8 @@ struct Ship {
 
 /** Material ids from here up are inside the cabin; must match INTERIOR in core/shipgen.js. */
 const INTERIOR = 8u;
+/** The most octaves of wear, grime and foil noise inside the cabin. */
+const INTERIOR_OCTAVES = 1.0;
 /** Cabin lamp irradiance and its bounce, W/m^2 (sunlight's 1361 W/m^2 is about 120,000 lux). */
 const CABIN_IRRADIANCE = 4.0;
 const CABIN_BOUNCE = 1.0;
@@ -141,10 +143,10 @@ fn octaves(f: f32, footprint: f32, most: f32) -> f32 {
     return clamp(log2(0.5 / max(f * footprint, 1e-6)), 0.0, most);
 }
 
-fn materialOf(id: u32, p: vec3f, n: vec3f, detail: f32, footprint: f32) -> Material {
+fn materialOf(id: u32, p: vec3f, n: vec3f, detail: f32, footprint: f32, most: f32) -> Material {
     let seed = u32(ship.shineColor.w);
-    let wear = fbm(p * 0.35, seed + 3u, octaves(0.35, footprint, 4.0));
-    let grime = smoothstep(-0.1, 0.6, fbm(p * 1.3, seed + 4u, octaves(1.3, footprint, 5.0)));
+    let wear = fbm(p * 0.35, seed + 3u, octaves(0.35, footprint, min(4.0, most)));
+    let grime = smoothstep(-0.1, 0.6, fbm(p * 1.3, seed + 4u, octaves(1.3, footprint, min(5.0, most))));
     let soot = smoothstep(-8.0, -32.0, p.z);
     var m: Material;
     m.emission = vec3f(0.0);
@@ -179,7 +181,7 @@ fn materialOf(id: u32, p: vec3f, n: vec3f, detail: f32, footprint: f32) -> Mater
         }
         case 7u: {
             // Multilayer insulation: crinkled gold foil, bright and patchy in sunlight.
-            let crinkle = fbm(p * 3.0, seed + 9u, octaves(3.0, footprint, 4.0));
+            let crinkle = fbm(p * 3.0, seed + 9u, octaves(3.0, footprint, min(4.0, most)));
             m.albedo = vec3f(0.88, 0.66, 0.30) * (0.72 + 0.28 * crinkle);
             // Crinkles face every way, so the foil scatters broadly: part diffuse, rough, rather than a mirror.
             m.metallic = 0.55;
@@ -200,11 +202,11 @@ fn materialOf(id: u32, p: vec3f, n: vec3f, detail: f32, footprint: f32) -> Mater
             m.roughness = 0.5;
         }
     }
-    if (id == 0u || id == 5u) {
+    if ((id == 0u || id == 5u) && most > INTERIOR_OCTAVES) {
         // Seams, hatch outlines and rivets are fine lines: faded by detail as a pixel grows past them.
         let plates = plating(p, n) * vec4f(detail, 1.0, detail, detail);
         // Seams and hatch outlines dark; each plate a shade of its own; grime streaked along the thrust axis.
-        let streak = smoothstep(0.1, 0.7, fbm(vec3f(p.x * 3.0, p.y * 3.0, p.z * 0.25), seed + 6u, octaves(3.0, footprint, 4.0)));
+        let streak = smoothstep(0.1, 0.7, fbm(vec3f(p.x * 3.0, p.y * 3.0, p.z * 0.25), seed + 6u, octaves(3.0, footprint, min(4.0, most))));
         m.albedo *= (1.0 - 0.45 * plates.x) * (1.0 - 0.5 * plates.w) * (1.0 + 0.05 * plates.y) * (1.0 - 0.18 * streak);
         m.roughness = clamp(m.roughness + 0.08 * plates.y - 0.15 * plates.z, 0.05, 1.0);
         m.metallic = mix(m.metallic, 0.9, plates.z);
@@ -246,11 +248,14 @@ fn fragmentMain(in: Varyings, @builtin(front_facing) front: bool) -> @location(0
     let id = in.material % INTERIOR;
     let footprint = length(fwidth(in.world));
     let detail = smoothstep(DETAIL_FADE.y, DETAIL_FADE.x, footprint);
-    let plated = select(0.0, 1.0, id == 0u || id == 5u) * detail;
+    // Only the outer hull is plated: the cabin's lining is plain.
+    let plated = select(0.0, 1.0, (id == 0u || id == 5u) && in.material < INTERIOR) * detail;
     let height = plated * (0.004 * (1.0 - plates.x) * (1.0 + 0.5 * plates.y) - 0.004 * plates.w + 0.006 * plates.z);
     n = bump(n, in.world, height);
     let v = normalize(-in.world);
-    var m = materialOf(in.material % INTERIOR, in.local, in.localNormal, detail, footprint);
+    // The cabin fills the screen at arm's length: a couple of octaves of noise there, or it costs a full screen of them.
+    let most = select(5.0, INTERIOR_OCTAVES, in.material >= INTERIOR);
+    var m = materialOf(in.material % INTERIOR, in.local, in.localNormal, detail, footprint, most);
     // Specular AA (Tokuyoshi and Kaplanyan 2019): where the normal turns fast across a pixel, widen the highlight
     // so curved metal shows a smooth sheen instead of sparkling.
     let variance = 0.25 * (dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n)));

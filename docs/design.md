@@ -45,7 +45,7 @@ These times use the brachistochrone formula t = 2√(d/a): accelerate to the mid
 ## Points of view
 
 - External (default). A chase or orbit camera around your ship, with spring lag and shake under thrust. It is best for docking and landing.
-- Cockpit. An enclosed pressure cabin seen from the crash couch, with a row of small framed windows ahead, two overhead and one each side. The console displays, switch panels and cabin lamps are around you, and the view presses down and shakes under g. Toggle with `V`.
+- Cockpit. An enclosed pressure cabin seen from the crash couch, with a row of small framed windows ahead, two overhead and one each side. Equipment racks, switch panels, displays and cabin lamps line it all round, with the hatch aft behind you, and the view presses down and shakes under g. Toggle with `V`.
 - Nav map. A planning view of orbits, trajectories and targets at solar-system scale. True scale makes planets invisible dots from afar, so the map is the practical place to plan.
 
 ## Two ways to play

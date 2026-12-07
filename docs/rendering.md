@@ -151,14 +151,16 @@ Bloom input is soft-clamped (Karis-style): past a few times white, more light ma
 ### Cockpit
 
 - Geometry: a procedural interior (`cockpitMesh`), an enclosed pressure cabin rather than an open canopy:
-    - a curved bulkhead 1.75 m from the pilot's eye wraps round the seat from floor to roof
-    - it is pierced by small windows, each in a heavy two-layer frame: a row of five trapezoidal panes ahead, two overhead and one each side
-    - ribs and handholds on the walls, and switch panels with lit indicators
+    - a closed shell 1.75 m from the pilot's eye all round, floor to roof and fore to aft: nothing outside shows but through the windows
+    - small windows, each in a heavy two-layer frame: a row of five trapezoidal panes ahead, two overhead and one each side
+    - equipment all round, built against the shell: on each side wall two racks of switch panels, breaker rows, small displays and lit indicators; an overhead band of switch panels; behind the couch, the hatch aft into the ship with a locker either side and a display beside it
+    - ribs, handholds and cable trays round the walls, and a deck grating
     - a slanted main console with three glowing displays under a glare shield
-    - side consoles with a sidestick and a throttle, a crash couch, and an overhead switch panel
+    - side consoles with a sidestick and a throttle, and a crash couch with a headrest
 
     The hull is not drawn from the seat.
-- Cabin light: interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. Auto-exposure treats the cabin like any other subject, so a sunlit scene outside leaves the cabin dark, as it would for a camera.
+- Cost: the cabin fills the screen at arm's length, so its surfaces take at most two octaves of wear and grime noise, and it is drawn first in the scene pass so its walls hide what lies outside them before that is shaded.
+- Cabin light: interior surfaces (material ids from 8 up) get cabin lamps of about 4 W/m² (roughly 400 lux) from overhead and ahead, plus 1 W/m² bounced. Sunlight reaches them only when the Sun lies within the canopy's opening ahead and above, which stands in for shadowing by the hull. From the couch, auto-exposure is set for the cabin, as an eye adapts to the room: the metered subject counts as no brighter than a pale lamp-lit panel (0.9 W/m²/sr), so a sunlit station or planet through the windows burns out with glare rather than leaving the cabin black.
 - MFDs: the HUD panels become green-on-black console displays along the bottom of the view, up to four a row, each row as tall as its tallest display.
 - g-load: the view sinks and shakes under g.
 
