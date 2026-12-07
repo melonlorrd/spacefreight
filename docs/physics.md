@@ -385,7 +385,7 @@ RCS budget: the torch carries 70 t of bipropellant, about 230 m/s with full carg
 Paths:
 
 - The cruise steers the torch round every body, small bodies included, with a clearance of 1,025 km above the surface.
-- Lambert arcs inside a planet's system keep the torch 1,025 km above the planet, where its drive is free: in flight too, where an arc that would dip lower is stretched in time until it clears.
+- Lambert arcs inside a planet's system start 1,025 km above the planet, where the torch's drive is free. In flight the arc is followed as it is: a goal just outside a zone (Piazzi Port's edge point, 50 km above Ceres's) is only met by arcs that graze it, and holding arcs to the floor there kept postponing the arrival.
 - While the drive burns a big turn, the torch fires no RCS at what the turn will close anyway.
 
 Known limits:
