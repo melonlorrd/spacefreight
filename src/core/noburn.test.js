@@ -240,3 +240,16 @@ test('the torch declines to hold by Phobos, whose L-points lie a few kilometres 
     assert.equal(game.autopilot.mode, 'off');
     assert.match(game.autopilot.status, /cannot hold by Phobos/);
 });
+
+test('on the 2x plan from Hall Dock, a torch handed over far out by the Yard still stops at the edge and holds', () => {
+    const game = undocked('torch', 'mars');
+    selectTarget(game, {kind: 'station', index: 0});
+    game.autopilot.stretch = 2;
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    for (let i = 0; i < 200_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    assert.ok(game.ship.rcsGas > 0.1 * 70_000, `${game.ship.rcsGas} kg of RCS left`);
+});

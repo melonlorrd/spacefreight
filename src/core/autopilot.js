@@ -90,6 +90,9 @@ const EDGE_SETTLE = 0.02;
 
 const EDGE_SPEED = 0.5;
 
+/** Farther than this many edge distances from its edge point, the stop fires no RCS to translate. */
+const EDGE_DRIVE_ONLY = 2;
+
 /** The edge stop brakes on the whole drive once closing speed squared passes this many times the planned acceleration
  * times the distance: it could no longer stop in time even at the whole planned acceleration. The trim itself closes
  * at half that, so the two never take turns. */
@@ -634,7 +637,9 @@ function edgeStep(game, arrival, name) {
     // A straight line to the edge point through the target's zone (coming in from straight above a moon) goes by way
     // of the point above the edge point at the ship's own distance from the host, then straight down to it.
     const above = host >= 0 && crossesZone(game, ref, plan.goal) ? raisedTrack(game, plan.goal, host) : plan.goal;
-    return flyAcceleration(game, toward(game, above).command);
+    const translate = flyAcceleration(game, toward(game, above).command);
+    // Far out, the drive does the work: RCS kept firing at what the nose will soon cover would empty its tanks.
+    return distance > EDGE_DRIVE_ONLY * arrival.edge ? [0, 0, 0] : translate;
 }
 
 /**

@@ -147,7 +147,7 @@ export function cruise(game, arrival, accel, most) {
             beginDescent(game, arrival, arrival.gate);
         } else {
             pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
-            pilot.eta = game.time;
+            pilot.eta = game.time + edgeTime(arrival, miss.distance, accel);
         }
         return false;
     }
@@ -158,7 +158,7 @@ export function cruise(game, arrival, accel, most) {
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
         pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
-        pilot.eta = game.time;
+        pilot.eta = game.time + edgeTime(arrival, miss.distance, accel);
         return false;
     }
     if (pilot.stretch === 1 && pilot.eta <= 0) {
@@ -264,6 +264,18 @@ export function steerClear(game, accel, most, holding = false) {
 }
 
 /**
+ * How long a torch's stop at the edge may take from where the cruise hands over, s: inside a planet's system the
+ * cruise hands over once it must brake, which can leave the stop a trip of its own (390,000 km at the Yard on the 2x
+ * plan), about 2·√(d/a) on the trim's profile. Nothing for any other arrival, whose trim begins at its point.
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {number} distance m
+ * @param {number} accel m/s²
+ */
+function edgeTime(arrival, distance, accel) {
+    return arrival.edge > 0 ? 2 * Math.sqrt(distance / Math.max(accel, 1e-9)) : 0;
+}
+
+/**
  * How close a Lambert arc may pass the body it is solved about, m: a little above the surface and air, and for a
  * torch outside its no-burn zone, where the drive must be free to fly the arc.
  * @param {Game} game
@@ -300,18 +312,10 @@ function lambertVelocity(game, plan) {
     const mu = effectiveMu(game.bodies, game.states, c, ship.position);
     const solution = lambert(r1, r2, tof, mu);
     // Before departure an arc through the planet is refused (wait for a better moment); once on the way, the arc
-    // the ship is flying is followed. A torch keeps its floor all the way, since its drive locks inside the planet's
-    // no-burn zone: an arc that would dip in is stretched in time until it clears, as at the start.
+    // the ship is flying is followed.
     const body = game.bodies[c];
-    const torch = lethalExhaust(ship.classId);
-    const floor = c === 0 || (game.time > pilot.depart && !torch) ? 0 : lambertFloor(game, body);
-    if (solution && floor > 0 && torch && game.time > pilot.depart && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor)) {
-        const stretched = clearTime(game, plan, tof);
-        if (stretched > tof) {
-            pilot.eta = game.time + stretched;
-            return lambertVelocity(game, plan);
-        }
-    }
+    const inFlight = game.time > pilot.depart;
+    const floor = c === 0 || inFlight ? 0 : lambertFloor(game, body);
     if (!solution || (floor > 0 && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor))) {
         return null;
     }
