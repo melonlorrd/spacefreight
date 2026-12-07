@@ -23,7 +23,7 @@ The look is cinematic hard-SF: what a camera crew would see if they flew alongsi
     - Bloom from a mip-chain downsample and a subtle anamorphic lens flare from the Sun and drive plumes.
     - Light film grain, vignette, and slight chromatic aberration at the frame edges.
     - The chase camera has spring lag, and shake grows with thrust and g-load.
-    - Near a station the camera arm is pulled in toward the ship rather than pass inside the station's hub or ring, so a station is never seen from within.
+    - Near a station the camera arm is pulled in toward the ship rather than pass inside the station's solid parts (hub, rings, drums, tanks, modules), so a station is never seen from within.
 - Detail at every distance. Procedural does not mean simple.
     - Meshes carry the large forms.
     - Shaders add mid detail with noise-driven normals and parallax.
@@ -148,6 +148,12 @@ The drive's jet is ray-marched inside a box behind the ship: optically thin emis
 | Ion          | Faint violet beam                         |
 
 Bloom input is soft-clamped (Karis-style): past a few times white, more light makes the glare no wider.
+
+### Stations
+
+- Geometry: `stationMesh` builds each station from its design ([world.md](world.md#stations)) out of the same parts as the ships: lathed hubs, tori, spokes, trusses, tanks, rounded modules and radiator fins. Lights on rings, drums and drydocks are lit ports.
+- Motion: a station with a ring or drum spins about its axis for 0.3 g at the rim; one without (the refinery, the outpost) holds still.
+- The camera's solids: each design lists its solid parts as bands about the axis (a radius range over a height range) and tori, with a small margin. The chase camera's arm stops short of them.
 
 ### Cockpit
 

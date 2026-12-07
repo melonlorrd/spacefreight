@@ -131,7 +131,10 @@
  * A station: its host body and placement (Earth–Moon L1 or a circular orbit of radius m), its market's price factors
  * on the base prices, and factors for reaction mass and helium-3 fuel.
  * @typedef {{name: string, host: string, placement: 'L1' | 'orbit', radius: number, role: string,
- *   prices: Record<Ore, number>, fuel: number, helium: number, shipyard: boolean}} Station
+ *   prices: Record<Ore, number>, fuel: number, helium: number, shipyard: boolean, design: StationDesign}} Station
+ *
+ * How a station is built (docs/world.md, Stations).
+ * @typedef {'yard' | 'twin' | 'tanks' | 'refinery' | 'drum' | 'tower' | 'outpost'} StationDesign
  *
  * @typedef {'tug' | 'hauler' | 'torch'} ShipClassId
  *

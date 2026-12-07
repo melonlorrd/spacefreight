@@ -11,7 +11,7 @@ import {between, fromAxisAngle, toMat3} from '../core/math/quat.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from '../core/populations.js';
 import {thrustAcceleration} from '../core/ship.js';
 import {firingJets} from '../core/shipgen.js';
-import {RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
+import {DESIGNS, RING_GRAVITY, RING_RADIUS, STATIONS, stationState} from '../core/stations.js';
 import {COMPANIES, trafficShips} from '../core/traffic.js';
 import {AU, SOLAR_CONSTANT} from '../core/units.js';
 import {wreckState} from '../core/wrecks.js';
@@ -262,7 +262,7 @@ export function stationUniforms(game, pose) {
         const helper = Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
         const x0 = unit3(cross3(helper, z));
         const y0 = cross3(z, x0);
-        const spin = Math.sqrt(RING_GRAVITY / RING_RADIUS[index]) * (game.time % 100_000);
+        const spin = DESIGNS[station.design].spins ? Math.sqrt(RING_GRAVITY / RING_RADIUS[index]) * (game.time % 100_000) : 0;
         const c = Math.cos(spin);
         const sn = Math.sin(spin);
         const x = x0.map((a, k) => a * c + y0[k] * sn);

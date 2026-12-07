@@ -88,6 +88,18 @@ Survey. Every body has a seeded composition within its class range. A survey (sp
 
 All are original. They sit at real places, named after historical astronomers and scientists.
 
+Each is built for its work, around the same core: a hub along its axis with the berths at one end (ships dock at the hub's tip). Ring radius sets the scale.
+
+| Station          | Look                                                                                                                        | Spins |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Tsiolkovsky Yard | A big 260 m ring on six spokes, and aft of it an open drydock truss with a hull frame being built, gantries and floodlights | Yes   |
+| Hall Dock        | Two rings side by side on a long hub, and ore-processing cylinders clustered aft                                            | Yes   |
+| Piazzi Port      | A ring, eight foil-wrapped water tanks round the hub aft, and four extra berthing arms                                      | Yes   |
+| Olbers Depot     | No ring: a long refinery spine of three glowing smelter drums, slag bins and broad radiator wings                           | No    |
+| Marius Station   | A thick shielded drum habitat for Jupiter's radiation, on eight spokes, with helium-3 spheres aft                           | Yes   |
+| Huygens Landing  | A ring over a tall tower of stacked ice tanks, with an antenna farm at its foot                                             | Yes   |
+| Tombaugh Outpost | No ring: four habitat modules in a cross, a reactor on a long boom behind its shadow shield, and a big dish                 | No    |
+
 | Station          | Location                                                    | Prices: water, Ni-Fe, PGM | Role                                |
 | ---------------- | ----------------------------------------------------------- | ------------------------- | ----------------------------------- |
 | Tsiolkovsky Yard | Earth–Moon L1 (Hill's approximation, turning with the Moon) | 3, 1.2, 1.25              | Shipyard; pays most for volatiles   |

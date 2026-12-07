@@ -24,6 +24,7 @@ export const STATIONS = [
         host: 'Earth',
         placement: 'L1',
         radius: 0,
+        design: 'yard',
         role: 'Shipyard; best upgrades; pays most for volatiles',
         prices: {water: 3, 'nickel-iron': 1.2, pgm: 1.25},
         fuel: 1.6,
@@ -35,6 +36,7 @@ export const STATIONS = [
         host: 'Mars',
         placement: 'orbit',
         radius: 23_000 * KM,
+        design: 'twin',
         role: 'Home port option; metals market',
         prices: {water: 1.8, 'nickel-iron': 1.3, pgm: 1.1},
         fuel: 1.2,
@@ -46,6 +48,7 @@ export const STATIONS = [
         host: 'Ceres',
         placement: 'orbit',
         radius: 1_500 * KM,
+        design: 'tanks',
         role: "The Belt's hub; water is cheap here",
         prices: {water: 0.6, 'nickel-iron': 1.1, pgm: 1},
         fuel: 0.6,
@@ -57,6 +60,7 @@ export const STATIONS = [
         host: 'Vesta',
         placement: 'orbit',
         radius: 1_000 * KM,
+        design: 'refinery',
         role: 'Refinery; pays well for nickel-iron',
         prices: {water: 1, 'nickel-iron': 1.5, pgm: 1},
         fuel: 0.8,
@@ -68,6 +72,7 @@ export const STATIONS = [
         host: 'Ganymede',
         placement: 'orbit',
         radius: 4_000 * KM,
+        design: 'drum',
         role: 'Jovian hub; trojan contracts; cheap helium-3',
         prices: {water: 0.7, 'nickel-iron': 1.5, pgm: 1.05},
         fuel: 0.7,
@@ -79,6 +84,7 @@ export const STATIONS = [
         host: 'Titan',
         placement: 'orbit',
         radius: 4_500 * KM,
+        design: 'tower',
         role: 'Saturn hub; ring ice; cheap helium-3',
         prices: {water: 0.5, 'nickel-iron': 1.6, pgm: 1.05},
         fuel: 0.6,
@@ -90,6 +96,7 @@ export const STATIONS = [
         host: 'Pluto',
         placement: 'orbit',
         radius: 5_000 * KM,
+        design: 'outpost',
         role: 'Kuiper frontier; high pay, long trips',
         prices: {water: 0.5, 'nickel-iron': 2, pgm: 1.1},
         fuel: 1,
@@ -102,6 +109,69 @@ export const STATIONS = [
 export const DOCK_RANGE = 2_000;
 /** Ring radius of each station's habitat, m: the yard is the biggest. */
 export const RING_RADIUS = [260, 150, 180, 130, 160, 150, 110];
+
+/**
+ * Each design's spin and its solid parts, in units of the ring radius, about the station's axis (z, the berths at +z):
+ * bands [inner radius, outer radius, z from, z to] and tori [radius, tube radius, z]. A torus is 1.4 times as tall as
+ * it is thick. stationMesh builds the parts; the chase camera keeps out of the solids.
+ * @type {Record<import('../types.js').StationDesign, {spins: boolean, bands: number[][], tori: number[][]}>}
+ */
+export const DESIGNS = {
+    yard: {spins: true, bands: [[0, 0.12, -0.5, 0.5]], tori: [[1, 0.09, 0]]},
+    twin: {
+        spins: true,
+        bands: [
+            [0, 0.12, -0.95, 0.5],
+            [0.2, 0.42, -0.95, -0.5],
+        ],
+        tori: [
+            [1, 0.07, 0.22],
+            [1, 0.07, -0.22],
+        ],
+    },
+    tanks: {
+        spins: true,
+        bands: [
+            [0, 0.12, -0.5, 0.5],
+            [0.18, 0.42, -0.47, -0.23],
+        ],
+        tori: [[1, 0.09, 0]],
+    },
+    refinery: {
+        spins: false,
+        bands: [
+            [0, 0.12, -1.0, 0.5],
+            [0, 0.32, -0.82, 0.02],
+        ],
+        tori: [],
+    },
+    drum: {
+        spins: true,
+        bands: [
+            [0, 0.12, -0.5, 0.5],
+            [0.83, 1.03, -0.2, 0.2],
+            [0.15, 0.42, -0.52, -0.28],
+        ],
+        tori: [],
+    },
+    tower: {
+        spins: true,
+        bands: [
+            [0, 0.12, -0.5, 0.5],
+            [0, 0.17, -1.25, -0.5],
+        ],
+        tori: [[1, 0.09, 0]],
+    },
+    outpost: {
+        spins: false,
+        bands: [
+            [0, 0.12, -0.5, 0.5],
+            [0, 0.64, -0.09, 0.09],
+            [0, 0.27, -1.05, -0.72],
+        ],
+        tori: [],
+    },
+};
 /** Rings spin for this much gravity at the rim. */
 export const RING_GRAVITY = 0.3 * 9.80665;
 export const DOCK_SPEED = 2;

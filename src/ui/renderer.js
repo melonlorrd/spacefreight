@@ -5,7 +5,7 @@ import {CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
 import {shapeModel} from '../core/shapes.js';
 import {cockpitMesh, shipMesh, stationMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
-import {RING_RADIUS} from '../core/stations.js';
+import {RING_RADIUS, STATIONS} from '../core/stations.js';
 import {
     beltOrbits,
     beltUniforms,
@@ -108,7 +108,7 @@ export function createRenderer({device, context, format}, report) {
         }
         return mesh;
     };
-    const stationMeshes = RING_RADIUS.map((r) => uploadMesh(device, stationMesh(r)));
+    const stationMeshes = STATIONS.map((station, i) => uploadMesh(device, stationMesh(station.design, RING_RADIUS[i])));
     const stationBuffers = RING_RADIUS.map((_, i) => uniform(128, `station ${i}`));
     const hulkMesh = uploadMesh(device, shipMesh('hauler'));
     const wreckBuffers = Array.from({length: MAX_WRECKS}, (_, i) => uniform(128, `wreck ${i}`));

@@ -1,7 +1,7 @@
 // The camera rig: orbiting a focus (the ship or a body) in a chase or free frame, and projecting points to the screen.
 
 import {rotate} from './math/quat.js';
-import {RING_RADIUS, STATIONS, stationState} from './stations.js';
+import {DESIGNS, RING_RADIUS, STATIONS, stationState} from './stations.js';
 
 /**
  * @typedef {import('../types.js').CameraRig} CameraRig
@@ -117,7 +117,7 @@ function clearOfStations(game, focus, dir, distance) {
         stationState(game.bodies, game.states, station, game.time, centre, SCRATCH);
         const ring = RING_RADIUS[index];
         const offset = Math.hypot(centre[0] - focus[0], centre[1] - focus[1], centre[2] - focus[2]);
-        if (offset > allowed + ring * 1.2) {
+        if (offset > allowed + ring * 1.5) {
             continue;
         }
         const host = game.states[game.bodies.findIndex((b) => b.name === station.host)];
@@ -126,7 +126,7 @@ function clearOfStations(game, focus, dir, distance) {
         for (let k = 1; k <= ARM_SAMPLES; k++) {
             const d = (allowed * k) / ARM_SAMPLES;
             const p = [0, 1, 2].map((i) => focus[i] + dir[i] * d - centre[i]);
-            if (insideStation(p, axis, ring)) {
+            if (insideStation(p, axis, ring, DESIGNS[station.design])) {
                 allowed = clear;
                 break;
             }
@@ -138,21 +138,20 @@ function clearOfStations(game, focus, dir, distance) {
 }
 
 /**
- * Whether a point relative to a station's centre lies within its hub or its ring (with a margin), as stationMesh
- * builds them about the axis.
+ * Whether a point relative to a station's centre lies within one of its design's solid parts, with a margin.
  * @param {number[]} p
  * @param {number[]} axis
- * @param {number} ring the ring's radius, m
+ * @param {number} ring the ring's radius, m: the design's unit
+ * @param {(typeof DESIGNS)[keyof typeof DESIGNS]} design
  */
-function insideStation(p, axis, ring) {
-    const h = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
-    const r = Math.hypot(p[0] - h * axis[0], p[1] - h * axis[1], p[2] - h * axis[2]);
-    const hub = ring * 0.12 * (1 + ARM_MARGIN * 4);
-    if (Math.abs(h) < ring * 0.5 && r < hub) {
+function insideStation(p, axis, ring, design) {
+    const h = (p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]) / ring;
+    const r = Math.hypot(p[0] - h * ring * axis[0], p[1] - h * ring * axis[1], p[2] - h * ring * axis[2]) / ring;
+    const m = ARM_MARGIN;
+    if (design.bands.some(([r0, r1, z0, z1]) => r > r0 - m && r < r1 + m && h > z0 - m && h < z1 + m)) {
         return true;
     }
-    const tube = ring * 0.09 * (1 + ARM_MARGIN * 4);
-    return ((r - ring) / tube) ** 2 + (h / (1.4 * tube)) ** 2 < 1;
+    return design.tori.some(([radius, tube, z]) => ((r - radius) / (tube + m)) ** 2 + ((h - z) / (1.4 * tube + m)) ** 2 < 1);
 }
 
 /** Field of view from the pilot's seat: wide, as a person sees, not a telephoto chase camera. */
