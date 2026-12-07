@@ -391,6 +391,7 @@ Paths:
 
 Known limits:
 
+- The fusion freighter's crossing from Earth to Hall Dock on the 2x plan is marginal. Mars's pull adds about 1.4 km/s on the way in; depending on how warp was stepped, it can reach Mars's system at 2.8 km/s 44,000 km out, more than its 0.005 g can stop before Hall Dock, and the trim gives up once turning has spent its RCS. The test flight arrives; other warp histories do not. Its long plan would need to aim for a lower arrival speed.
 - Bend: fleet ships the pilot does not fly ([career.md](career.md#fleet)) are not integrated. Each job is scheduled from the voyage estimate for its class, and the nav map shows it on straight lines between its stops. The estimate is the same one that times offers, so the schedule is as right as the offers are; full physics for every fleet ship would multiply a frame's cost by the fleet's size.
 
 - A chemical tug cannot reach the Moon from a low equatorial Earth orbit: the plane change alone costs about 6 km/s, more than it carries. From Tsiolkovsky Yard it can.
