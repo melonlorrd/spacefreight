@@ -32,6 +32,8 @@ const CLEARANCE = KM;
 const CLEARANCE_SHARE = 0.1;
 /** The gate lies where the body pulls with at most this share of the planned acceleration. */
 const GATE_PULL = 0.1;
+/** A torch holds by a small moon only where its L-point is at least this many moon radii above the surface. */
+const TORCH_MOON_HEIGHT = 1;
 /** A weak drive holds this many Hill radii along a small moon's orbit from it. */
 const ALONG_ORBIT_HILLS = 3;
 /** A gate beyond this share of the sphere of influence means the drive is too weak to capture. */
@@ -86,9 +88,12 @@ export function arrivalFor(game, ref, accel) {
         const standoff = ALONG_ORBIT_HILLS * shape.standoff;
         // Near the moon, what moves the ship relative to it is about n²·L (Clohessy–Wiltshire): the drive must beat it.
         const rate = moonRate(game, ref, shape.parent);
-        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff, edge, edgeHost: host};
+        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff, tooLow: false, edge, edgeHost: host};
     }
-    return {...shape, well, alongOrbit: false, tooFast: false, edge, edgeHost: host};
+    // A torch holding by a small moon whose L-point lies within a radius of its surface (Phobos's, 5 km up) would fly
+    // the last leg on RCS a few kilometres over the ground, past the moon on the way in: it declines.
+    const tooLow = torch && shape.parent > 0 && shape.standoff < (1 + TORCH_MOON_HEIGHT) * targetRadius(game, ref);
+    return {...shape, well, alongOrbit: false, tooFast: false, tooLow, edge, edgeHost: host};
 }
 
 /**

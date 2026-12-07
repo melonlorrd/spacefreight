@@ -23,8 +23,8 @@ export const NO_BURN_EDGE = 1_050 * KM;
 export const NO_BURN_CLEARANCE = 1_025 * KM;
 /** The straight RCS leg closes no faster than this, m/s: twice it is spent on it, and a 1,050 km leg takes 12 hours. */
 export const APPROACH_SPEED = 25;
-/** The phasing drift closes along the orbit over at least this, s, and an orbit (this many radians); damps the radial swing at this share of the orbital
- * rate; and pulls the ship into the goal's plane over this, s. */
+/** The phasing drift closes along the orbit over at least this, s, and an orbit (this many radians); damps the radial
+ * swing at this share of the orbital rate; and pulls the ship into the goal's plane over this, s. */
 const PHASE_TIME = 3 * 3600;
 const PHASE_RATES = 2 * Math.PI;
 const SWING_DAMPING = 0.2;
@@ -181,8 +181,9 @@ export function edgeTrack(game, ref, side) {
  * @param {number} host
  * @param {Track} goal
  * @param {number} response the time the caller closes velocity errors over, s
+ * @param {boolean} [through] keep the drift going all the way, leaving a zone rather than stopping at a point
  */
-export function phasingVelocity(game, host, goal, response) {
+export function phasingVelocity(game, host, goal, response, through = false) {
     const centre = game.states[host];
     const g = [0, 0, 0];
     const gv = [0, 0, 0];
@@ -202,13 +203,16 @@ export function phasingVelocity(game, host, goal, response) {
     const out = inPlane.map((x) => x / radius);
     const ahead = cross(plane, out);
     const theta = Math.atan2(dot(cross(inPlane, rg), plane), dot(inPlane, rg));
-    const n = Math.sqrt(game.bodies[host].mu / goalRadius ** 3);
+    // Offsets count from the radius a free orbit turning at the goal's rate would have: a moon's L-point turns with
+    // the moon a Hill radius off its orbit, and measured from there the drift would stall on one side.
+    const keplerRadius = Math.cbrt(game.bodies[host].mu / (turning * turning));
+    const n = turning;
     const along = Math.abs(theta) * goalRadius;
     // The drift answers a change of centre only over an orbit or so: closing faster than that would ring.
-    const closing = Math.min(APPROACH_SPEED, along / Math.max(PHASE_TIME, PHASE_RATES / n));
+    const closing = through ? APPROACH_SPEED : Math.min(APPROACH_SPEED, along / Math.max(PHASE_TIME, PHASE_RATES / n));
     // Lagging, drop lower and gain; leading, rise and fall back: the offset for a drift of v is −(2/3)·v/n.
     const centreOffset = -(Math.sign(theta) * (2 / 3) * closing) / n;
-    const x = radius - goalRadius;
+    const x = radius - keplerRadius;
     // The swing's own radial speed is natural motion: only a small share of it is taken out each response time.
     const swing =
         dot(

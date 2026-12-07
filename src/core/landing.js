@@ -43,7 +43,7 @@ const GEAR_HEIGHT = 3000;
 
 /** A torch lands only where the surface pulls with under this share of its RCS acceleration: its drive may not burn
  * there, and RCS alone must stop the fall with margin to steer. */
-export const RCS_LANDING_SHARE = 0.5;
+const RCS_LANDING_SHARE = 0.5;
 
 /**
  * Starts an automatic landing on the small body the ship is near, or explains why not.
@@ -57,13 +57,29 @@ export function engageLanding(game) {
         return;
     }
     const body = game.bodies[c];
-    const pull = body.mu / body.radius ** 2;
-    if (lethalExhaust(game.ship.classId) && pull > RCS_LANDING_SHARE * rcsAcceleration(game.ship)) {
-        pilot.status = `The torch cannot land on ${body.name}: its drive may not burn near the surface, and RCS cannot hold it against ${(pull * 1000).toFixed(0)} mm/s² of gravity`;
+    const reason = lethalExhaust(game.ship.classId) ? torchCannotLand(body, rcsAcceleration(game.ship)) : null;
+    if (reason) {
+        pilot.status = `The torch cannot land on ${body.name}: ${reason}`;
         return;
     }
     pilot.mode = 'landing';
     pilot.status = `Landing on ${game.bodies[c].name}`;
+}
+
+/**
+ * Why a torch cannot land on a body, or null if it can: its drive may not burn near the surface, so RCS must hold it up
+ * there; and a moon circles its planet so fast that the RCS legs down to its surface and back cost more than the
+ * torch carries (docs/physics.md, The torch's no-burn zone).
+ * @param {import('../types.js').BodyDef} body
+ * @param {number} rcs the RCS acceleration, m/s²
+ * @returns {string | null}
+ */
+export function torchCannotLand(body, rcs) {
+    if (body.kind === 'moon') {
+        return 'the RCS legs to and from a moon cost more than it carries';
+    }
+    const pull = body.mu / body.radius ** 2;
+    return pull > RCS_LANDING_SHARE * rcs ? `RCS cannot hold it against ${(pull * 1000).toFixed(0)} mm/s² of gravity` : null;
 }
 
 /**

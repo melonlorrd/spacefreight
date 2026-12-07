@@ -11,9 +11,19 @@ import {
     velocityResponse,
 } from './arrival.js';
 import {leadPoint} from './combat.js';
+import {surfaceVelocity} from './contact.js';
 import {cruise, inSystem, setArrivalTime, steerClear} from './cruise.js';
 import {dominantBody} from './gravity.js';
-import {APPROACH_SPEED, edgeHost, edgeTrack, hopVelocity, phasingVelocity} from './noburn.js';
+import {
+    APPROACH_SPEED,
+    edgeDistance,
+    edgeHost,
+    edgeTrack,
+    hopVelocity,
+    NO_BURN_CLEARANCE,
+    NO_BURN_EDGE,
+    phasingVelocity,
+} from './noburn.js';
 import {aimArrival, beginDescent, flying, frameStep, missOf, planFrom, pointing, targetDistance, toward, unit} from './pilot.js';
 import {deltaV, maxAcceleration, rcsAcceleration} from './ship.js';
 import {inPlanetSystem, PHASE_GAIN, spiralCommand, systemPlanet} from './spiral.js';
@@ -93,6 +103,15 @@ const HOP_BUDGET = 20;
 const HOP_END = 60;
 
 const HOP_BRAKE = 0.8;
+
+/** Lifting off a small body on RCS, m/s: well under Phobos's escape speed of 11 m/s, so it is a climb, not a throw. */
+const LIFT_SPEED = 2;
+
+/** The RCS approach keeps this many radii from a moon's centre. */
+const MOON_CLEARANCE = 2;
+
+/** And climbs straight up to this many radii from the body's centre. */
+const LIFT_RADII = 2;
 
 /** The torch's trim on RCS closes the distance over at least this, s. */
 const RCS_TRIM_TIME = 600;
@@ -195,6 +214,10 @@ export function engage(game) {
         // Low-thrust spirals), first to a station or high point in the planet's system, then spiralling down.
         const planet = game.bodies[arrival.well].name;
         pilot.status = `Too weak a drive to drop straight into ${planet}'s well for ${name}: fly to a station in its system first, then spiral down`;
+        return;
+    }
+    if (arrival.tooLow) {
+        pilot.status = `The torch cannot hold by ${name} on RCS: its L-points lie too close above the ground for the last leg without the drive`;
         return;
     }
     if (arrival.tooFast) {
@@ -513,16 +536,19 @@ function clearStep(game, name) {
     const host = edgeHost(game, zone.ref);
     const p = [0, 0, 0];
     targetTrack(game, zone.ref)(game.time, p, [0, 0, 0]);
+    const lift = liftOff(game, zone.ref, p);
+    if (lift) {
+        pilot.status = `Lifting off ${zone.name} on RCS · ${name}`;
+        return flyAcceleration(game, velocityCommand(game, lift, frameStep(game)));
+    }
     const exit = edgeTrack(game, zone.ref, host >= 0 ? [pilot.along[0], 0, 0] : unit(game.ship.position.map((x, k) => x - p[k])));
     pilot.status = `Clearing the no-burn zone of ${zone.name} on RCS, ${(zone.edge / 1000).toFixed(0)} km to go · ${name}`;
     if (host < 0) {
         return flyAcceleration(game, toward(game, exit, false, APPROACH_SPEED).command);
     }
-    if (pilot.eta > 0 && pilot.eta - game.time < HOP_END) {
-        // A hop ended still inside: plan another from here.
-        pilot.eta = 0;
-    }
-    return flyAcceleration(game, rcsLegCommand(game, host, exit, closingOn(game, exit).distance, 1));
+    // Leaving needs no stop: one push along the orbit sets a drift that carries the ship out past the edge.
+    const step = frameStep(game);
+    return flyAcceleration(game, velocityCommand(game, phasingVelocity(game, host, exit, velocityResponse(step), true).wanted, step));
 }
 
 /**
@@ -531,6 +557,29 @@ function clearStep(game, name) {
  */
 function rcsTrimTime(distance) {
     return distance / APPROACH_SPEED + RCS_TRIM_ENDS * RCS_TRIM_TIME;
+}
+
+/**
+ * Off a small body, straight up first: out to LIFT_RADII radii, climbing at LIFT_SPEED with the turning ground, so the
+ * ship neither slides on the surface nor falls back while the leg along the orbit, which leaves the body's own pull
+ * out, gets going. Returns the wanted velocity, or null once clear.
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @param {Vec3} centre the body's position now
+ * @returns {Vec3 | null}
+ */
+function liftOff(game, ref, centre) {
+    if (ref.kind !== 'body') {
+        return null;
+    }
+    const body = game.bodies[ref.index];
+    const r = game.ship.position.map((x, k) => x - centre[k]);
+    const d = Math.hypot(r[0], r[1], r[2]);
+    if (d > LIFT_RADII * body.radius) {
+        return null;
+    }
+    const ground = surfaceVelocity(game.bodies[ref.index], game.states[ref.index], game.ship.position);
+    return ground.map((x, k) => x + (r[k] / d) * LIFT_SPEED);
 }
 
 /**
@@ -574,7 +623,58 @@ function edgeStep(game, arrival, name) {
         return [0, 0, 0];
     }
     pilot.status = `Stopping at the edge of the no-burn zone · ${name}`;
-    return flyAcceleration(game, toward(game, plan.goal).command);
+    const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const host = arrival.edgeHost;
+    // A straight line to the edge point through the target's zone (coming in from straight above a moon) goes by way
+    // of the point above the edge point at the ship's own distance from the host, then straight down to it.
+    const above = host >= 0 && crossesZone(game, ref, plan.goal) ? raisedTrack(game, plan.goal, host) : plan.goal;
+    return flyAcceleration(game, toward(game, above).command);
+}
+
+/**
+ * A track's point raised or lowered along the line from a host's centre to the ship's distance from it now.
+ * @param {Game} game
+ * @param {import('./guidance.js').Track} track
+ * @param {number} host
+ * @returns {import('./guidance.js').Track}
+ */
+function raisedTrack(game, track, host) {
+    const radius = Math.hypot(...game.ship.position.map((x, k) => x - game.states[host].position[k]));
+    const hostTrack = targetTrack(game, {kind: 'body', index: host});
+    const c = [0, 0, 0];
+    const cv = [0, 0, 0];
+    return (t, outP, outV) => {
+        track(t, outP, outV);
+        hostTrack(t, c, cv);
+        const r = outP.map((x, k) => x - c[k]);
+        const scale = radius / Math.hypot(r[0], r[1], r[2]);
+        for (let k = 0; k < 3; k++) {
+            outP[k] = c[k] + r[k] * scale;
+            outV[k] = cv[k] + (outV[k] - cv[k]) * scale;
+        }
+    };
+}
+
+/**
+ * Whether the straight line from the ship to a track's point passes through the target's no-burn zone.
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @param {import('./guidance.js').Track} track
+ */
+function crossesZone(game, ref, track) {
+    const p = [0, 0, 0];
+    const goal = [0, 0, 0];
+    targetTrack(game, ref)(game.time, p, [0, 0, 0]);
+    track(game.time, goal, [0, 0, 0]);
+    const ship = game.ship.position;
+    const line = goal.map((x, k) => x - ship[k]);
+    const length2 = line[0] ** 2 + line[1] ** 2 + line[2] ** 2;
+    const along =
+        length2 > 0
+            ? Math.max(0, Math.min(1, ((p[0] - ship[0]) * line[0] + (p[1] - ship[1]) * line[1] + (p[2] - ship[2]) * line[2]) / length2))
+            : 0;
+    const miss = Math.hypot(...p.map((x, k) => x - ship[k] - line[k] * along));
+    return miss < edgeDistance(game, ref) - NO_BURN_EDGE + NO_BURN_CLEARANCE;
 }
 
 /**
@@ -598,7 +698,42 @@ function approachStep(game, arrival, name) {
         return trimStep(game, arrival, name);
     }
     pilot.status = `Closing on RCS · ${name}`;
-    return flyAcceleration(game, rcsLegCommand(game, arrival.edgeHost, plan.final, distance, 2));
+    const command = rcsLegCommand(game, arrival.edgeHost, plan.final, distance);
+    const push = steerRound(game, /** @type {import('../types.js').TargetRef} */ (game.target));
+    return flyAcceleration(
+        game,
+        command.map((x, k) => x + push[k]),
+    );
+}
+
+/**
+ * Closing on a small moon's L-point, a few kilometres above it, the hop's arc can swing past the moon itself. As the
+ * cruise steers round bodies in the way, a push across the line of sight moves the closest approach out to two radii
+ * in the time left, 2·(clearance − miss) / t².
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @returns {Vec3}
+ */
+function steerRound(game, ref) {
+    if (ref.kind !== 'body') {
+        return [0, 0, 0];
+    }
+    const s = game.states[ref.index];
+    const r = s.position.map((x, k) => x - game.ship.position[k]);
+    const v = game.ship.velocity.map((x, k) => x - s.velocity[k]);
+    const speed2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
+    const when = speed2 > 0 ? (r[0] * v[0] + r[1] * v[1] + r[2] * v[2]) / speed2 : 0;
+    if (!(when > 0)) {
+        return [0, 0, 0];
+    }
+    const miss = v.map((x, k) => x * when - r[k]);
+    const distance = Math.hypot(miss[0], miss[1], miss[2]);
+    const clearance = MOON_CLEARANCE * game.bodies[ref.index].radius;
+    if (distance >= clearance || distance === 0) {
+        return [0, 0, 0];
+    }
+    const size = (2 * (clearance - distance)) / (when * when);
+    return miss.map((x) => (x / distance) * size);
 }
 
 /**
@@ -608,16 +743,15 @@ function approachStep(game, arrival, name) {
  * @param {number} host
  * @param {import('./guidance.js').Track} track
  * @param {number} distance how far the point is, m
- * @param {number} impulses 2 to stop at the point, 1 only to reach it (leaving a zone)
  * @returns {Vec3}
  */
-function rcsLegCommand(game, host, track, distance, impulses) {
+function rcsLegCommand(game, host, track, distance) {
     const pilot = game.autopilot;
     const p = [0, 0, 0];
     track(game.time, p, [0, 0, 0]);
     const n = Math.sqrt(game.bodies[host].mu / Math.hypot(...p.map((x, k) => x - game.states[host].position[k])) ** 3);
-    // A hop over L costs about n·L/4 an impulse (Clohessy and Wiltshire): begin it once that is affordable.
-    if (pilot.eta === 0 && (impulses * n * distance) / 4 < HOP_BUDGET) {
+    // A hop over L costs about n·L/4 at each end (Clohessy and Wiltshire): begin it once that is affordable.
+    if (pilot.eta === 0 && (n * distance) / 2 < HOP_BUDGET) {
         pilot.eta = game.time + Math.min(Math.PI / n, distance / APPROACH_SPEED);
     }
     const step = frameStep(game);

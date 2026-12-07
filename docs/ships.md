@@ -14,13 +14,13 @@ All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ =
 | Dry mass                              | 60 t                                 | 400 t                                            | 300 t                                 |
 | Reaction mass (full)                  | 240 t methalox                       | 600 t water                                      | 300 t water                           |
 | Fusion fuel                           | none                                 | 1 t deuterium                                    | 12 t D-He3                            |
-| RCS propellant (bipropellant)         | 3 t                                  | 20 t                                             | 60 t                                  |
+| RCS propellant (bipropellant)         | 3 t                                  | 20 t                                             | 70 t                                  |
 | Crew, life support                    | 3, 90 days                           | 5, 400 days                                      | 6, 180 days                           |
 | Cargo capacity                        | 100 t                                | 1,000 t                                          | 200 t                                 |
 | Length                                | about 30 m                           | about 140 m (mostly radiator and truss)          | about 70 m                            |
 | Acceleration, full and empty of cargo | 0.77 g to 5 g                        | 0.005 g to 0.010 g                               | 0.9 g to 2.7 g                        |
-| Δv, no cargo                          | 5.8 km/s                             | 266 km/s                                         | 3,100 km/s                            |
-| Δv, full cargo                        | 3.3 km/s                             | 106 km/s                                         | 2,200 km/s                            |
+| Δv, no cargo                          | 5.8 km/s                             | 266 km/s                                         | 3,050 km/s                            |
+| Δv, full cargo                        | 3.3 km/s                             | 106 km/s                                         | 2,150 km/s                            |
 | Jet power at full thrust              | 5.4 GW                               | 15 GW                                            | 20 TW                                 |
 | Shipyard price                        | 15,000,000 cr                        | 90,000,000 cr                                    | 250,000,000 cr                        |
 | Typical job                           | Near-Earth rocks and local Belt hops | Bulk cargo anywhere, over months                 | Urgent, well-paid work anywhere       |
@@ -54,7 +54,7 @@ What the numbers mean in play:
     - Reaction mass. Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
     - Speed against mass. Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
     - Crew limits. The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
-    - Lethal exhaust. The drive may not fire within 1,000 km of stations, surfaces and other ships. Arrivals and departures fly that last stretch on RCS, which takes hours, and the torch lands only on rocks and small moons ([physics.md](physics.md#the-torchs-no-burn-zone)). Its RCS tanks hold 60 t for it.
+    - Lethal exhaust. The drive may not fire within 1,000 km of stations, surfaces and other ships. Arrivals and departures fly that last stretch on RCS, which takes hours, and the torch lands only on rocks and small asteroids, never on moons ([physics.md](physics.md#the-torchs-no-burn-zone)). Its RCS tanks hold 70 t for it.
     - Costly fuel. He-3 is mined from the gas giants' air and costs about five times as much anywhere else ([career.md](career.md#economy)).
     - The late-career ship. At 250,000,000 cr it costs more than any other class.
 - Thermal clipper. Over twice the tug's exhaust velocity at a third of the thrust, and stores for 600 days: enough for a Hohmann-class crossing from Earth to Mars with cargo in a launch window (one every 26 months, a few weeks wide), where the tug cannot leave the Earth–Moon system loaded. Between windows it works locally. Liquid hydrogen is bulky, so most of the ship is tank, and the reactor sits at the far end of a spine behind a shadow shield.

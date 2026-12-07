@@ -89,6 +89,9 @@ const EDGE_OF_MOON = 0.5;
 /** Departure burns on until the ship is unbound and this many radii out. */
 const DEPARTURE_CLEARANCE = 3;
 
+/** A goal in the system nearer than this share of the ship's distance from the body is flown to without a climb. */
+const NEAR_GOAL = 0.25;
+
 /** Departure burns tolerate frames this long, s. */
 const DEPARTURE_FRAME = 60;
 
@@ -297,9 +300,18 @@ function lambertVelocity(game, plan) {
     const mu = effectiveMu(game.bodies, game.states, c, ship.position);
     const solution = lambert(r1, r2, tof, mu);
     // Before departure an arc through the planet is refused (wait for a better moment); once on the way, the arc
-    // the ship is flying is followed.
+    // the ship is flying is followed. A torch keeps its floor all the way, since its drive locks inside the planet's
+    // no-burn zone: an arc that would dip in is stretched in time until it clears, as at the start.
     const body = game.bodies[c];
-    const floor = c === 0 || game.time > pilot.depart ? 0 : lambertFloor(game, body);
+    const torch = lethalExhaust(ship.classId);
+    const floor = c === 0 || (game.time > pilot.depart && !torch) ? 0 : lambertFloor(game, body);
+    if (solution && floor > 0 && torch && game.time > pilot.depart && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor)) {
+        const stretched = clearTime(game, plan, tof);
+        if (stretched > tof) {
+            pilot.eta = game.time + stretched;
+            return lambertVelocity(game, plan);
+        }
+    }
     if (!solution || (floor > 0 && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor))) {
         return null;
     }
@@ -570,6 +582,11 @@ function departing(game, plan) {
     // of the strong part of the well, or up at the target's own distance if that is deeper. The guidance assumes
     // gravity that does not change with where the thrust takes the ship, which fails low in a well.
     if (within(game, dominantBody(game.bodies, game.states, goal), c)) {
+        // A goal close by (a station's edge point, a few kilometres off) is flown to directly: climbing first would
+        // only carry the ship past it.
+        if (Math.hypot(...goal.map((x, k) => x - ship.position[k])) < NEAR_GOAL * distance) {
+            return false;
+        }
         const accel = Math.min(pilot.accel, maxAcceleration(ship));
         const strong = mu / (distance * distance) > WELL_PULL * accel;
         const below = distance < Math.hypot(...goal.map((x, k) => x - centre.position[k]));

@@ -157,7 +157,8 @@ test('arrivals: orbit capture at large bodies, holding station by small ones, st
     /** @type {[string, 'earth' | 'mars', string, (g: import('../types.js').Game) => import('../types.js').TargetRef, number, string][]} */
     const cases = [
         ['the Moon from Tsiolkovsky Yard, fastest', 'earth', 'torch', (g) => body(g, 'Moon'), 1, 'arrived'],
-        ['Phobos from Hall Dock, fastest: its L1 or L2 point', 'mars', 'torch', (g) => body(g, 'Phobos'), 1, 'holding'],
+        ['Phobos from Hall Dock by clipper, economy: its L1 or L2 point', 'mars', 'clipper', (g) => body(g, 'Phobos'), 0, 'holding'],
+        ['Deimos from Hall Dock by torch, fastest: by way of its no-burn zone', 'mars', 'torch', (g) => body(g, 'Deimos'), 1, 'holding'],
         ['Deimos from Hall Dock by tug, economy', 'mars', 'tug', (g) => body(g, 'Deimos'), 0, 'holding'],
         [
             'a charted rock from Tsiolkovsky Yard',

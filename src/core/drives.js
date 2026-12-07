@@ -76,8 +76,9 @@ export const SHIP_CLASSES = {
         reactionMass: 300_000,
         fusionFuel: 12_000,
         fuelEnergy: FUSION_ENERGY,
-        // Enough RCS for a departure and an arrival through the no-burn zone, about 200 m/s with full cargo.
-        rcsGas: 60_000,
+        // Enough RCS to leave a station and come back through the no-burn zones with a tenth to spare, about 230 m/s
+        // with full cargo (docs/physics.md, The torch's no-burn zone).
+        rcsGas: 70_000,
         cargoCapacity: 200_000,
         length: 70,
         radius: 5,

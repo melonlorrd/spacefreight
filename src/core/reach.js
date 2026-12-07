@@ -1,12 +1,14 @@
 // What a ship can reach: the planner's estimate of a job's legs for a ship class (docs/career.md, Contracts), used to
 // draw and time offers that fit the ship, and to schedule fleet ships' voyages.
 
+import {chartedBody} from './asteroids.js';
 import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {lambert} from './lambert.js';
-import {RCS_LANDING_SHARE} from './landing.js';
+import {torchCannotLand} from './landing.js';
+import {allCharted} from './populations.js';
 import {WEAK_PULL} from './spiral.js';
 import {STATIONS, stationState, stationTrack} from './stations.js';
-import {chartedIndex, targetMu, targetRadius, targetTrack} from './targets.js';
+import {chartedIndex, targetTrack} from './targets.js';
 import {G0, SECONDS_PER_DAY} from './units.js';
 import {wreckTrack} from './wrecks.js';
 
@@ -183,14 +185,11 @@ function tooStrongToLand(game, ship, job) {
     if (!lethalExhaust(ship.classId) || (job.kind !== 'survey' && job.kind !== 'extract') || !job.body) {
         return false;
     }
-    const named = game.bodies.findIndex((b) => b.name === job.body);
-    const ref =
-        named >= 0
-            ? {kind: /** @type {const} */ ('body'), index: named}
-            : {kind: /** @type {const} */ ('charted'), index: chartedIndex(job.body)};
+    const named = game.bodies.find((b) => b.name === job.body);
+    const body = named ?? chartedBody(allCharted()[chartedIndex(job.body)]);
     const cls = SHIP_CLASSES[ship.classId];
     const rcs = (2 * cls.rcsForce) / (ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas);
-    return targetMu(game, ref) / targetRadius(game, ref) ** 2 > RCS_LANDING_SHARE * rcs;
+    return torchCannotLand(body, rcs) !== null;
 }
 
 /**

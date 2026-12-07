@@ -7,9 +7,10 @@ import {createGame, stepGame} from './game.js';
 import {engageLanding} from './landing.js';
 import {SHIP_PRICES} from './market.js';
 import {edgeDistance, edgeTrack, NO_BURN_EDGE, noBurnZone} from './noburn.js';
+import {allCharted} from './populations.js';
 import {voyage} from './reach.js';
 import {STATIONS} from './stations.js';
-import {selectTarget, targetTrack} from './targets.js';
+import {nearestCharted, selectTarget, targetTrack} from './targets.js';
 import {KM} from './units.js';
 
 const FRAME = 1 / 60;
@@ -148,7 +149,7 @@ test('the torch lands only where RCS can hold it up', async (t) => {
     /** @type {[string, string, boolean][]} */
     const cases = [
         ['Eros', 'Eros', true],
-        ['Phobos', 'Phobos', true],
+        ['Phobos, a moon', 'Phobos', false],
         ['Vesta', 'Vesta', false],
         ['Ceres', 'Ceres', false],
     ];
@@ -176,7 +177,8 @@ test('a torch is not offered surface work where it cannot land', () => {
     const survey = (body) => voyage(game, game.ship, {kind: 'survey', client: 0, body, destination: null, mass: 0, ore: null, wreck: null});
     assert.equal(survey('Vesta').fits, false);
     assert.equal(survey('Ceres').fits, false);
-    assert.equal(survey('Eros').fits, true);
+    assert.equal(survey('Phobos').fits, false);
+    assert.equal(survey(allCharted()[nearestCharted(game, 1)[0]].name).fits, true);
 });
 
 test('a torch just unbound from Mars and bound away from the Yard turns once, then burns, and never climbs again', () => {
@@ -205,4 +207,36 @@ test('a torch just unbound from Mars and bound away from the Yard turns once, th
         }
     }
     assert.ok(!seen.includes('Departing'), seen.join(', '));
+});
+
+test('a torch flies Hall Dock to Deimos and back to dock on one tank of RCS', () => {
+    const game = undocked('torch', 'mars');
+    /** @param {() => boolean} done */
+    const fly = (done) => {
+        for (let i = 0; i < 200_000 && !done() && !game.ship.crashed; i++) {
+            stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+        }
+        assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    };
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Deimos')});
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    fly(() => game.autopilot.mode !== 'transfer');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    // Holding: the first press hands the ship back, the second engages on the new target.
+    selectTarget(game, {kind: 'station', index: 1});
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    fly(() => game.autopilot.mode !== 'transfer');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    stepGame(game, noControls({dock: true}), FRAME);
+    assert.equal(game.ship.docked, 1);
+    assert.ok(game.ship.rcsGas > 0.05 * 70_000, `${game.ship.rcsGas} kg of RCS left`);
+});
+
+test('the torch declines to hold by Phobos, whose L-points lie a few kilometres above the ground', () => {
+    const game = undocked('torch', 'mars');
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Phobos')});
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    assert.equal(game.autopilot.mode, 'off');
+    assert.match(game.autopilot.status, /cannot hold by Phobos/);
 });
