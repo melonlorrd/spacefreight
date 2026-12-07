@@ -7,7 +7,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 - Money is counted in integer credits (cr), never floats.
 - A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship.
 - A lease payment of 600,000 cr falls due every 30 days on the game calendar. A missed payment adds a 5% late fee to the debt and costs 20 points.
-- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells the other classes: tug 15,000,000 cr, hauler 40,000,000 cr, torch 120,000,000 cr.
+- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, hauler 40,000,000 cr, torch 120,000,000 cr, thermal clipper 35,000,000 cr, gas-core runner 80,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)).
 
 ## Contracts
 
@@ -136,6 +136,6 @@ The game autosaves on docking, every 10 real minutes, and on Shift + P. On the s
 Exploration is the second way to play ([design.md](design.md)). Its career record has mode `explore` and a base station chosen at the start (any of the seven).
 
 - No business: no lease, money, contracts, offers, markets, mining jobs or points.
-- Docking: every dock refuels and repairs at once, for free. The berth screen offers to do it again (1) or to take a different ship (2 tug, 3 hauler, 4 torch).
+- Docking: every dock refuels and repairs at once, for free. The berth screen offers to do it again (1) or to take a different ship (2 to 7, one per class).
 - A lost ship costs nothing. The replacement is delivered to the base station.
 - The logbook: coming within ten radii of a body, or landing on it, logs it once, with a notice. The status strip shows how many of the solar system's 33 bodies are logged, and a LOGBOOK panel lists the latest.

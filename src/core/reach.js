@@ -164,7 +164,7 @@ function tooFastMoon(game, ship, name) {
 /**
  * One leg's Δv and time for a kind of drive.
  * @param {Game} game
- * @param {'chemical' | 'ion' | 'fusion'} drive
+ * @param {import('../types.js').DriveKind} drive
  * @param {Place} from
  * @param {Place} to
  * @param {number} accel the drive's acceleration at full throttle, m/s²

@@ -1,6 +1,6 @@
 # Ships
 
-There are three ship classes, each built around one real propulsion trade-off: thrust against exhaust velocity. The same physics core flies all three. Only the numbers change, and the numbers change everything.
+There are six ship classes, each built around one real propulsion trade-off: thrust against exhaust velocity. Three are nuclear: a solid-core thermal rocket of the kind tested on the ground in the 1960s, and two experimental drives, an open-cycle gas core and nuclear pulse. The same physics core flies all six. Only the numbers change, and the numbers change everything.
 
 All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ = F/v_e and P_jet = ½·F·v_e.
 
@@ -22,7 +22,27 @@ All figures follow from [physics.md](physics.md): Δv = v_e·ln(m₀/m_f), ṁ =
 | Δv, no cargo                          | 5.8 km/s                             | 20 km/s                                 | 3,500 km/s                            |
 | Δv, full cargo                        | 3.3 km/s                             | 5.7 km/s                                | 2,350 km/s                            |
 | Jet power at full thrust              | 5.4 GW                               | 4 MW                                    | 20 TW                                 |
+| Shipyard price                        | 15,000,000 cr                        | 40,000,000 cr                           | 120,000,000 cr                        |
 | Typical job                           | Near-Earth rocks and local Belt hops | Bulk ore over months                    | Fast contracts anywhere               |
+
+|                                       | Thermal clipper                             | Gas-core runner                                      | Pulse freighter                                    |
+| ------------------------------------- | ------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| Drive                                 | Solid-core nuclear thermal, liquid hydrogen | Open-cycle gas-core nuclear (experimental), hydrogen | Nuclear pulse with a pusher plate (experimental)   |
+| Exhaust velocity v_e                  | 8.8 km/s (Isp 900 s)                        | 29.4 km/s (Isp 3,000 s)                              | 20 km/s effective (Isp 2,040 s)                    |
+| Thrust                                | 1 MN (three engines)                        | 400 kN                                               | 8 MN, averaged over one pulse a second             |
+| Dry mass                              | 80 t                                        | 200 t                                                | 800 t (the plate and its shock absorbers are most) |
+| Reaction mass (full)                  | 260 t liquid hydrogen                       | 300 t liquid hydrogen                                | 1,200 t of pulse units                             |
+| RCS propellant (bipropellant)         | 9 t                                         | 16 t                                                 | 40 t                                               |
+| Crew, life support                    | 4, 600 days                                 | 5, 240 days                                          | 8, 300 days                                        |
+| Cargo capacity                        | 150 t                                       | 250 t                                                | 1,000 t                                            |
+| Length                                | about 65 m (the reactor on a long spine)    | about 90 m                                           | about 60 m, a 24 m plate                           |
+| Acceleration, empty and full of cargo | 0.3 g, 0.21 g                               | 0.08 g, 0.05 g                                       | 0.4 g, 0.27 g                                      |
+| Δv, no cargo                          | 12.4 km/s                                   | 26 km/s                                              | 18 km/s                                            |
+| Δv, full cargo                        | 6.6 km/s                                    | 15 km/s                                              | 10 km/s                                            |
+| Jet power at full thrust              | 4.4 GW                                      | 5.9 GW                                               | 80 GW                                              |
+| Waste heat at full thrust             | 2 MW                                        | 47 MW: deploy the radiators or the hull cooks        | under 1 MW                                         |
+| Shipyard price                        | 35,000,000 cr                               | 80,000,000 cr                                        | 150,000,000 cr                                     |
+| Typical job                           | Earth–Mars hauls in launch windows          | Long hauls on fast arcs                              | Very heavy cargo between planets                   |
 
 The Δv rows use the full cargo loads listed above.
 
@@ -34,12 +54,15 @@ What the numbers mean in play:
     - Reaction mass. Mass flow is F/v_e = 1.6 kg/s at full thrust, so 300 t of water lasts about 2 days of full burn.
     - Speed against mass. Long trips mix high g with coasting (burn–coast–burn) to save reaction mass. A Kuiper trip at a steady 1 g would need a mass ratio near 21.
     - Crew limits. The pilot's g limit caps acceleration, as described in [physics.md](physics.md).
+- Thermal clipper. Over twice the tug's exhaust velocity at a third of the thrust, and stores for 600 days: enough for a Hohmann-class crossing from Earth to Mars with cargo in a launch window (one every 26 months, a few weeks wide), where the tug cannot leave the Earth–Moon system loaded. Between windows it works locally. Liquid hydrogen is bulky, so most of the ship is tank, and the reactor sits at the far end of a spine behind a shadow shield.
+- Gas-core runner. Hydrogen flows through a uranium plasma held in a vortex; the plasma's radiation heats it to tens of thousands of kelvin. Over 25 km/s of Δv buys fast arcs that a Hohmann trip would take months over, but at 0.05 to 0.08 g every burn is long, and the walls and moderator soak up radiation: it must fly with radiators out.
+- Pulse freighter. Small nuclear charges are thrown behind a pusher plate, one a second; the plate and two stages of shock absorbers turn each blast into a push. It is the brute of the fleet: a thousand tonnes of cargo at a quarter of a g between the planets. Pulse units are costly, and the drive is only lit well clear of stations.
 
 ## Consumables
 
 | Consumable                  | Used by    | Notes                                                                                                                                                                                                                             |
 | --------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reaction mass               | All drives | Methalox, argon or water. Water is cheapest in the Belt and Saturn system                                                                                                                                                         |
+| Reaction mass               | All drives | Methalox, argon, water, liquid hydrogen or pulse units. Water is cheapest in the Belt and Saturn system                                                                                                                           |
 | Fusion fuel (D-He3 pellets) | Torch      | Exhaust energy is ½·v_e² = 1.25e13 J/kg, and D-He3 releases 3.5e14 J/kg. So the fuel is about 3.6% of reaction mass consumed (at ideal efficiency). He-3 is cheapest at Marius Station and Huygens Landing, which skim gas giants |
 | RCS propellant              | All        | Bipropellant (MMH/NTO, v_e 2.8 km/s); a 90° slew of the torch costs about 150 kg, holding costs almost nothing                                                                                                                    |
 | Life support                | All        | Crew-days of air, water and food; a hard deadline on long trips                                                                                                                                                                   |

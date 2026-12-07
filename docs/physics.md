@@ -151,6 +151,26 @@ At v_e = 5,000 km/s (1.7% of c), a 400 t ship at 0.3 g has F ≈ 1.18 MN and P_j
 
 Bend: a real reactor this powerful would need radiators of square kilometres to reject even 1% losses. The game assumes a magnetic nozzle that carries almost all losses out with the exhaust. Only a fraction f_w = 1e-6 of jet power reaches the hull as waste heat, about 3 MW in this example. This keeps heat a resource the player manages rather than an impossibility. It is the game's one deliberate engineering fiction.
 
+### Nuclear thermal
+
+A solid-core reactor heats liquid hydrogen to about 2,700 K and expands it through a nozzle. The Rover/NERVA programme ran such engines on the ground in the 1960s (Koenig 1986, LA-10062-H); Pewee reached a vacuum Isp of about 850 s in 1968, and flight designs aimed at 900 s. The clipper's three engines give 334 kN each at Isp 900 s (v_e 8.8 km/s), the NERVA-2 thrust class.
+
+- Bend: the reactor's own fuel burn-up (grams of uranium an hour) is not tracked; only hydrogen is a consumable.
+- About 0.05% of jet power is lost into the structure as waste heat, 2 MW at full thrust.
+
+### Gas-core nuclear
+
+In an open-cycle gas core, fissioning uranium is held as a plasma in a hydrogen vortex, and the hydrogen flowing round it is heated by radiation rather than through a solid wall, so it can be far hotter. NASA Lewis studies put the Isp at 1,500 to 3,000 s or more (Ragsdale 1971, NASA TM X-67823); the runner flies at 3,000 s (v_e 29.4 km/s) and 400 kN.
+
+- About 0.8% of jet power reaches the hull as waste heat, 47 MW at full thrust: radiation absorbed by the walls and moderator. Hull alone it climbs past 700 K; with radiators out it holds near 560 K.
+- Bend: no one has contained such a plasma at flight power. Uranium carried off with the exhaust (a percent or less of the hydrogen flow in the studies) is not tracked.
+
+### Nuclear pulse
+
+Small nuclear charges are detonated behind a pusher plate; the plate and its shock absorbers turn each blast into a push. General Atomics' Orion studies (1958 to 1965; Dyson 2002) gave effective Isp of about 2,000 to 6,000 s for ships of hundreds to thousands of tonnes. The freighter uses 2,000 s (v_e 20 km/s) and 8 MN averaged over one pulse a second.
+
+- Bend: thrust is applied as its average. Each pulse is really a kick of about 4 m/s spread by the absorbers over a fraction of a second; the plume flashes once a second to show it. The path differs from the averaged one by under 2 m per pulse.
+
 ### Relativity
 
 Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The simulation stays Newtonian. The HUD shows the ship-clock time dilation γ for flavour, and that value is computed exactly.
@@ -224,7 +244,7 @@ Holding station (stations and small bodies):
 - Arrived: within 2% of the standoff (at least 5 m) and 2 cm/s, or 1% of the circular speed, whichever is more.
 - Hold: then the ship holds the point until the pilot takes over.
     - It drifts while within twice the arrival tolerance and corrects once outside, gently (distance over 5 minutes, velocity over 1 minute).
-    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands go on RCS with the nose held still, since turning a big ship costs more than the correction.
+    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands (under half what RCS can give, and never over 0.01 m/s²) go on RCS with the nose held still, since turning a big ship costs more than the correction. The cap matters for heavy ships with strong RCS: translating on RCS costs gas in proportion to the ship's mass.
     - About 1 t of RCS gas in six hours beside Phobos or Deimos, a few hundred kilograms by a station or a rock.
 - The hold ends when the pilot:
     - flies by hand: throttle, a hold, or translation

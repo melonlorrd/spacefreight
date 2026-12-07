@@ -3,7 +3,7 @@
 // step by step, by defined migrations.
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
-import {PD_ROUNDS, WEAPONS} from './drives.js';
+import {CLASS_IDS, PD_ROUNDS, WEAPONS} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {createGame} from './game.js';
 import {allCharted} from './populations.js';
@@ -70,7 +70,7 @@ export function restoreGame(doc) {
             throw new Error(`save field "${key}" is ${JSON.stringify(save[key])}, not a number`);
         }
     }
-    if (!['tug', 'hauler', 'torch'].includes(save.shipClass)) {
+    if (!CLASS_IDS.includes(save.shipClass)) {
         throw new Error(`save has unknown ship class ${JSON.stringify(save.shipClass)}`);
     }
     for (const key of ['career', 'ship', 'autopilot']) {
@@ -142,7 +142,7 @@ function checkFleet(career) {
     for (const entry of career.fleet) {
         const ship = entry?.ship;
         const berthed = Number.isInteger(entry?.berth) && entry.berth >= 0 && entry.berth < STATIONS.length;
-        const shipOk = ship && ['tug', 'hauler', 'torch'].includes(ship.classId) && Array.isArray(ship.position);
+        const shipOk = ship && CLASS_IDS.includes(ship.classId) && Array.isArray(ship.position);
         const job = entry?.job;
         const jobOk =
             job === null ||

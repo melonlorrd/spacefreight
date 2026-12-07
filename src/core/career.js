@@ -3,7 +3,7 @@
 
 import {feetPosition} from './contact.js';
 import {acceptOffer, boardWreck, describe, dockedAt, expireContracts, postOffers, sampledBody} from './contracts.js';
-import {SHIP_CLASSES} from './drives.js';
+import {CLASS_IDS, SHIP_CLASSES} from './drives.js';
 import {sendOnJob, stepFleet, takeOver} from './fleet.js';
 import {stepGuide} from './guide.js';
 import {buyUpgrade, createMarket, fullLoad, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
@@ -360,7 +360,7 @@ function fleetChoice(game, digit) {
  * @param {number} index
  */
 function buyShip(game, index) {
-    const classId = /** @type {const} */ (['tug', 'hauler', 'torch'])[index];
+    const classId = CLASS_IDS[index];
     if (!classId) {
         return 'No such ship';
     }
@@ -495,8 +495,7 @@ export function exploreChoice(game, digit) {
         refill(game);
         return 'Refuelled and repaired';
     }
-    const classes = /** @type {const} */ (['tug', 'hauler', 'torch']);
-    const classId = classes[digit - 2];
+    const classId = CLASS_IDS[digit - 2];
     if (!classId) {
         return null;
     }

@@ -22,7 +22,7 @@ struct Plume {
     light: vec4f,
     // tint (rgb), exit temperature K (w)
     colour: vec4f,
-    // unused (x), seconds (y)
+    // pulses a second, 0 for a steady jet (x), seconds (y)
     time: vec4f,
 };
 @group(1) @binding(0) var<uniform> plume: Plume;
@@ -63,6 +63,19 @@ fn blackbodyColour(kelvin: f32) -> vec3f {
     return planck / dot(planck, vec3f(0.2126, 0.7152, 0.0722));
 }
 
+/**
+ * A pulse drive's flash: each detonation a shell of plasma racing aft from the plate and fading; 1 for a steady jet.
+ */
+fn burst(along: f32) -> f32 {
+    if (plume.time.x <= 0.0) {
+        return 1.0;
+    }
+    let phase = fract(plume.time.y * plume.time.x);
+    let front = phase * plume.shape.y * 3.0;
+    let shell = exp(-pow((along - front) / (0.12 * plume.shape.y), 2.0));
+    return 6.0 * shell * exp(-phase * 5.0);
+}
+
 @fragment
 fn fragmentMain(in: Varyings) -> @location(0) vec4f {
     let ray = viewRay(in.position.xy);
@@ -97,7 +110,7 @@ fn fragmentMain(in: Varyings) -> @location(0) vec4f {
         let diamonds = 1.0 + 0.8 * pow(sin(along / plume.light.y * 3.14159), 8.0) * exp(-along / (plume.light.y * 6.0));
         let flicker = 1.0 + 0.05 * sin(plume.time.y * 61.0 + along * 0.7);
         let kelvin = plume.colour.w * (0.35 + 0.65 * exp(-along / (plume.light.x * 1.5)));
-        light += blackbodyColour(kelvin) * plume.colour.rgb * core * fade * diamonds * flicker * ds;
+        light += blackbodyColour(kelvin) * plume.colour.rgb * core * fade * diamonds * flicker * burst(along) * ds;
     }
     let radiance = light * plume.light.w * plume.light.z / max(plume.shape.z, 1.0);
     return vec4f(preExpose(radiance), 0.0);

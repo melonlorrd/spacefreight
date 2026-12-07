@@ -55,8 +55,9 @@ const HOLD_RESPONSE = 60;
 const PATH_RESPONSE = 10;
 const PATH_TAU = 120;
 const MU_SUN = 1.32712440041e20;
-/** Commands under this share of the RCS's push are flown on RCS alone, without turning. */
+/** Commands under this share of the RCS's push, and under this many m/s², are flown on RCS alone, without turning. */
 const QUIET_SHARE = 0.5;
+const QUIET_LIMIT = 0.01;
 /** The drive joins in only with the nose this close to the command, as a cosine (about 10°). */
 const DRIVE_ALIGNMENT = Math.cos((10 * Math.PI) / 180);
 /** Above this warp the ship's attitude is set straight onto its aim; matches ROTATION_WARP in game.js. */
@@ -327,7 +328,9 @@ export function flyAcceleration(game, total, aim = null) {
     // small, wandering pull costs more than the push itself. Not for a weak drive (the ion hauler, whose RCS pushes
     // harder than its drive): its few tonnes of RCS gas would be gone in hours, so everything goes on the drive.
     const weakDrive = maxAcceleration(ship) < rcs;
-    if (!weakDrive && size <= QUIET_SHARE * rcs && aimSize <= QUIET_SHARE * rcs) {
+    // The share of RCS, but never more than the tug's: RCS translation costs gas in proportion to the ship's mass.
+    const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT);
+    if (!weakDrive && size <= quiet && aimSize <= quiet) {
         ship.hold = 'kill';
         ship.throttle = 0;
         return rotateInverse([0, 0, 0], ship.attitude, total).map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));

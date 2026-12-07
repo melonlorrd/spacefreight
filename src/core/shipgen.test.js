@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
+import {CLASS_IDS, SHIP_CLASSES} from './drives.js';
 import {firingJets, rcsNozzles, shipMesh} from './shipgen.js';
 
 test('RCS jets fire the way the command pushes', async (t) => {
@@ -32,8 +33,8 @@ test('RCS jets fire the way the command pushes', async (t) => {
     });
 });
 
-test('hulls are whole: every index in range, normals unit length', () => {
-    for (const id of /** @type {const} */ (['tug', 'hauler', 'torch'])) {
+test('hulls are whole: every index in range, normals unit length, and as long as their class', () => {
+    for (const id of CLASS_IDS) {
         const mesh = shipMesh(id, ['pods', 'radiators', 'tanks']);
         const vertices = mesh.positions.length / 3;
         assert.ok(
@@ -45,5 +46,15 @@ test('hulls are whole: every index in range, normals unit length', () => {
             assert.ok(Math.abs(l - 1) < 1e-3, `${id} normal ${v} has length ${l}`);
         }
         assert.equal(rcsNozzles(id).length, 32);
+        // The tail (nozzle exit or feet) at -L/2, nothing beyond either end: contact and the camera use the class length.
+        let low = Infinity;
+        let high = -Infinity;
+        for (let v = 0; v < vertices; v++) {
+            low = Math.min(low, mesh.positions[3 * v + 2]);
+            high = Math.max(high, mesh.positions[3 * v + 2]);
+        }
+        const half = SHIP_CLASSES[id].length / 2;
+        assert.ok(Math.abs(low + half) < 0.6, `${id} tail at ${low}, class says ${-half}`);
+        assert.ok(high <= half + 0.1, `${id} nose at ${high}, class says ${half}`);
     }
 });

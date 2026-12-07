@@ -1,6 +1,8 @@
 // Procedural ship geometry: a tall ship built from lathed sections, radiator fins, RCS quads and landing legs.
 // Body frame: +z is the nose and the thrust direction, so decks stack along z. Units are metres.
 
+import {SHIP_CLASSES} from './drives.js';
+
 /**
  * @typedef {{positions: Float32Array<ArrayBuffer>, normals: Float32Array<ArrayBuffer>, materials: Float32Array<ArrayBuffer>,
  *   wires: Float32Array<ArrayBuffer>, indices: Uint32Array<ArrayBuffer>}} Mesh
@@ -12,6 +14,8 @@ export const MATERIAL = {hull: 0, dark: 1, metal: 2, radiator: 3, port: 4, liver
 export const INTERIOR = 8;
 
 const SEGMENTS = 72;
+/** Each class's hull. */
+const HULLS = {tug: tugMesh, hauler: haulerMesh, torch: torchShipMesh, clipper: clipperMesh, runner: runnerMesh, pulse: pulseMesh};
 
 /** Where each class's RCS quads sit: radius and height on the hull, pod size and the first quad's angle. */
 const RCS_QUADS = {
@@ -26,6 +30,18 @@ const RCS_QUADS = {
     torch: [
         {r: 4.9, z: -20.4, size: 0.65, offset: Math.PI / 4},
         {r: 4.0, z: 27.6, size: 0.55, offset: 0},
+    ],
+    clipper: [
+        {r: 4.8, z: -12.0, size: 0.5, offset: Math.PI / 4},
+        {r: 3.2, z: 26.0, size: 0.45, offset: 0},
+    ],
+    runner: [
+        {r: 5.4, z: -8.0, size: 0.6, offset: Math.PI / 4},
+        {r: 3.4, z: 40.0, size: 0.5, offset: 0},
+    ],
+    pulse: [
+        {r: 7.2, z: 9.0, size: 0.9, offset: Math.PI / 4},
+        {r: 5.2, z: 26.0, size: 0.7, offset: 0},
     ],
 };
 
@@ -131,7 +147,7 @@ export function firingJets(classId, firing) {
  * @returns {Mesh}
  */
 export function shipMesh(classId, upgrades = []) {
-    const base = classId === 'tug' ? tugMesh() : classId === 'hauler' ? haulerMesh() : torchShipMesh();
+    const base = HULLS[classId]();
     if (upgrades.length === 0) {
         return base;
     }
@@ -146,8 +162,7 @@ export function shipMesh(classId, upgrades = []) {
  */
 function upgradeParts(classId, upgrades) {
     const b = builder();
-    const length = classId === 'tug' ? 30 : classId === 'hauler' ? 120 : 70;
-    const radius = classId === 'tug' ? 4 : classId === 'hauler' ? 3 : 5;
+    const {length, radius} = SHIP_CLASSES[classId];
     if (upgrades.includes('pods')) {
         // Extra cargo pods clamped outboard, between the radiators.
         for (let k = 0; k < 4; k++) {
@@ -1275,6 +1290,309 @@ export function torchShipMesh() {
         rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
     }
     legs(b, {hip: [3.4, -22.2], brace: [3.4, -28.5], knee: [6.6, -30], foot: [7.3, -35]}, 0.24);
+    return b.build();
+}
+
+/**
+ * The thermal clipper, 65 m: a solid-core nuclear thermal ship. Three engines with their reactors at the tail, a
+ * shadow shield, then a spine carrying two big foil-wrapped hydrogen tanks (hydrogen is bulky), cargo racks and the
+ * crew module in the nose, as far from the reactors as the ship allows.
+ * @returns {Mesh}
+ */
+export function clipperMesh() {
+    const b = builder();
+    for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
+        const c = [Math.cos(a) * 1.9, Math.sin(a) * 1.9];
+        b.lathe(capsuleProfile(0.85, -27.4, -24.2), MATERIAL.metal, c, true);
+        b.lathe(
+            [
+                [0.4, -27.4],
+                [0.5, -28.0],
+                [0.9, -29.8],
+                [1.3, -32.5],
+            ],
+            MATERIAL.dark,
+            c,
+            true,
+        );
+    }
+    b.lathe(
+        rounded(
+            [
+                [1.2, -25.0],
+                [3.4, -23.6],
+                [3.5, -23.0],
+            ],
+            0.2,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.lathe(
+        [
+            [0.6, -22.9],
+            [3.6, -22.4],
+            [3.6, -22.0],
+            [0.6, -21.8],
+        ],
+        MATERIAL.dark,
+        [0, 0],
+        true,
+    );
+    b.truss(-21.8, 12.5, 1.2, 0.1, 10, MATERIAL.metal);
+    for (const angle of [0, Math.PI]) {
+        b.fin(angle, 1.3, 6.5, -21.0, -16.5, 0.08, MATERIAL.radiator);
+    }
+    b.lathe(capsuleProfile(4.6, -16.0, -2.4), MATERIAL.foil, [0, 0], true);
+    b.lathe(capsuleProfile(4.6, -1.6, 10.8), MATERIAL.hull, [0, 0], true);
+    b.lathe(
+        [
+            [4.62, 3.6],
+            [4.62, 4.6],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        b.roundedBox([Math.cos(a) * 2.4, Math.sin(a) * 2.4, 15.5], [2.2, 2.2, 5.0], 0.3, a, k % 2 ? MATERIAL.livery : MATERIAL.metal);
+    }
+    b.lathe(
+        rounded(
+            [
+                [1.0, 18.4],
+                [3.0, 19.2],
+                [3.2, 20.4],
+                [3.2, 28.6],
+                [2.4, 30.6],
+                [1.0, 31.6],
+            ],
+            0.5,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
+    ports(b, 3.05, 28.2, 6, -Math.PI / 3, Math.PI / 3);
+    ports(b, 3.2, 24.0, 4, Math.PI * 0.75, Math.PI * 1.25);
+    b.lathe(
+        rounded(
+            [
+                [0.9, 31.5],
+                [0.9, 32.2],
+                [1.1, 32.3],
+                [1.1, 32.5],
+            ],
+            0.06,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.tube([0, 2.8, 29.0], [0, 4.0, 31.4], 0.05, MATERIAL.metal);
+    for (const quad of RCS_QUADS.clipper) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
+    legs(b, {hip: [4.4, -15.0], brace: [3.2, -21.0], knee: [6.6, -26.0], foot: [7.4, -32.5]}, 0.2);
+    return b.build();
+}
+
+/**
+ * The gas-core runner, 90 m: an open-cycle gas-core nuclear ship. At the tail the reactor's pressure vessel, wrapped in
+ * field coils, over a short nozzle; a shadow shield; then the longest radiator wings in the fleet (the plasma's heat
+ * must go somewhere), hydrogen tanks, a ring of cargo containers and the crew module.
+ * @returns {Mesh}
+ */
+export function runnerMesh() {
+    const b = builder();
+    b.lathe(
+        [
+            [1.2, -38.0],
+            [1.6, -39.4],
+            [2.4, -42.0],
+            [3.2, -45.0],
+        ],
+        MATERIAL.dark,
+        [0, 0],
+        true,
+    );
+    b.lathe(sphereProfile(3.6, -34.2), MATERIAL.metal, [0, 0], true);
+    for (const z of [-36.2, -34.2, -32.2]) {
+        b.torus(3.9, 0.3, z, MATERIAL.livery);
+    }
+    for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        b.tube([Math.cos(a) * 3.4, Math.sin(a) * 3.4, -36.8], [Math.cos(a) * 1.4, Math.sin(a) * 1.4, -29.6], 0.12, MATERIAL.dark);
+    }
+    b.lathe(
+        [
+            [0.8, -29.6],
+            [4.6, -29.0],
+            [4.6, -28.6],
+            [0.8, -28.4],
+        ],
+        MATERIAL.dark,
+        [0, 0],
+        true,
+    );
+    b.truss(-28.4, 29.0, 1.5, 0.12, 14, MATERIAL.metal);
+    for (const angle of [0, Math.PI]) {
+        b.fin(angle, 1.6, 22.0, -27.0, -12.0, 0.12, MATERIAL.radiator);
+    }
+    b.lathe(capsuleProfile(5.2, -11.0, 1.0), MATERIAL.foil, [0, 0], true);
+    b.lathe(capsuleProfile(5.2, 2.6, 15.0), MATERIAL.hull, [0, 0], true);
+    b.lathe(
+        [
+            [5.22, 8.2],
+            [5.22, 9.4],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        b.roundedBox([Math.cos(a) * 3.6, Math.sin(a) * 3.6, 22.5], [2.6, 2.6, 8.0], 0.35, a, k % 2 ? MATERIAL.livery : MATERIAL.metal);
+    }
+    b.lathe(
+        rounded(
+            [
+                [1.2, 29.0],
+                [3.2, 30.0],
+                [3.4, 31.4],
+                [3.4, 41.0],
+                [2.6, 43.4],
+                [1.1, 44.4],
+            ],
+            0.5,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
+    ports(b, 3.25, 40.4, 6, -Math.PI / 3, Math.PI / 3);
+    ports(b, 3.4, 35.0, 5, Math.PI * 0.7, Math.PI * 1.3);
+    b.lathe(
+        rounded(
+            [
+                [1.0, 44.3],
+                [1.0, 44.8],
+                [1.2, 44.9],
+                [1.2, 45.0],
+            ],
+            0.05,
+        ),
+        MATERIAL.metal,
+        [0, 0],
+        true,
+    );
+    b.lathe(dishProfile(1.6, 38.0), MATERIAL.hull, [0, 4.6]);
+    for (const quad of RCS_QUADS.runner) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
+    legs(b, {hip: [5.0, -10.0], brace: [4.0, -24.0], knee: [8.2, -36.0], foot: [9.2, -45.0]}, 0.26);
+    return b.build();
+}
+
+/**
+ * The pulse freighter, 60 m: a nuclear pulse ship. A 24 m pusher plate at the tail, six primary shock absorbers to a
+ * ring and three secondary struts to the thrust platform, the magazine of pulse units with its feed tube to the
+ * plate's centre, a broad cargo hold, and the crew deck forward.
+ * @returns {Mesh}
+ */
+export function pulseMesh() {
+    const b = builder();
+    b.lathe(
+        [
+            [0.6, -29.0],
+            [6.0, -29.5],
+            [12.0, -30.0],
+            [12.0, -29.4],
+            [6.0, -28.8],
+            [0.6, -28.2],
+        ],
+        MATERIAL.dark,
+        [0, 0],
+        true,
+    );
+    b.torus(11.8, 0.25, -29.6, MATERIAL.metal);
+    for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const foot = [Math.cos(a) * 7.0, Math.sin(a) * 7.0];
+        b.tube([foot[0], foot[1], -28.4], [foot[0], foot[1], -24.0], 0.75, MATERIAL.metal);
+        b.tube([foot[0], foot[1], -24.0], [foot[0], foot[1], -22.4], 0.5, MATERIAL.livery);
+    }
+    b.torus(7.0, 0.8, -22.0, MATERIAL.metal);
+    for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
+        b.tube([Math.cos(a) * 7.0, Math.sin(a) * 7.0, -21.4], [Math.cos(a) * 4.4, Math.sin(a) * 4.4, -17.8], 0.5, MATERIAL.dark);
+    }
+    b.lathe(cylinderProfile(5.2, -18.0, -16.0), MATERIAL.metal, [0, 0]);
+    b.tube([0, 0, -28.2], [0, 0, -16.0], 0.5, MATERIAL.dark);
+    b.lathe(cylinderProfile(4.6, -16.0, 2.0), MATERIAL.dark, [0, 0]);
+    for (let z = -14; z < 2; z += 3) {
+        b.torus(4.65, 0.12, z, MATERIAL.metal);
+    }
+    b.lathe(
+        rounded(
+            [
+                [4.8, 2.0],
+                [7.0, 3.0],
+                [7.0, 17.0],
+                [5.2, 18.4],
+            ],
+            0.6,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
+    b.lathe(
+        [
+            [7.02, 6.0],
+            [7.02, 7.4],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    b.lathe(
+        [
+            [7.02, 12.6],
+            [7.02, 13.4],
+        ],
+        MATERIAL.livery,
+        [0, 0],
+        true,
+    );
+    b.lathe(
+        rounded(
+            [
+                [1.4, 18.4],
+                [4.8, 19.4],
+                [5.0, 21.0],
+                [5.0, 27.4],
+                [3.6, 29.2],
+                [1.4, 30.0],
+            ],
+            0.6,
+        ),
+        MATERIAL.hull,
+        [0, 0],
+        true,
+    );
+    ports(b, 4.85, 26.6, 8, -Math.PI / 3, Math.PI / 3);
+    ports(b, 5.0, 23.0, 6, Math.PI * 0.7, Math.PI * 1.3);
+    for (const angle of [Math.PI / 2, (3 * Math.PI) / 2]) {
+        b.fin(angle, 7.0, 12.0, 4.0, 14.0, 0.1, MATERIAL.radiator);
+    }
+    for (const quad of RCS_QUADS.pulse) {
+        rcsQuads(b, quad.r, quad.z, quad.size, quad.offset);
+    }
+    legs(b, {hip: [6.8, 4.0], brace: [5.0, -14.0], knee: [12.4, -20.0], foot: [13.4, -30.0]}, 0.4);
     return b.build();
 }
 

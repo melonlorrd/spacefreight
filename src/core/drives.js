@@ -1,4 +1,4 @@
-// The three ship classes: drive physics and the mass budget each starts with. Numbers follow docs/ships.md.
+// The six ship classes: drive physics and the mass budget each starts with. Numbers follow docs/ships.md.
 
 /**
  * @typedef {import('../types.js').ShipClass} ShipClass
@@ -81,9 +81,89 @@ export const SHIP_CLASSES = {
         radiatorArea: 3000,
         heatCapacity: 2e8,
     },
+    clipper: {
+        id: 'clipper',
+        name: 'Thermal clipper',
+        drive: 'thermal',
+        // Solid-core nuclear thermal on hydrogen at Isp 900 s, the NERVA flight-design goal (Koenig 1986, LA-10062-H);
+        // three engines of the NERVA-2 class, 334 kN each.
+        exhaustVelocity: 8830,
+        thrust: 1e6,
+        dryMass: 80_000,
+        reactionMass: 260_000,
+        fusionFuel: 0,
+        rcsGas: 9000,
+        cargoCapacity: 150_000,
+        length: 65,
+        radius: 5,
+        // RCS scaled to the moment of inertia, five times the tug's, so turning costs what it does on the torch.
+        rcsForce: 16_000,
+        crew: 4,
+        // Stores for a Hohmann-class crossing to Mars and back (about 260 days each way).
+        lifeSupportDays: 600,
+        // Hydrogen carries the core's heat away; neutron and gamma heating of the structure is a small share.
+        wasteFraction: 5e-4,
+        hotelPower: 200e3,
+        hullArea: 1500,
+        radiatorArea: 400,
+        heatCapacity: 6e7,
+    },
+    runner: {
+        id: 'runner',
+        name: 'Gas-core runner',
+        drive: 'gascore',
+        // Open-cycle gas core at Isp 3,000 s, the upper end of the NASA Lewis studies (Ragsdale 1971, NASA TM X-67823).
+        exhaustVelocity: 29_400,
+        thrust: 400e3,
+        dryMass: 200_000,
+        reactionMass: 300_000,
+        fusionFuel: 0,
+        rcsGas: 16_000,
+        cargoCapacity: 250_000,
+        length: 90,
+        radius: 6,
+        // RCS scaled to the moment of inertia, about the torch's.
+        rcsForce: 24_000,
+        crew: 5,
+        lifeSupportDays: 240,
+        // The uranium plasma's radiation that the walls and moderator absorb: 47 MW at full thrust (docs/physics.md).
+        wasteFraction: 0.008,
+        hotelPower: 800e3,
+        hullArea: 3000,
+        radiatorArea: 3500,
+        heatCapacity: 1.5e8,
+    },
+    pulse: {
+        id: 'pulse',
+        name: 'Pulse freighter',
+        drive: 'pulse',
+        // Nuclear pulse at an effective Isp of 2,000 s, the low end of General Atomics' Orion studies (Dyson 2002).
+        exhaustVelocity: 20_000,
+        thrust: 8e6,
+        dryMass: 800_000,
+        reactionMass: 1_200_000,
+        fusionFuel: 0,
+        rcsGas: 40_000,
+        cargoCapacity: 1_000_000,
+        length: 60,
+        radius: 12,
+        // RCS scaled to the moment of inertia, nearly three times the torch's.
+        rcsForce: 60_000,
+        crew: 8,
+        lifeSupportDays: 300,
+        // The blasts are outside the ship; only the plate's ablation and the absorbers' friction heat it.
+        wasteFraction: 1e-5,
+        hotelPower: 600e3,
+        hullArea: 6000,
+        radiatorArea: 500,
+        heatCapacity: 5e8,
+    },
 };
 
-export const CLASS_ORDER = /** @type {ShipClassId[]} */ (['torch', 'tug', 'hauler']);
+/** Every class, in the order the shipyard and the berth list them. */
+export const CLASS_IDS = /** @type {ShipClassId[]} */ (['tug', 'hauler', 'torch', 'clipper', 'runner', 'pulse']);
+
+export const CLASS_ORDER = /** @type {ShipClassId[]} */ (['torch', 'tug', 'hauler', 'clipper', 'runner', 'pulse']);
 
 /**
  * Jet power at a thrust: P = F v_e / 2.
@@ -131,6 +211,9 @@ export const WEAPONS = {
     tug: {missiles: 2, slugs: 0, turrets: 1},
     hauler: {missiles: 0, slugs: 0, turrets: 2},
     torch: {missiles: 8, slugs: 60, turrets: 2},
+    clipper: {missiles: 2, slugs: 0, turrets: 1},
+    runner: {missiles: 4, slugs: 20, turrets: 2},
+    pulse: {missiles: 0, slugs: 0, turrets: 3},
 };
 /** Defence-gun rounds every ship carries. */
 export const PD_ROUNDS = 6000;

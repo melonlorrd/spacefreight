@@ -39,11 +39,12 @@ test('the autopilot panel shows the acceleration the drive can give: the limit f
     const cases = [
         ['torch', 'torch', /^0\.3 g \/ FASTEST$/],
         ['hauler', 'hauler', /^0\.08 milli-g \/ FASTEST$/],
+        ['runner', 'runner', /^0\.08 g \/ FASTEST$/],
     ];
     for (const [name, shipClass, want] of cases) {
         await t.test(String(name), () => {
             const game = createGame();
-            for (let i = 0; i < 4 && game.shipClass !== shipClass; i++) {
+            for (let i = 0; i < 8 && game.shipClass !== shipClass; i++) {
                 stepGame(game, noControls({cycleClass: true}), 1 / 60);
             }
             stepGame(game, noControls({start: 'earth'}), 1 / 60);

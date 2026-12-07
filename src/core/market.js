@@ -13,7 +13,7 @@ import {SECONDS_PER_DAY} from './units.js';
  */
 
 /** Reaction mass per kg by drive (methalox, argon, water), helium-3 fuel per kg, RCS bipropellant per kg. */
-const PROPELLANT_PRICE = {chemical: 0.4, ion: 2, fusion: 0.12};
+const PROPELLANT_PRICE = {chemical: 0.4, ion: 2, fusion: 0.12, thermal: 1, gascore: 1.5, pulse: 1.2};
 const HELIUM_PRICE = 200;
 const RCS_PRICE = 10;
 /** Life support per crew-day. */
@@ -66,7 +66,14 @@ export function fullLoad(ship) {
 }
 
 /** Ships the shipyard sells once the lease is paid off. */
-export const SHIP_PRICES = {tug: 15_000_000, hauler: 40_000_000, torch: 120_000_000};
+export const SHIP_PRICES = {
+    tug: 15_000_000,
+    hauler: 40_000_000,
+    torch: 120_000_000,
+    clipper: 35_000_000,
+    runner: 80_000_000,
+    pulse: 150_000_000,
+};
 
 /** @returns {Market} */
 export function createMarket() {

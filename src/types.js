@@ -136,11 +136,14 @@
  * How a station is built (docs/world.md, Stations).
  * @typedef {'yard' | 'twin' | 'tanks' | 'refinery' | 'drum' | 'tower' | 'outpost'} StationDesign
  *
- * @typedef {'tug' | 'hauler' | 'torch'} ShipClassId
+ * @typedef {'tug' | 'hauler' | 'torch' | 'clipper' | 'runner' | 'pulse'} ShipClassId
+ *
+ * How a drive makes thrust (docs/ships.md).
+ * @typedef {'chemical' | 'ion' | 'fusion' | 'thermal' | 'gascore' | 'pulse'} DriveKind
  *
  * A ship class: its drive and the mass budget and systems it is built with. Masses in kg, power in W, areas in m^2,
  * heat capacity in J/K. wasteFraction is the share of jet power that ends up as heat in the ship.
- * @typedef {{id: ShipClassId, name: string, drive: 'chemical' | 'ion' | 'fusion', exhaustVelocity: number,
+ * @typedef {{id: ShipClassId, name: string, drive: DriveKind, exhaustVelocity: number,
  *   thrust: number, dryMass: number, reactionMass: number, fusionFuel: number, rcsGas: number, cargoCapacity: number,
  *   length: number, radius: number, rcsForce: number, crew: number, lifeSupportDays: number, wasteFraction: number,
  *   hotelPower: number, hullArea: number, radiatorArea: number, heatCapacity: number}} ShipClass

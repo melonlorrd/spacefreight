@@ -7,7 +7,7 @@ import {leadPoint} from './combat.js';
 import {feetAltitude, surfaceVelocity} from './contact.js';
 import {describe} from './contracts.js';
 import {BLACKOUT_STRAIN} from './crew.js';
-import {PD_ROUNDS, SHIP_CLASSES} from './drives.js';
+import {CLASS_IDS, PD_ROUNDS, SHIP_CLASSES} from './drives.js';
 import {treeOf} from './ephemeris.js';
 import {BERTH_FEE, canSend, fleetPosition} from './fleet.js';
 import {BURN_WARP, RAILS_WARP, SHIP_LOSS_PENALTY, warpLimit} from './game.js';
@@ -668,7 +668,7 @@ function screenOf(game) {
             rows: [
                 {key: '1', text: 'Refuel and repair again', detail: 'free'},
                 {section: 'TAKE A DIFFERENT SHIP'},
-                .../** @type {const} */ (['tug', 'hauler', 'torch']).map((id, i) => ({
+                ...CLASS_IDS.map((id, i) => ({
                     key: String(i + 2),
                     text: SHIP_CLASSES[id].name,
                     detail: game.ship.classId === id ? 'flying now' : SHIP_CLASSES[id].drive,
@@ -695,7 +695,7 @@ function screenOf(game) {
         return {
             title: `${s.name.toUpperCase()}  ·  SHIPYARD`,
             subtitle: career.debt > 0 ? 'Pay off the lease before buying a ship' : `${career.credits.toLocaleString('en-US')} cr available`,
-            rows: /** @type {const} */ (['tug', 'hauler', 'torch']).map((id, i) => ({
+            rows: CLASS_IDS.map((id, i) => ({
                 key: String(i + 1),
                 text: SHIP_CLASSES[id].name,
                 detail: `${SHIP_PRICES[id].toLocaleString('en-US')} cr`,
@@ -1089,12 +1089,15 @@ function toneOf(fraction) {
 }
 
 /**
- * An acceleration in g, or in milli-g for a weak drive.
+ * An acceleration in g, to two places below a tenth of one, or in milli-g for a weak drive.
  * @param {number} metresPerSecond2
  */
 function formatAccel(metresPerSecond2) {
     const g = metresPerSecond2 / G0;
-    return g >= 0.095 ? `${g.toFixed(1)} g` : `${(g * 1000).toFixed(2)} milli-g`;
+    if (g >= 0.095) {
+        return `${g.toFixed(1)} g`;
+    }
+    return g >= 0.0095 ? `${g.toFixed(2)} g` : `${(g * 1000).toFixed(2)} milli-g`;
 }
 
 /** @param {number} kg */

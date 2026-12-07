@@ -3,6 +3,7 @@ import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
 import {postOffers} from './contracts.js';
+import {createStates, updateStates} from './ephemeris.js';
 import {createGame, stepGame} from './game.js';
 import {voyage} from './reach.js';
 
@@ -13,7 +14,7 @@ import {voyage} from './reach.js';
  */
 function boardFor(home, shipClass) {
     const game = createGame();
-    for (let i = 0; i < 4 && game.shipClass !== shipClass; i++) {
+    for (let i = 0; i < 6 && game.shipClass !== shipClass; i++) {
         stepGame(game, noControls({cycleClass: true}), 1 / 60);
     }
     stepGame(game, noControls({start: home}), 1 / 60);
@@ -33,6 +34,12 @@ test('every offer fits the ship flown: propellant, life support and a deadline i
         ['tug from Mars', 'mars', 'tug'],
         ['hauler from Earth', 'earth', 'hauler'],
         ['hauler from Mars', 'mars', 'hauler'],
+        ['clipper from Earth', 'earth', 'clipper'],
+        ['clipper from Mars', 'mars', 'clipper'],
+        ['runner from Earth', 'earth', 'runner'],
+        ['runner from Mars', 'mars', 'runner'],
+        ['pulse freighter from Earth', 'earth', 'pulse'],
+        ['pulse freighter from Mars', 'mars', 'pulse'],
     ];
     for (const [name, home, shipClass] of cases) {
         await t.test(name, () => {
@@ -70,4 +77,22 @@ test("estimates follow the drives: a torch hauls Earth to Mars; a tug cannot, no
     assert.ok(trips.torch.fits, JSON.stringify(trips));
     assert.ok(!trips.tug.fits, 'a chemical tug cannot cross to Mars in its 90 days');
     assert.ok(!trips.hauler.fits, "the autopilot spirals the hauler within a planet's system only");
+});
+
+test('the nuclear classes cross from Earth to Mars in a launch window, where the tug cannot', async (t) => {
+    const job = {kind: /** @type {const} */ ('haul'), client: 0, destination: 1, body: null, mass: 40_000, ore: null, wreck: null};
+    for (const shipClass of ['clipper', 'runner', 'pulse', 'tug']) {
+        await t.test(shipClass, () => {
+            const game = boardFor('earth', shipClass);
+            const start = game.time;
+            let fits = false;
+            // Seven months on from the start date, Earth and Mars line up for a crossing.
+            for (let day = 200; day <= 240 && !fits; day += 10) {
+                game.time = start + day * 86_400;
+                game.states = updateStates(game.bodies, game.time, createStates(game.bodies));
+                fits = voyage(game, game.ship, job).fits;
+            }
+            assert.equal(fits, shipClass !== 'tug');
+        });
+    }
 });

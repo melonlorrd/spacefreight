@@ -1,7 +1,7 @@
 // The WebGPU renderer: owns the GPU resources and records each frame's passes, from sky to tonemapped canvas.
 
 import {cockpitOffset} from '../core/camera.js';
-import {CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
+import {CLASS_IDS, CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
 import {shapeModel} from '../core/shapes.js';
 import {cockpitMesh, shipMesh, stationMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
@@ -465,9 +465,7 @@ export function createRenderer({device, context, format}, report) {
         layout: plumePipeline.getBindGroupLayout(1),
         entries: [{binding: 0, resource: {buffer: raiderPlumeBuffer}}],
     });
-    const trafficMeshes = Object.fromEntries(
-        /** @type {const} */ (['tug', 'hauler', 'torch']).map((id) => [id, uploadMesh(device, shipMesh(id))]),
-    );
+    const trafficMeshes = Object.fromEntries(CLASS_IDS.map((id) => [id, uploadMesh(device, shipMesh(id))]));
     const trafficBuffers = Array.from({length: MAX_TRAFFIC}, (_, i) => uniform(128, `traffic ${i}`));
     const trafficPlumeBuffers = Array.from({length: MAX_TRAFFIC}, (_, i) => uniform(PLUME_FLOATS * 4, `traffic plume ${i}`));
     const trafficGroups = trafficBuffers.map((buffer) =>

@@ -2,7 +2,7 @@
 // flying the lanes between stations. Every position is worked out from the time alone, so nothing is integrated or
 // saved; traffic is scenery that moves, and does not interact.
 
-import {SHIP_CLASSES} from './drives.js';
+import {CLASS_IDS, SHIP_CLASSES} from './drives.js';
 import {between} from './math/quat.js';
 import {hash3} from './noise.js';
 import {RING_RADIUS, STATIONS, stationState} from './stations.js';
@@ -35,7 +35,7 @@ const LANES = 12;
 const ORBIT_AU = [1, 1.524, 2.767, 2.362, 5.203, 9.537, 39.48];
 /** Holding ships drift round the station at this rate, rad/s. */
 const HOLD_RATE = 1e-4;
-const CLASSES = /** @type {const} */ (['tug', 'hauler', 'torch']);
+const CLASSES = CLASS_IDS;
 
 /**
  * Every traffic ship at the game's time.
@@ -53,7 +53,7 @@ export function trafficShips(game) {
         const across = unit(cross(Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], axis));
         const third = cross(axis, across);
         const pick = (/** @type {number} */ k) => ({
-            classId: CLASSES[Math.floor(hash3(s, k, 1, 41) * 3)],
+            classId: CLASSES[Math.floor(hash3(s, k, 1, 41) * CLASSES.length)],
             company: 1 + Math.floor(hash3(s, k, 2, 41) * (COMPANIES.length - 1)),
         });
         // Berthed at the hub's far end, nose out.
@@ -127,7 +127,7 @@ function laneShip(game, k) {
     const braking = into >= half;
     return {
         id: 1000 + k,
-        classId: CLASSES[Math.floor(hash3(k, 3, 7, 43) * 3)],
+        classId: CLASSES[Math.floor(hash3(k, 3, 7, 43) * CLASSES.length)],
         company: 1 + Math.floor(hash3(k, 4, 7, 43) * (COMPANIES.length - 1)),
         position: add(a, dir, s),
         velocity: dir.map((x) => x * speed),
