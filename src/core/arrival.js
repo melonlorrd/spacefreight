@@ -325,8 +325,8 @@ export function flyAcceleration(game, total, aim = null) {
     const rcs = rcsAcceleration(ship);
     const aimSize = aim ? Math.hypot(aim[0], aim[1], aim[2]) : 0;
     // A small command, steady part and all, goes on RCS with the nose held still: turning a big ship to follow a
-    // small, wandering pull costs more than the push itself. Not for a weak drive (the ion hauler, whose RCS pushes
-    // harder than its drive): its few tonnes of RCS gas would be gone in hours, so everything goes on the drive.
+    // small, wandering pull costs more than the push itself. Not for a drive weaker than the ship's own RCS: its few
+    // tonnes of RCS gas would be gone in hours, so everything goes on the drive.
     const weakDrive = maxAcceleration(ship) < rcs;
     // The share of RCS, but never more than the tug's: RCS translation costs gas in proportion to the ship's mass.
     const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT);

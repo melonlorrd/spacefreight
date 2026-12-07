@@ -142,7 +142,9 @@ I·ω̇ + ω × (I·ω) = τ
 - Rocket equation: Δv = v_e · ln(m₀ / m_f), with mass flow ṁ = F / v_e. m_f keeps everything aboard except the reaction mass.
 - Jet power: P_jet = ½ · F · v_e = ½ · ṁ · v_e². This is why high exhaust velocity needs enormous power.
 - Burns reduce mass continuously during integration, so acceleration rises as reaction mass burns off, F / m(t).
-- Fusion fuel: the torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu). Each kilogram of reaction mass expelled carries ½·v_e² = 1.25e13 J, so the fuel used is about 3.5% of the reaction mass. With no fuel the drive gives no thrust.
+- Fusion fuel: each kilogram of reaction mass expelled carries ½·v_e², fed by fusion at the fuel's energy reaching the jet. With no fuel the drive gives no thrust.
+    - The torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu), every product charged. At 5,000 km/s, ½·v_e² = 1.25e13 J/kg, so the fuel is about 3.5% of the reaction mass.
+    - The freighter burns deuterium alone, at 5.81e13 J/kg reaching the jet (below). At 300 km/s, ½·v_e² = 4.5e10 J/kg, so the fuel is about 0.08% of the reaction mass.
 - Drive figures per class are in [ships.md](ships.md).
 
 ### The fusion torch
@@ -158,12 +160,14 @@ A solid-core reactor heats liquid hydrogen to about 2,700 K and expands it throu
 - Bend: the reactor's own fuel burn-up (grams of uranium an hour) is not tracked; only hydrogen is a consumable.
 - About 0.05% of jet power is lost into the structure as waste heat, 2 MW at full thrust.
 
-### Gas-core nuclear
+### D–D fusion
 
-In an open-cycle gas core, fissioning uranium is held as a plasma in a hydrogen vortex, and the hydrogen flowing round it is heated by radiation rather than through a solid wall, so it can be far hotter. NASA Lewis studies put the Isp at 1,500 to 3,000 s or more (Ragsdale 1971, NASA TM X-67823); the runner flies at 3,000 s (v_e 29.4 km/s) and 400 kN.
+Deuterium fuses with itself by two branches of nearly equal rate: D + D → T (1.01 MeV) + p (3.02 MeV), and D + D → He-3 (0.82 MeV) + n (2.45 MeV) (Bosch and Hale 1992, Nuclear Fusion 32, 611). On average 3.65 MeV a reaction, 8.74e13 J per kilogram of deuterium.
 
-- About 0.8% of jet power reaches the hull as waste heat, 47 MW at full thrust: radiation absorbed by the walls and moderator. Hull alone it climbs past 700 K; with radiators out it holds near 560 K.
-- Bend: no one has contained such a plasma at flight power. Uranium carried off with the exhaust (a percent or less of the hydrogen flow in the studies) is not tracked.
+- The neutron carries 2.45 MeV in half the reactions: 34% of the energy, which no magnetic field can turn. The other 66%, in charged particles, heats the exhaust: 5.81e13 J/kg reaches the jet.
+- The neutrons are stopped in a shield and their heat rejected by the drive's own radiators at about 1,500 K. At full thrust (15 GW of jet) that is 7.6 GW, needing about 15,600 m² of radiator counting both faces (εσT⁴ with ε = 0.85). These radiators belong to the drive; the hull's heat budget (below) sees only a small share of the losses.
+- Deuterium is one hydrogen atom in 6,400 in ordinary water (VSMOW, 155.76 ppm), so the freighter refuels wherever water is sold.
+- Bend: as for the torch, all charged-particle power is taken to reach the jet, and the tritium and He-3 that the reactions breed are not burned. A real nozzle would lose tens of percent more to the radiators; burning the bred fuel would add up to a third more energy.
 
 ### Nuclear pulse
 
@@ -284,7 +288,7 @@ Lambert guidance (economy plans, and trips inside a planet's system):
 
 Weak drives:
 
-- If r_g would lie beyond half the sphere of influence, the drive is too weak to capture by gate and descent. The ion hauler at Mars is an example: 0.08 milli-g against Mars's pull.
+- If r_g would lie beyond half the sphere of influence, the drive is too weak to capture by gate and descent. The fusion freighter deep in a well is an example: at 0.005 g it pushes with under a tenth of the pull inside about 28,500 km of Earth and 9,400 km of Mars.
 - Such drives spiral instead (below).
 
 Before engaging:
@@ -298,19 +302,20 @@ Bodies in the way:
 - A pass closer than a clearance (1.5 radii plus any atmosphere, at least 200 km above the surface) within the time to go is a threat. The nearest threat in time is steered round: a push across the line of sight, away from the body, sized to move the closest approach out to the clearance in the time left, 2·(clearance − miss) / t², added to the cruise's command.
 - This bends the path round the body; it does not plan a new route. The Yard-to-rock trip that passed through the Moon now clears it.
 
-Low-thrust spirals (the ion hauler):
+Low-thrust spirals (the fusion freighter deep in a well):
 
 - A drive under a tenth of the planet's pull where it works cannot fly the gate and descent or the Lambert arc. It spirals instead, by tangential thrust (Edelbaum 1961): prograde raises the orbit, retrograde lowers it, and between circular orbits it costs |v₁ − v₂|.
 - The law: velocity-to-be-gained toward the circular speed at the ship's own radius, along its motion (which keeps the orbit round), plus a radial drift toward a wanted radius r*, no faster than 80% of what the drive can climb at (dr/dt ≈ 2a·√(r³/μ)) and closing over six hours. The drive, weak as it is, flies the difference at full strength: mostly tangential thrust, as a spiral should.
 - To a target circling the planet (a moon's L-point, a station): r* = a_t·(1 − k·θ), with a_t the target's radius, θ the angle the target leads the ship by, and k = 0.2 per radian, clamped to ±5%. A lagging ship drops to a lower, faster orbit and gains, a leading one rises and falls back; as θ closes, r* returns to a_t. Within 20 km (or two standoffs) and 0.5% of the radius, the trim takes over.
 - To the planet itself: r* is the parking radius, and the ship is in orbit once captured near circular (eccentricity under 0.05).
 - The spiral flies in the target's orbital plane (a moon's is tilted from a station's), pulling the position into it gently; a weak drive changes plane as it goes.
-- Beside a small moon, a weak drive holds not at its L-point but on the moon's own orbit, three Hill radii ahead of or behind it, on the side it approaches from. There the moon's pull (0.3 mm/s² at Phobos) is under the hauler's thrust, and an approach along the orbit never crosses the moon; at the L-point, on the line to the planet, the approach would skim it.
+- Beside a small moon, a weak drive holds not at its L-point but on the moon's own orbit, three Hill radii ahead of or behind it, on the side it approaches from. There the moon's pull (0.3 mm/s² at Phobos) is under the freighter's thrust, and an approach along the orbit never crosses the moon; at the L-point, on the line to the planet, the approach would skim it.
 - The spiral hands over to the trim only when the ship could stop in the distance left (v² < a·d).
-- Close to a moon, what moves a ship relative to it grows as n²·L (n the moon's orbital rate, L the distance): the tide and the coupling of the orbit (Clohessy and Wiltshire 1960). A weak drive can only manoeuvre there if it pushes harder than that at the hold distance. Deimos, with a 30-hour orbit, asks 0.14 mm/s² at 64 km, under the hauler's 0.78; Phobos, with 7.6 hours, asks 2.6 mm/s² at 50 km, more than three times it. The autopilot declines a weak drive at such a moon, with the reason, and the contract board does not offer the job.
+- Close to a moon, what moves a ship relative to it grows as n²·L (n the moon's orbital rate, L the distance): the tide and the coupling of the orbit (Clohessy and Wiltshire 1960). A weak drive can only manoeuvre there if it pushes harder than that at the hold distance. Deimos, with a 30-hour orbit, asks 0.14 mm/s² at 64 km; Phobos, with 7.6 hours, asks 2.6 mm/s² at 50 km. The freighter's 49 mm/s² covers both. The autopilot declines a drive too weak for such a moon, with the reason, and the contract board does not offer the job.
 - Leaving a planet: the prograde departure burn is already a spiral at low thrust.
-- Between planets: not flown. Leaving one planet's well and entering another's at 0.08 milli-g takes low-thrust trajectory optimisation (thrust shaped over months to arrive matched, as Sims–Flanagan or Q-law methods do). Spiralling, Lambert arcs and straight-line braking were each tried and fail: the ship arrives at a planet's well kilometres per second too fast to shed in the day or two it takes to fall in. The autopilot declines such a trip with the reason, and the board offers the hauler only work inside a planet's system.
-- With 0.08 milli-g, the spiral from Hall Dock down into Mars orbit takes about 40 days, and out to Deimos about 11, under warp: minutes of real time.
+- Between planets, a weak drive flies in legs. It leaves by the prograde departure burn, cruises between the planets like any other drive (at 0.005 g the freighter pushes eight times harder than the Sun pulls at 1 AU), and arrives at a station or high point in the target planet's system. A target deep in the well is a second leg, which spirals down. Engaged on such a target from outside its system, the autopilot declines with the reason and names the second leg.
+- A drive far weaker than the freighter's, under about 1 milli-g, could not shed the speed it arrives with in the day or two it takes to fall in; it would need low-thrust trajectory optimisation (thrust shaped over months, as Sims–Flanagan or Q-law methods do), which the autopilot does not do. No class is that weak.
+- At 0.005 g, the spiral from Hall Dock down into Mars orbit takes about half a day.
 
 Known limits:
 
@@ -372,7 +377,7 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 - Examples:
     - A black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K.
     - The torch at full thrust makes 20 MW of waste heat plus a 2 MW hotel load. That settles near 660 K with radiators stowed and 480 K with them out, so hard burns want the radiators.
-    - The hauler's ion drive turns 40% of its electrical power into heat. That is why it carries 9,000 m² of radiator.
+    - The freighter's neutron heat, 7.6 GW at full thrust, goes to the drive's own radiators at about 1,500 K, not into the hull (see D–D fusion).
 
 ## Crew g-load
 

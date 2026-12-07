@@ -109,7 +109,7 @@ export function createRenderer({device, context, format}, report) {
         return mesh;
     };
     const stationMeshes = STATIONS.map((station, i) => uploadMesh(device, stationMesh(station.design, RING_RADIUS[i])));
-    const hulkMesh = uploadMesh(device, shipMesh('hauler'));
+    const hulkMesh = uploadMesh(device, shipMesh('freighter'));
     const trafficMeshes = Object.fromEntries(CLASS_IDS.map((id) => [id, uploadMesh(device, shipMesh(id))]));
     const cockpits = Object.fromEntries(
         CLASS_ORDER.map((id) => {

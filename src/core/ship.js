@@ -105,7 +105,7 @@ export function massOf(ship) {
  */
 export function availableThrust(ship) {
     const cls = SHIP_CLASSES[ship.classId];
-    if (ship.reactionMass <= 0 || (cls.drive === 'fusion' && ship.fusionFuel <= 0)) {
+    if (ship.reactionMass <= 0 || (cls.fuelEnergy > 0 && ship.fusionFuel <= 0)) {
         return 0;
     }
     return ship.thrust * ship.condition.drive;

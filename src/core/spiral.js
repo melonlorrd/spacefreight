@@ -1,5 +1,5 @@
-// Low-thrust spirals (docs/physics.md, Low-thrust spirals): a drive too weak for a planet's well, the ion hauler's,
-// changes its orbit there by tangential thrust (Edelbaum 1961), phasing onto its target as it goes.
+// Low-thrust spirals (docs/physics.md, Low-thrust spirals): a drive too weak for a planet's well, the fusion
+// freighter's deep in one, changes its orbit there by tangential thrust (Edelbaum 1961), phasing onto its target as it goes.
 
 import {dominantBody} from './gravity.js';
 import {elementsFromState} from './kepler.js';

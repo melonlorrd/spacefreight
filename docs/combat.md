@@ -41,7 +41,7 @@ Bend: the difference in gravity across the bubble (the tide) is left out. At 1 A
 | Weapon       | What it is                                                                                                                                        | Numbers                                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Defence guns | Two turrets of rapid-firing cannon (one on the tug), automatic. They fire at missiles inside 5 km.                                                | Kill chance 60% a second per turret against a missile closing at 2 km/s, falling as 2 km/s ÷ closing speed. 6,000 rounds. |
-| Missiles     | Guided, 400 kg, a solid drive at 15 g with 12 km/s of Δv, proportional navigation (N = 4). They hit inside 30 m and burn out to drift harmlessly. | Torch 8, tug 2, hauler none.                                                                                              |
+| Missiles     | Guided, 400 kg, a solid drive at 15 g with 12 km/s of Δv, proportional navigation (N = 4). They hit inside 30 m and burn out to drift harmlessly. | Torch 8, tug 2, clipper 2, freighter and pulse none.                                                                      |
 | Coilgun      | A spinal mass driver firing 2 kg slugs at 20 km/s along the nose.                                                                                 | Every 4 s, 60 slugs; 50 MJ of waste heat a shot; recoil 40 kN·s. Torch only, or fitted as an upgrade.                     |
 
 ## Damage
@@ -109,7 +109,7 @@ Ships are always around: berthed and holding at every station, and passing throu
     - a CONTACT panel: the raider's stance, range, closing speed and the damage it shows, missiles coming in with time to impact, and your missiles, slugs and defence rounds
     - the raider and its missiles in red, yours in amber
     - MISSILE INBOUND and UNDER ATTACK warnings
-- Rearming: refuelling at a station also rearms, at 150,000 cr a missile, 2,000 cr a slug and 5 cr a defence round. The tug and the hauler can have a coilgun fitted (6,000,000 cr, 60 slugs). In exploration, rearming is free like everything else.
+- Rearming: refuelling at a station also rearms, at 150,000 cr a missile, 2,000 cr a slug and 5 cr a defence round. Every class but the torch can have a coilgun fitted (6,000,000 cr, 60 slugs). In exploration, rearming is free like everything else.
 - Encounters are not saved. A raider still about when the game saves is gone on reload.
 - Looks:
     - the raider is drawn with the torch hull in dark red

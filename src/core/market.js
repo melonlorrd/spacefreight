@@ -12,9 +12,11 @@ import {SECONDS_PER_DAY} from './units.js';
  * @typedef {import('../types.js').Market} Market
  */
 
-/** Reaction mass per kg by drive (methalox, argon, water), helium-3 fuel per kg, RCS bipropellant per kg. */
-const PROPELLANT_PRICE = {chemical: 0.4, ion: 2, fusion: 0.12, thermal: 1, gascore: 1.5, pulse: 1.2};
+/** Reaction mass per kg by drive (methalox, water, liquid hydrogen, pulse units), fusion fuel per kg (helium-3 for the
+ * torch, deuterium for the freighter), RCS bipropellant per kg. */
+const PROPELLANT_PRICE = {chemical: 0.4, deuterium: 0.12, fusion: 0.12, thermal: 1, pulse: 1.2};
 const HELIUM_PRICE = 200;
+const DEUTERIUM_PRICE = 20;
 const RCS_PRICE = 10;
 /** Life support per crew-day. */
 const LIFE_PRICE = 3000;
@@ -68,10 +70,9 @@ export function fullLoad(ship) {
 /** Ships the shipyard sells once the lease is paid off. */
 export const SHIP_PRICES = {
     tug: 15_000_000,
-    hauler: 40_000_000,
+    freighter: 90_000_000,
     torch: 120_000_000,
     clipper: 35_000_000,
-    runner: 80_000_000,
     pulse: 150_000_000,
 };
 
@@ -158,7 +159,7 @@ export function refuelQuote(game, ship = game.ship) {
     };
     const cost = Math.round(
         reaction * PROPELLANT_PRICE[cls.drive] * station.fuel +
-            fuel * HELIUM_PRICE * station.helium +
+            fuel * (cls.drive === 'fusion' ? HELIUM_PRICE * station.helium : DEUTERIUM_PRICE * station.fuel) +
             rcs * RCS_PRICE +
             (life / SECONDS_PER_DAY) * cls.crew * LIFE_PRICE +
             arms.missiles * MISSILE_PRICE +

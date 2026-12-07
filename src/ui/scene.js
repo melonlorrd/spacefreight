@@ -148,18 +148,17 @@ export function shipUniforms(game, pose) {
 export {cameraPose};
 
 /** How each drive's jet looks: length and width in m, brightness, colour, shock spacing, and pulses a second (0 for
- * a steady jet). Hydrogen from a solid core at 2,700 K is faint; a gas core's exhaust, tens of thousands of kelvin, is
- * not; a pulse drive is a flash behind the plate each second. */
+ * a steady jet). Hydrogen from a solid core at 2,700 K is faint; the fusion plasmas, tens of thousands of kelvin, are
+ * not, the freighter's a thousandth of the torch's power; a pulse drive is a flash behind the plate each second. */
 const PLUMES = {
     fusion: {length: 700, radius: 2.6, spread: 0.03, decay: 110, diamonds: 22, radiance: 3e3, kelvin: 25_000, tint: [0.85, 0.92, 1.1]},
     chemical: {length: 90, radius: 2.4, spread: 0.16, decay: 18, diamonds: 4.5, radiance: 1.5e3, kelvin: 3300, tint: [1, 0.9, 0.8]},
-    ion: {length: 90, radius: 0.9, spread: 0.02, decay: 45, diamonds: 1e6, radiance: 60, kelvin: 12_000, tint: [0.6, 0.35, 1.2]},
+    deuterium: {length: 400, radius: 1.6, spread: 0.02, decay: 90, diamonds: 1e6, radiance: 600, kelvin: 20_000, tint: [0.85, 0.9, 1.15]},
     thermal: {length: 120, radius: 2.6, spread: 0.06, decay: 30, diamonds: 7, radiance: 40, kelvin: 2700, tint: [1.1, 0.85, 0.95]},
-    gascore: {length: 420, radius: 3.0, spread: 0.04, decay: 90, diamonds: 14, radiance: 2.2e3, kelvin: 20_000, tint: [0.95, 0.85, 1.2]},
     pulse: {length: 260, radius: 10, spread: 0.35, decay: 70, diamonds: 1e6, radiance: 1.5e4, kelvin: 15_000, tint: [1, 0.95, 0.9]},
 };
 /** Pulses a second, per drive. */
-const PULSE_RATE = {chemical: 0, ion: 0, fusion: 0, thermal: 0, gascore: 0, pulse: 1};
+const PULSE_RATE = {chemical: 0, deuterium: 0, fusion: 0, thermal: 0, pulse: 1};
 
 /**
  * Plume uniforms for the ship's drive, or null when it is not firing.
@@ -408,8 +407,8 @@ export function wreckUniforms(game, pose) {
     return out;
 }
 
-/** The hulks are haulers, this long, m. */
-const HULK_LENGTH = 120;
+/** The hulks are fusion freighters, this long, m. */
+const HULK_LENGTH = 140;
 
 /** RCS jets are this long at full strength, as a share of the ship's radius. */
 const JET_LENGTH = 0.9;

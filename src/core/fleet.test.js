@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
+import {SHIP_CLASSES} from './drives.js';
 import {BERTH_FEE, stepFleet} from './fleet.js';
 import {createGame, stepGame} from './game.js';
 import {buildHud} from './hud.js';
@@ -13,7 +14,7 @@ const FRAME = 1 / 60;
 
 /**
  * A career at Earth, docked at Tsiolkovsky Yard with the lease paid, plenty of credits, and one ship bought.
- * @param {number} pick 1 tug, 2 hauler, 3 torch
+ * @param {number} pick 1 tug, 2 fusion freighter, 3 torch
  */
 function withFleet(pick) {
     const game = createGame();
@@ -204,4 +205,22 @@ test('the fleet screens and the map read cleanly: a ship away, a ship berthed, a
     assert.match(pages[0], /FLEET/);
     assert.match(pages[0], /back 22/);
     assert.match(pages[1], /Fly this ship/);
+});
+
+test('a version-6 save refits a hauler as a fusion freighter and a runner as a pulse freighter, upgrades and all', () => {
+    const game = withFleet(3);
+    const old = JSON.parse(JSON.stringify(buildSave(game)));
+    old.version = 6;
+    old.shipClass = 'hauler';
+    Object.assign(old.ship, {classId: 'hauler', exhaustVelocity: 40_000, thrust: 200, upgrades: ['pods', 'couch']});
+    old.ship.kit.couch = 3;
+    old.career.fleet[0].ship.classId = 'runner';
+    const migrated = restoreGame(old);
+    assert.equal(migrated.shipClass, 'freighter');
+    assert.equal(migrated.ship.classId, 'freighter');
+    assert.equal(migrated.ship.exhaustVelocity, SHIP_CLASSES.freighter.exhaustVelocity);
+    assert.equal(migrated.ship.kit.cargoCapacity, SHIP_CLASSES.freighter.cargoCapacity * 1.5);
+    assert.equal(migrated.ship.kit.couch, 3, 'each upgrade fitted once');
+    assert.equal(migrated.career.fleet[0].ship.classId, 'pulse');
+    assert.equal(migrated.career.fleet[0].ship.thrust, SHIP_CLASSES.pulse.thrust);
 });

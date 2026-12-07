@@ -181,25 +181,24 @@ Nothing new to play. This milestone keeps the code easy to change and the frame 
 
 ## M13: A ship for every job
 
-Once a torch is owned, no other class is worth flying: it carries every contract, costs less than the pulse freighter and burns the cheapest propellant. This milestone gives each class a job of its own by modelling what the torch's power really costs, without bending any drive's physics. The design goes into [ships.md](ships.md), [career.md](career.md) and [physics.md](physics.md) before code.
+Once a torch is owned, no other class is worth flying: it carries every contract, costs less than the pulse freighter and burns the cheapest propellant. This milestone gives each class a job of its own by modelling what the torch's power really costs, without bending any drive's physics. The design goes into [ships.md](ships.md), [career.md](career.md) and [physics.md](physics.md) before code. Built in three stages, each committed on its own.
 
-- Five classes, each at its own point on the trade of thrust against exhaust velocity:
+- Stage 1, the roster: five classes, each at its own point on the trade of thrust against exhaust velocity.
     - prospector tug: surfaces, stations, short hops
     - thermal clipper: the first ship between planets, landings on the Moon and Mars's moons, refuels on ice
     - pulse freighter: loads of 1,000 t, fast enough
-    - fusion freighter (new): a D–D drive at about 300 km/s exhaust and about 0.005 g, deuterium from water; cheap bulk anywhere, slowly, on the existing continuous-thrust guidance and spirals
-    - torch: urgent, well-paid work anywhere, costly to run
-- Removed: the bulk hauler (replaced by the fusion freighter, which can cross between planets) and the gas-core runner (no job of its own). Saves move to a new version: owned ships of either class become the nearest new class, with the price difference refunded.
-- The torch's real limits:
-    - its exhaust is lethal: no burning within a set distance of stations, surfaces and other ships; the last leg is flown on RCS
-    - He-3 only at the gas-giant stations, priced as scarce
-    - waste heat and drive wear per hour of burn
-    - priced and offered as the late-career ship
-- Contracts that need the other classes: bulk freight and ore of 300 to 1,000 t paid per tonne, surface jobs, and pay that rewards the cheapest ship per tonne-kilometre when there is no rush.
+    - fusion freighter (new): D–D fusion at 300 km/s exhaust and 0.005 to 0.01 g, deuterium from water; cheap bulk anywhere, slowly. A target deep in a planet's well is a second leg that spirals down.
+    - torch: urgent, well-paid work anywhere
+- Removed: the bulk hauler and the gas-core runner. Saves move to a new version: a hauler becomes a fusion freighter and a runner a pulse freighter, at no charge.
+- Stage 2, the torch's real limits:
+    - its exhaust is lethal: no burning within 1,000 km of stations, surfaces and other ships; the last leg is flown on RCS
+    - He-3 about five times dearer away from the gas-giant stations
+    - priced as the late-career ship, 250,000,000 cr
+- Stage 3, contracts that need the other classes: bulk freight and ore of 300 to 1,000 t paid per tonne, surface jobs, and pay that rewards the cheapest ship per tonne-kilometre when there is no rush.
 - Done when:
-    - a headless run confirms the fusion freighter's numbers: Earth to Mars in about 40 days with Δv to spare, and arrival in orbit
+    - tests: the freighter reaches Hall Dock from the Yard and holds there, empty on the 2x plan and loaded with 1,000 t on the 3x plan, and spirals from Hall Dock into Mars orbit; it is declined straight into Mars orbit from Earth, with the reason
     - tests: for each class there is a kind of contract that it can fly profitably and the torch cannot fly at all, or can fly only at a loss
-    - tests: the torch refuses to burn inside the exclusion distance; saves from the previous version migrate
+    - tests: the torch refuses to burn inside the no-burn zone; saves from the previous version migrate
     - Safari shows the fusion freighter's hull and a flight with no errors
 
 ## Open questions

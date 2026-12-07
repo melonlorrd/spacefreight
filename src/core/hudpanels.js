@@ -75,7 +75,7 @@ export function flightPanels(game) {
                     unit: 't',
                     gauge: ship.reactionMass / ship.kit.reactionCapacity,
                 },
-                ...(cls.drive === 'fusion' ? [{label: 'FUSION FUEL', value: (ship.fusionFuel / 1000).toFixed(2), unit: 't'}] : []),
+                ...(cls.fuelEnergy > 0 ? [{label: 'FUSION FUEL', value: (ship.fusionFuel / 1000).toFixed(2), unit: 't'}] : []),
                 {
                     label: 'RCS',
                     value: ship.rcsGas.toLocaleString('en-US', {maximumFractionDigits: 0}),

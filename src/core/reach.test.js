@@ -32,12 +32,10 @@ test('every offer fits the ship flown: propellant, life support and a deadline i
         ['torch from Mars', 'mars', 'torch'],
         ['tug from Earth', 'earth', 'tug'],
         ['tug from Mars', 'mars', 'tug'],
-        ['hauler from Earth', 'earth', 'hauler'],
-        ['hauler from Mars', 'mars', 'hauler'],
+        ['fusion freighter from Earth', 'earth', 'freighter'],
+        ['fusion freighter from Mars', 'mars', 'freighter'],
         ['clipper from Earth', 'earth', 'clipper'],
         ['clipper from Mars', 'mars', 'clipper'],
-        ['runner from Earth', 'earth', 'runner'],
-        ['runner from Mars', 'mars', 'runner'],
         ['pulse freighter from Earth', 'earth', 'pulse'],
         ['pulse freighter from Mars', 'mars', 'pulse'],
     ];
@@ -66,22 +64,23 @@ test('the torch is offered plenty at both homes; a tug at Mars gets local work o
     );
 });
 
-test("estimates follow the drives: a torch hauls Earth to Mars; a tug cannot, nor a hauler, which stays in a planet's system", () => {
+test('estimates follow the drives: a torch hauls Earth to Mars, the fusion freighter too but in months; a tug cannot', () => {
     const job = {kind: /** @type {const} */ ('haul'), client: 0, destination: 1, body: null, mass: 40_000, ore: null, wreck: null};
     const trips = Object.fromEntries(
-        ['torch', 'tug', 'hauler'].map((c) => {
+        ['torch', 'tug', 'freighter'].map((c) => {
             const game = boardFor('earth', c);
             return [c, voyage(game, game.ship, job)];
         }),
     );
     assert.ok(trips.torch.fits, JSON.stringify(trips));
     assert.ok(!trips.tug.fits, 'a chemical tug cannot cross to Mars in its 90 days');
-    assert.ok(!trips.hauler.fits, "the autopilot spirals the hauler within a planet's system only");
+    assert.ok(trips.freighter.fits, JSON.stringify(trips.freighter));
+    assert.ok(trips.freighter.time > 10 * trips.torch.time, 'the freighter takes months where the torch takes days');
 });
 
 test('the nuclear classes cross from Earth to Mars in a launch window, where the tug cannot', async (t) => {
     const job = {kind: /** @type {const} */ ('haul'), client: 0, destination: 1, body: null, mass: 40_000, ore: null, wreck: null};
-    for (const shipClass of ['clipper', 'runner', 'pulse', 'tug']) {
+    for (const shipClass of ['clipper', 'pulse', 'tug']) {
         await t.test(shipClass, () => {
             const game = boardFor('earth', shipClass);
             const start = game.time;

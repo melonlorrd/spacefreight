@@ -25,8 +25,8 @@ export const STRETCH_CHOICES = [1, 1.5, 2, 3, 0];
 
 const TRIM_LIMIT = 2 * 3600;
 
-/** A drive under this, m/s², gets this long to settle: the ion hauler needs hours just to stop. */
-const WEAK_TRIM_ACCEL = 0.01;
+/** A drive under this, m/s², gets this long to settle: the fusion freighter needs hours just to stop. */
+const WEAK_TRIM_ACCEL = 0.2;
 
 const WEAK_TRIM_LIMIT = 2 * 86_400;
 
@@ -155,9 +155,10 @@ export function engage(game) {
     const accel = Math.min(pilot.accel, most);
     const arrival = arrivalFor(game, game.target, accel);
     if (arrival.well >= 0 && !inPlanetSystem(game, arrival.well)) {
-        // A low-thrust crossing between planets needs low-thrust trajectory optimisation, which this autopilot does
-        // not do (docs/physics.md, Low-thrust spirals): it would fly a plan that ends short or in the ground.
-        pilot.status = `Too weak a drive to fly from here to ${name}: the autopilot spirals within a planet's system only`;
+        // A weak drive cannot drop straight from a crossing into a deep orbit: it flies in legs (docs/physics.md,
+        // Low-thrust spirals), first to a station or high point in the planet's system, then spiralling down.
+        const planet = game.bodies[arrival.well].name;
+        pilot.status = `Too weak a drive to drop straight into ${planet}'s well for ${name}: fly to a station in its system first, then spiral down`;
         return;
     }
     if (arrival.tooFast) {

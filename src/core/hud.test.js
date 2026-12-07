@@ -36,11 +36,10 @@ test('overlapping marker labels are thinned, the ship and target first', async (
     }
 });
 
-test('the autopilot panel shows the acceleration the drive can give: the limit for a torch, milli-g for the hauler', async (t) => {
+test('the autopilot panel shows the acceleration the drive can give: the limit for a torch, all of it for the freighter', async (t) => {
     const cases = [
         ['torch', 'torch', /^0\.3 g \/ FASTEST$/],
-        ['hauler', 'hauler', /^0\.08 milli-g \/ FASTEST$/],
-        ['runner', 'runner', /^0\.08 g \/ FASTEST$/],
+        ['freighter', 'freighter', /^0\.01 g \/ FASTEST$/],
     ];
     for (const [name, shipClass, want] of cases) {
         await t.test(String(name), () => {

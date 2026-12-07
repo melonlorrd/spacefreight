@@ -2,13 +2,13 @@
 // Body frame: +z is the nose and the thrust direction, so decks stack along z. Units are metres.
 
 import {SHIP_CLASSES} from './drives.js';
-import {clipperMesh, haulerMesh, pulseMesh, RCS_QUADS, runnerMesh, torchShipMesh, tugMesh} from './hulls.js';
+import {clipperMesh, freighterMesh, pulseMesh, RCS_QUADS, torchShipMesh, tugMesh} from './hulls.js';
 import {builder, capsuleProfile, MATERIAL, merge} from './meshkit.js';
 
 /** @typedef {import('./meshkit.js').Mesh} Mesh */
 
 /** Each class's hull. */
-const HULLS = {tug: tugMesh, hauler: haulerMesh, torch: torchShipMesh, clipper: clipperMesh, runner: runnerMesh, pulse: pulseMesh};
+const HULLS = {tug: tugMesh, freighter: freighterMesh, torch: torchShipMesh, clipper: clipperMesh, pulse: pulseMesh};
 
 /**
  * Every RCS nozzle of a class in the body frame: its mouth and the way its exhaust leaves (unit). Each quad has four:

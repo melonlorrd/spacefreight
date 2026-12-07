@@ -1,12 +1,16 @@
-// The six ship classes: drive physics and the mass budget each starts with. Numbers follow docs/ships.md.
+// The five ship classes: drive physics and the mass budget each starts with. Numbers follow docs/ships.md.
 
 /**
  * @typedef {import('../types.js').ShipClass} ShipClass
  * @typedef {import('../types.js').ShipClassId} ShipClassId
  */
 
-/** Energy released by D-He3 fusion per kilogram of fuel, J/kg (18.35 MeV per 5 amu). */
+/** Energy released by D-He3 fusion per kilogram of fuel, J/kg (18.35 MeV per 5 amu), every product charged. */
 export const FUSION_ENERGY = 3.53e14;
+/** D-D fusion per kilogram of deuterium, J/kg: 3.65 MeV a reaction on average over its two branches (Bosch and Hale
+ * 1992), of which the 2.45 MeV neutron of half the reactions, 34%, cannot reach the jet. */
+export const DD_ENERGY = 8.74e13;
+const DD_CHARGED = 0.664;
 /** Exhaust velocity of the bipropellant (MMH/NTO) RCS, m/s: an Isp of about 285 s, like the Shuttle's. */
 export const RCS_EXHAUST = 2800;
 
@@ -21,6 +25,7 @@ export const SHIP_CLASSES = {
         dryMass: 60_000,
         reactionMass: 240_000,
         fusionFuel: 0,
+        fuelEnergy: 0,
         rcsGas: 3000,
         cargoCapacity: 100_000,
         length: 30,
@@ -35,28 +40,31 @@ export const SHIP_CLASSES = {
         radiatorArea: 400,
         heatCapacity: 3e7,
     },
-    hauler: {
-        id: 'hauler',
-        name: 'Bulk hauler',
-        drive: 'ion',
-        exhaustVelocity: 40_000,
-        thrust: 200,
-        dryMass: 150_000,
-        reactionMass: 100_000,
-        fusionFuel: 0,
-        rcsGas: 5000,
-        cargoCapacity: 500_000,
-        length: 120,
-        radius: 3,
-        rcsForce: 2000,
-        crew: 4,
+    freighter: {
+        id: 'freighter',
+        name: 'Fusion freighter',
+        drive: 'deuterium',
+        // D-D fusion through a magnetic nozzle at 300 km/s, deuterium from water (docs/physics.md, D–D fusion).
+        exhaustVelocity: 300_000,
+        thrust: 100e3,
+        dryMass: 400_000,
+        reactionMass: 600_000,
+        fusionFuel: 1000,
+        fuelEnergy: DD_ENERGY * DD_CHARGED,
+        rcsGas: 20_000,
+        cargoCapacity: 1_000_000,
+        length: 140,
+        radius: 4,
+        // RCS scaled to the moment of inertia, about twice the torch's.
+        rcsForce: 40_000,
+        crew: 5,
         lifeSupportDays: 400,
-        // Electric propulsion at 60% efficiency: the other 40% of electrical power is waste heat.
-        wasteFraction: 0.4 / 0.6,
-        hotelPower: 300e3,
-        hullArea: 3000,
-        radiatorArea: 9000,
-        heatCapacity: 8e7,
+        // The neutrons' heat goes to the drive's own radiators at 1,500 K; the hull sees only stray losses.
+        wasteFraction: 1e-5,
+        hotelPower: 500e3,
+        hullArea: 4000,
+        radiatorArea: 1500,
+        heatCapacity: 3e8,
     },
     torch: {
         id: 'torch',
@@ -67,6 +75,7 @@ export const SHIP_CLASSES = {
         dryMass: 300_000,
         reactionMass: 300_000,
         fusionFuel: 12_000,
+        fuelEnergy: FUSION_ENERGY,
         rcsGas: 12_000,
         cargoCapacity: 200_000,
         length: 70,
@@ -92,6 +101,7 @@ export const SHIP_CLASSES = {
         dryMass: 80_000,
         reactionMass: 260_000,
         fusionFuel: 0,
+        fuelEnergy: 0,
         rcsGas: 9000,
         cargoCapacity: 150_000,
         length: 65,
@@ -108,31 +118,6 @@ export const SHIP_CLASSES = {
         radiatorArea: 400,
         heatCapacity: 6e7,
     },
-    runner: {
-        id: 'runner',
-        name: 'Gas-core runner',
-        drive: 'gascore',
-        // Open-cycle gas core at Isp 3,000 s, the upper end of the NASA Lewis studies (Ragsdale 1971, NASA TM X-67823).
-        exhaustVelocity: 29_400,
-        thrust: 400e3,
-        dryMass: 200_000,
-        reactionMass: 300_000,
-        fusionFuel: 0,
-        rcsGas: 16_000,
-        cargoCapacity: 250_000,
-        length: 90,
-        radius: 6,
-        // RCS scaled to the moment of inertia, about the torch's.
-        rcsForce: 24_000,
-        crew: 5,
-        lifeSupportDays: 240,
-        // The uranium plasma's radiation that the walls and moderator absorb: 47 MW at full thrust (docs/physics.md).
-        wasteFraction: 0.008,
-        hotelPower: 800e3,
-        hullArea: 3000,
-        radiatorArea: 3500,
-        heatCapacity: 1.5e8,
-    },
     pulse: {
         id: 'pulse',
         name: 'Pulse freighter',
@@ -143,6 +128,7 @@ export const SHIP_CLASSES = {
         dryMass: 800_000,
         reactionMass: 1_200_000,
         fusionFuel: 0,
+        fuelEnergy: 0,
         rcsGas: 40_000,
         cargoCapacity: 1_000_000,
         length: 60,
@@ -161,9 +147,9 @@ export const SHIP_CLASSES = {
 };
 
 /** Every class, in the order the shipyard and the berth list them. */
-export const CLASS_IDS = /** @type {ShipClassId[]} */ (['tug', 'hauler', 'torch', 'clipper', 'runner', 'pulse']);
+export const CLASS_IDS = /** @type {ShipClassId[]} */ (['tug', 'freighter', 'torch', 'clipper', 'pulse']);
 
-export const CLASS_ORDER = /** @type {ShipClassId[]} */ (['torch', 'tug', 'hauler', 'clipper', 'runner', 'pulse']);
+export const CLASS_ORDER = /** @type {ShipClassId[]} */ (['torch', 'tug', 'freighter', 'clipper', 'pulse']);
 
 /**
  * Jet power at a thrust: P = F v_e / 2.
@@ -209,10 +195,9 @@ export function cylinderInertia(mass, length, radius) {
 /** Weapons each class carries: missiles, coilgun slugs and defence turrets (docs/combat.md). */
 export const WEAPONS = {
     tug: {missiles: 2, slugs: 0, turrets: 1},
-    hauler: {missiles: 0, slugs: 0, turrets: 2},
+    freighter: {missiles: 0, slugs: 0, turrets: 2},
     torch: {missiles: 8, slugs: 60, turrets: 2},
     clipper: {missiles: 2, slugs: 0, turrets: 1},
-    runner: {missiles: 4, slugs: 20, turrets: 2},
     pulse: {missiles: 0, slugs: 0, turrets: 3},
 };
 /** Defence-gun rounds every ship carries. */

@@ -21,6 +21,10 @@ import {wreckTrack} from './wrecks.js';
 const TORCH_ACCEL = 0.3 * G0;
 /** Impulsive transfers miss plane changes and phasing: this margin on their Δv. */
 const IMPULSIVE_MARGIN = 1.2;
+/** A weak continuous drive is estimated on the plan three times the fastest trip, its cheapest timed plan, with this
+ * margin for the corrections the guidance flies against the Sun's changing pull. */
+const WEAK_STRETCH = 3;
+const TIMED_MARGIN = 1.2;
 /** A job fits when it uses at most this share of the reaction mass and of the life support. */
 const PROPELLANT_SHARE = 0.8;
 const LIFE_SHARE = 0.9;
@@ -181,16 +185,18 @@ function legOf(game, drive, from, to, accel, longest, start) {
     const mu = local ? game.bodies[from.host].mu : MU_SUN;
     const r1 = local ? from.hostRadius : Math.hypot(...from.position);
     const r2 = local ? to.hostRadius : Math.hypot(...to.position);
-    if (drive === 'ion' && !local && (from.host >= 0 || to.host >= 0)) {
-        // The autopilot spirals a weak drive within a planet's system only: no crossing between planets.
-        return {deltaV: Infinity, seconds: longest};
-    }
-    if (drive === 'ion') {
-        // Edelbaum's low-thrust spiral between circular orbits: |v₁ − v₂|, plus spirals out of and into a planet's well.
-        const spiral = Math.abs(Math.sqrt(mu / r1) - Math.sqrt(mu / r2));
-        const wells = local ? 0 : circular(game, from) + circular(game, to);
-        const deltaV = spiral + wells;
+    if (drive === 'deuterium' && local) {
+        // Edelbaum's low-thrust spiral between circular orbits: |v₁ − v₂|.
+        const deltaV = Math.abs(Math.sqrt(mu / r1) - Math.sqrt(mu / r2));
         return {deltaV, seconds: deltaV / accel};
+    }
+    if (drive === 'deuterium') {
+        // The 3x timed plan, energy-optimal: the command falls linearly over the trip, so Δv = 3d / T with
+        // T = 3 · 2√(d/a); plus spirals out of and into the wells at the ends.
+        const d = Math.hypot(...to.position.map((x, k) => x - from.position[k]));
+        const seconds = WEAK_STRETCH * 2 * Math.sqrt(d / accel);
+        const wells = circular(game, from) + circular(game, to);
+        return {deltaV: TIMED_MARGIN * ((3 * d) / seconds) + wells, seconds: seconds + wells / accel};
     }
     if (local) {
         // Hohmann about the planet both ends circle: falling in or climbing out, gravity does much of the work that

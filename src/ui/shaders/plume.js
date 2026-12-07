@@ -8,7 +8,7 @@ export const PLUME_FLOATS = 32;
 /**
  * The jet leaves the nozzle at z = start (ship coordinates) heading to -z. Its width grows linearly, its brightness
  * falls exponentially along it, and standing shock diamonds band it near the nozzle. Colour is a blackbody that cools
- * along the jet, tinted for line emission (an ion drive's violet).
+ * along the jet, tinted for line emission (a fusion plasma's blue-white).
  */
 export const PLUME_WGSL = /* wgsl */ `
 ${FRAME_WGSL}

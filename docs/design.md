@@ -40,7 +40,7 @@ You start at Earth or Mars. Destinations reach outward:
 | Saturn region (moon system, centaurs)              | 9.5 AU                | about 8.5 AU                 | about 15 days   | about 8 days    |
 | Kuiper belt                                        | 30 to 50 AU           | about 40 AU                  | about 33 days   | about 18 days   |
 
-These times use the brachistochrone formula t = 2√(d/a): accelerate to the midpoint, flip, and decelerate. They ignore the Sun's pull and the target's motion, which the real planner includes. The chemical tug and the ion hauler take far longer and need warp measured in months. See [ships.md](ships.md).
+These times use the brachistochrone formula t = 2√(d/a): accelerate to the midpoint, flip, and decelerate. They ignore the Sun's pull and the target's motion, which the real planner includes. The chemical tug and the fusion freighter take far longer and need warp measured in months. See [ships.md](ships.md).
 
 ## Points of view
 

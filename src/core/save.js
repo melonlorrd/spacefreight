@@ -3,9 +3,11 @@
 // step by step, by defined migrations.
 
 import {chartedBody, SOLAR_SYSTEM} from './asteroids.js';
-import {CLASS_IDS, PD_ROUNDS, WEAPONS} from './drives.js';
+import {COUCH_TOLERANCE} from './crew.js';
+import {CLASS_IDS, cylinderInertia, PD_ROUNDS, SHIP_CLASSES, WEAPONS} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {createGame} from './game.js';
+import {UPGRADES} from './market.js';
 import {allCharted} from './populations.js';
 import {homeStation, STATIONS} from './stations.js';
 
@@ -13,7 +15,9 @@ import {homeStation, STATIONS} from './stations.js';
  * @typedef {import('../types.js').Game} Game
  */
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
+/** Classes retired in version 7 (docs/roadmap.md, M13), each becoming the class that took over its job. */
+const RETIRED = {hauler: 'freighter', runner: 'pulse'};
 
 /**
  * The save document for a game: plain data only.
@@ -61,6 +65,9 @@ export function restoreGame(doc) {
     }
     if (save.version === 5) {
         migrateFromVersion5(save);
+    }
+    if (save.version === 6) {
+        migrateFromVersion6(save);
     }
     if (save.version !== SAVE_VERSION) {
         throw new Error(`save version ${JSON.stringify(save.version)} is not ${SAVE_VERSION}`);
@@ -238,4 +245,60 @@ function migrateFromVersion5(save) {
         save.career.berthDue = (typeof save.time === 'number' ? save.time : 0) + 86_400;
     }
     save.version = 6;
+}
+
+/**
+ * Version 6 had the bulk hauler and the gas-core runner. Each ship of either class, flown or berthed, is refitted as
+ * the fusion freighter or the pulse freighter, at no charge.
+ * @param {Record<string, any>} save
+ */
+function migrateFromVersion6(save) {
+    const retired = /** @type {Record<string, import('../types.js').ShipClassId>} */ (RETIRED);
+    if (retired[save.shipClass]) {
+        save.shipClass = retired[save.shipClass];
+    }
+    const fleet = Array.isArray(save.career?.fleet) ? save.career.fleet : [];
+    for (const ship of [save.ship, ...fleet.map((/** @type {any} */ entry) => entry?.ship)]) {
+        if (ship && typeof ship === 'object' && retired[ship.classId]) {
+            refit(ship, retired[ship.classId]);
+        }
+    }
+    save.version = 7;
+}
+
+/**
+ * A saved ship rebuilt as another class where it is: the class's drive, masses and stores, full, with its upgrades
+ * fitted again. Its place, cargo and condition stay.
+ * @param {Record<string, any>} ship
+ * @param {import('../types.js').ShipClassId} classId
+ */
+function refit(ship, classId) {
+    const cls = SHIP_CLASSES[classId];
+    const mass = cls.dryMass + cls.reactionMass + cls.fusionFuel + cls.rcsGas;
+    Object.assign(ship, {
+        classId,
+        dryMass: cls.dryMass,
+        reactionMass: cls.reactionMass,
+        fusionFuel: cls.fusionFuel,
+        rcsGas: cls.rcsGas,
+        thrust: cls.thrust,
+        exhaustVelocity: cls.exhaustVelocity,
+        inertia: cylinderInertia(mass, cls.length, cls.radius),
+        rcsTorque: [cls.rcsForce * cls.length, cls.rcsForce * cls.length, 2 * cls.rcsForce * cls.radius],
+        length: cls.length,
+        radius: cls.radius,
+        lifeSupport: cls.lifeSupportDays * 86_400,
+        weapons: {missiles: WEAPONS[classId].missiles, slugs: WEAPONS[classId].slugs, rounds: PD_ROUNDS},
+    });
+    ship.kit = {
+        reactionCapacity: cls.reactionMass,
+        cargoCapacity: cls.cargoCapacity,
+        radiatorScale: 1,
+        couch: COUCH_TOLERANCE,
+        drill: 1,
+        sensor: 1,
+    };
+    for (const id of Array.isArray(ship.upgrades) ? ship.upgrades : []) {
+        UPGRADES.find((u) => u.id === id)?.apply(/** @type {import('../types.js').Ship} */ (ship));
+    }
 }

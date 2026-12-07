@@ -8,7 +8,7 @@
 
 import {advanceAttitude, controlTorque} from './attitude.js';
 import {feetAltitude, judgeTouchdown, ride, settle} from './contact.js';
-import {FUSION_ENERGY, RCS_EXHAUST, SHIP_CLASSES} from './drives.js';
+import {RCS_EXHAUST, SHIP_CLASSES} from './drives.js';
 import {createStates, treeOf, updateStates} from './ephemeris.js';
 import {accelerationAt, bodyContaining, dominantBody, effectiveMu, smallBodyNear, sphereOfInfluence} from './gravity.js';
 import {integrate} from './integrator.js';
@@ -230,9 +230,10 @@ function integrateRelative(bodies, states, ship, c, t, dt, push = [0, 0, 0]) {
     }
     const burned = ship.reactionMass - Math.max(0, y[6] - dryMass);
     ship.reactionMass = Math.max(0, y[6] - dryMass);
-    if (SHIP_CLASSES[ship.classId].drive === 'fusion' && burned > 0) {
+    const fuelEnergy = SHIP_CLASSES[ship.classId].fuelEnergy;
+    if (fuelEnergy > 0 && burned > 0) {
         // The fuel that powered the jet: ½ v_e² of energy per kilogram of reaction mass expelled.
-        ship.fusionFuel = Math.max(0, ship.fusionFuel - (0.5 * ship.exhaustVelocity ** 2 * burned) / FUSION_ENERGY);
+        ship.fusionFuel = Math.max(0, ship.fusionFuel - (0.5 * ship.exhaustVelocity ** 2 * burned) / fuelEnergy);
     }
     if (availableThrust(ship) === 0) {
         ship.throttle = 0;

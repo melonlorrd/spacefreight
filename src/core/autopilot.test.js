@@ -7,6 +7,7 @@ import {command, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
 import {deltaV} from './ship.js';
+import {STATIONS} from './stations.js';
 import {nearestCharted, selectTarget, targetRadius, targetTrack} from './targets.js';
 import {AU, G0} from './units.js';
 
@@ -198,46 +199,47 @@ test('a held rock can be landed on, and a held station docked at', async (t) => 
     });
 });
 
-test("the ion hauler spirals within Mars's system: down into orbit, and out to hold by Deimos", async (t) => {
-    /** @param {(g: import('../types.js').Game) => import('../types.js').TargetRef} target @param {number} frame */
-    const fly = (target, frame) => {
-        const game = undocked('mars', 'hauler');
-        selectTarget(game, target(game));
-        stepGame(game, noControls({autopilot: true}), 1 / 60);
-        assert.equal(game.autopilot.phase, 'spiral', game.autopilot.status);
-        for (let i = 0; i < 200_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
-            stepGame(game, noControls({warpUp: true}), frame);
-        }
-        return game;
-    };
-    await t.test('Mars orbit', () => {
-        const game = fly((g) => ({kind: 'body', index: g.bodies.findIndex((b) => b.name === 'Mars')}), 0.1);
-        assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
-        assert.equal(game.autopilot.mode, 'arrived', game.autopilot.status);
-    });
-    await t.test('Deimos, held along its orbit', () => {
-        // At 60 frames a second, as the game runs: coarse test frames let the attitude chase a moving command.
-        const game = fly((g) => ({kind: 'body', index: g.bodies.findIndex((b) => b.name === 'Deimos')}), 1 / 60);
-        assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
-        assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
-    });
+test('the fusion freighter spirals from Hall Dock down into Mars orbit', () => {
+    const game = undocked('mars', 'freighter');
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Mars')});
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    assert.equal(game.autopilot.phase, 'spiral', game.autopilot.status);
+    for (let i = 0; i < 200_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: true}), 0.1);
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'arrived', game.autopilot.status);
 });
 
-test('the hauler is declined, with the reason, by a moon that orbits too fast and between planets', async (t) => {
-    await t.test('Phobos', () => {
-        const game = undocked('mars', 'hauler');
-        selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Phobos')});
-        stepGame(game, noControls({autopilot: true}), 1 / 60);
-        assert.equal(game.autopilot.mode, 'off');
-        assert.match(game.autopilot.status, /orbits too fast/);
-    });
-    await t.test('Earth to Mars', () => {
-        const game = undocked('earth', 'hauler');
-        selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Mars')});
-        stepGame(game, noControls({autopilot: true}), 1 / 60);
-        assert.equal(game.autopilot.mode, 'off');
-        assert.match(game.autopilot.status, /within a planet's system only/);
-    });
+test('the fusion freighter reaches Hall Dock from the Yard and holds there: empty on the 2x plan, loaded on the 3x plan', async (t) => {
+    for (const [name, stretch, tonnes] of /** @type {[string, number, number][]} */ ([
+        ['empty, 2x', 2, 0],
+        ['1,000 t, 3x', 3, 1000],
+    ])) {
+        await t.test(name, () => {
+            const game = undocked('earth', 'freighter');
+            game.ship.cargo.freight = tonnes * 1000;
+            game.ship.cargoMass = tonnes * 1000;
+            selectTarget(game, {kind: 'station', index: STATIONS.findIndex((s) => s.name === 'Hall Dock')});
+            game.autopilot.accel = 2 * G0;
+            game.autopilot.stretch = stretch;
+            stepGame(game, noControls({autopilot: true}), 1 / 60);
+            assert.equal(game.autopilot.mode, 'transfer', game.autopilot.status);
+            for (let i = 0; i < 400_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+                stepGame(game, noControls({warpUp: i % 50 === 0}), 1 / 60);
+            }
+            assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+            assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+        });
+    }
+});
+
+test('the fusion freighter is declined straight into Mars orbit from Earth, and told of the second leg', () => {
+    const game = undocked('earth', 'freighter');
+    selectTarget(game, {kind: 'body', index: game.bodies.findIndex((b) => b.name === 'Mars')});
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    assert.equal(game.autopilot.mode, 'off');
+    assert.match(game.autopilot.status, /drop straight into Mars's well .* then spiral down/);
 });
 
 test('engaged on a collision course with a rock, the autopilot brakes and holds rather than arriving into it', () => {

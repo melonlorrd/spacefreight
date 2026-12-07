@@ -7,7 +7,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 - Money is counted in integer credits (cr), never floats.
 - A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship.
 - A lease payment of 600,000 cr falls due every 30 days on the game calendar. A missed payment adds a 5% late fee to the debt and costs 20 points.
-- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, hauler 40,000,000 cr, torch 120,000,000 cr, thermal clipper 35,000,000 cr, gas-core runner 80,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)).
+- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, fusion freighter 90,000,000 cr, torch 120,000,000 cr, thermal clipper 35,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)).
 
 ## Contracts
 
@@ -33,7 +33,7 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
 - Sites: one of the twenty bodies nearest the client among the charted rocks, the named asteroids and the small landable moons (Phobos and Deimos, by Hall Dock).
 - Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do.
-    - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the hauler's Edelbaum spirals.
+    - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
     - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, and its time, with the work at the site, at most 90% of the life support.
     - Deadlines are 1.5 times the estimated voyage (a rush 1.1 times), at least five days (two for a rush). A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
     - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
@@ -50,8 +50,8 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Market drift: each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
 - Gluts: selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
 - Refuelling (2) tops up everything, and rearms ([combat.md](combat.md)):
-    - reaction mass at 0.4 cr/kg (methalox), 2 cr/kg (argon) or 0.12 cr/kg (water), times the station's fuel factor
-    - helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations)
+    - reaction mass at 0.4 cr/kg (methalox), 1 cr/kg (liquid hydrogen), 0.12 cr/kg (water) or 1.2 cr/kg (pulse units), times the station's fuel factor
+    - fusion fuel: helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations); deuterium at 20 cr/kg, times the fuel factor
     - RCS bipropellant at 10 cr/kg
     - life support at 3,000 cr per crew-day
 - Repairs (3) cost 20,000 cr per percentage point per system.
