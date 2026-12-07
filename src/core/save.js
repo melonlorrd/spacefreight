@@ -137,10 +137,31 @@ export function restoreGame(doc) {
     if (save.autopilot.departed !== undefined && typeof save.autopilot.departed !== 'boolean') {
         throw new Error(`save has a malformed departure flag ${JSON.stringify(save.autopilot.departed)}`);
     }
+    if (save.autopilot.matching !== undefined && typeof save.autopilot.matching !== 'boolean') {
+        throw new Error(`save has a malformed matching flag ${JSON.stringify(save.autopilot.matching)}`);
+    }
     if (save.autopilot.local !== undefined && typeof save.autopilot.local !== 'boolean') {
         throw new Error(`save has a malformed local-trip flag ${JSON.stringify(save.autopilot.local)}`);
     }
-    game.autopilot = {...save.autopilot, departed: save.autopilot.departed === true};
+    const flyby = save.autopilot.flyby;
+    if (
+        flyby !== undefined &&
+        flyby !== null &&
+        !(
+            Number.isInteger(flyby.body) &&
+            game.bodies[flyby.body]?.kind === 'planet' &&
+            Number.isFinite(flyby.time) &&
+            typeof flyby.passed === 'boolean'
+        )
+    ) {
+        throw new Error(`save has a malformed flyby ${JSON.stringify(flyby)}`);
+    }
+    game.autopilot = {
+        ...save.autopilot,
+        departed: save.autopilot.departed === true,
+        flyby: flyby ?? null,
+        matching: save.autopilot.matching === true,
+    };
     game.started = true;
     return game;
 }

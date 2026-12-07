@@ -188,7 +188,7 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 - Brachistochrone (straight line, no gravity): for constant acceleration a, accelerate to the midpoint, flip and decelerate. Then t = 2·√(d/a), peak speed v = √(a·d) and Δv = 2·√(a·d). This is the quick estimate in [design.md](design.md).
 - Lambert: the universal-variable formulation (Curtis, algorithm 5.2), solved by bisection on z, which cannot wander off.
     - It is single-revolution, short or long way by the sense of motion. It finds the conic joining two positions in a given time.
-    - The economy planner scans Lambert transfers to the target over the next three years and picks the arrival time that needs the least impulsive Δv.
+    - The economy planner scans Lambert transfers to the target over the next three years, or 90% of the life support aboard if that is shorter, and picks the arrival time that needs the least impulsive Δv.
 - Transfer guidance: generalised zero-effort-miss / zero-effort-velocity feedback (Guo, Hawkins and Wie, 2011).
     - Each update coasts the ship and the target, unpowered, to the arrival time along their real paths:
 
@@ -210,10 +210,32 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
     - Longer plans (1.5x, 2x, 3x the fastest time, or the economy arrival time) fix the arrival date. The command then stays below the limit and spends less Δv.
     - Terminal phase: in the last 15 minutes the arrival time is fixed and the guidance counts down to it, so re-solving cannot chase the target forever.
     - The longer plans' energy-optimal profile ramps thrust down to zero at the midpoint and up again, spending less Δv than flip-and-burn.
+- Economy crossings: once out of the starting well, a trip to another planet's system follows its Lambert arc about the Sun, as it was planned; an arc about the body the ship happens to be in (the Moon, from Tsiolkovsky Yard) would ignore the Sun and Earth that shape a months-long path, and flew ships into the Moon. A trip within one planet's system keeps its arcs about the body the ship is in.
+    - The arc meets the target's position, not its velocity. For an arrival in orbit about a body, once the time left is within 1.5 times the fastest arrival that also matches velocity, the fixed-time guidance takes over for good, as the timed plans arrive, with the arrival time put back to allow it. Without it the ship met the gate at the hyperbolic excess speed, and the well bent the arc into the planet.
 - Departure: from deep in a planet's or moon's well, the autopilot first burns prograde until the body pulls with under a tenth of the planned acceleration. Guidance steering at the target from there would otherwise thrust partly downhill for half of every orbit, and fall when the well pulls harder than the drive.
     - For a target outside the system it burns on until the orbit is unbound and the ship is three radii out.
     - A target inside the same system (the Moon from Earth orbit, Deimos from Mars orbit) is flown to once the ship is out of the strong part of the well, or at once if the target lies deeper in it than the ship.
 - Kepler propagation uses universal variables (Laguerre iteration on χ, falling back to bisection on near-radial orbits where it stalls at the limit of float precision; F(χ) rises strictly since dF/dχ = r), except on clearly hyperbolic orbits (−r/a > 0.05). Those use the hyperbolic Kepler equation e sinh H − H = M by Newton's method from H = asinh(M/e). That stays well conditioned for a torch ship at a thousand kilometres a second over years, where the universal-variable iteration diverges.
+
+### Gravity assists
+
+An economy trip about the Sun may pass one planet on the way, letting its gravity turn the ship's path for free, with a burn at closest approach where that helps.
+
+- Patched conics: the route is two Lambert arcs about the Sun, from the ship to the flyby planet and from there to the target, joined by a hyperbola about the planet. The hyperbolic excess velocities in and out, v∞ = v_ship − v_planet, are what the planet sees.
+- The flyby: a hyperbola with periapsis r_p bends v∞ by asin(1/e_in) + asin(1/e_out), where e = 1 + r_p·v∞²/μ for each leg (Vallado, "Fundamentals of Astrodynamics and Applications", section 12.4). A pass turns the path for free; only |v∞| changes need fuel.
+    - Powered flyby: when the two |v∞| differ, the burn is made at periapsis, where it costs Δv = |√(v∞,out² + 2μ/r_p) − √(v∞,in² + 2μ/r_p)|, far less than the same change made away from the planet (the Oberth effect).
+    - The periapsis r_p is solved by bisection so the hyperbola turns v∞,in onto v∞,out. It is kept at or above the clearance that keeps cruises clear of planets (1.5 radii plus any air), and outside a planet's rings. If even that pass cannot turn far enough, the rest of the turn is paid for as a burn on v∞,out, 2·v∞,out·sin(shortfall/2).
+- The route's cost is the departure burn, the flyby's, and the arrival's: |v₁ − v_ship| + Δv_flyby + |v₂ − v_target|, the same measure as the direct economy plan.
+- The search, when an economy trip about the Sun is engaged: every planet but the one the ship departs and the target's own, a 24 × 24 grid of flyby time and arrival time within the horizon, then a pattern search about the best. It costs about 5,000 Lambert solutions (30 ms), so it is spread over frames, about 128 a frame (under 1 ms). The ship climbs out of its well meanwhile, and waits if it is ready first.
+    - The horizon is the economy planner's three years, but at most 90% of the life support aboard: a route the crew do not live through is no saving.
+    - The flyby route is taken when it costs at most 90% of the direct one (a longer trip for a marginal saving is no bargain), or when only it arrives within the life support and the ship carries its Δv.
+    - Measured from 2210-01-01: Earth to Ceres within 600 days, 47 km/s direct, 21.5 km/s via Venus; Earth to Saturn within three years, 49 km/s direct, 34 km/s via Venus. Many trips gain nothing, as the planets stand.
+- Flying it: the cruise re-solves every frame, as the direct plan does.
+    - Before the flyby, about the Sun, the arc aims at the B-plane point: the planet's position at the flyby time plus b·B̂, where b = r_p·√(1 + 2μ/(r_p·v∞²)) is the impact parameter and B̂ = v̂∞,in × ĥ, ĥ along v∞,in × v∞,out. The Sun-centred arc ignores the planet's pull; aiming the straight asymptote there is what the pull then bends onto the planned hyperbola.
+    - Inside the planet's sphere of influence, the arc is solved about the planet, to the planned periapsis point at the flyby time, from the ship's own v∞,in.
+    - From the flyby time, while still inside the sphere, the drive matches the speed the outgoing arc needs, √(v∞,out² + 2μ/r) along the ship's motion: the periapsis burn, spread over the pass for a weak drive. Then it coasts out.
+    - Once outside, the economy plan's arc about the Sun takes it to the target as usual.
+    - Cruises do not steer clear of the flyby planet while passing it: the planned pass already keeps the clearance.
 
 ### Arrival
 
@@ -247,7 +269,7 @@ Holding station (stations and small bodies):
 - Arrived: within 2% of the standoff (at least 5 m) and 2 cm/s, or 1% of the circular speed, whichever is more.
 - Hold: then the ship holds the point until the pilot takes over.
     - It drifts while within twice the arrival tolerance and corrects once outside, gently (distance over 5 minutes, velocity over 1 minute).
-    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands (under half what RCS can give, and never over 0.01 m/s²) go on RCS with the nose held still, since turning a big ship costs more than the correction. The cap matters for heavy ships with strong RCS: translating on RCS costs gas in proportion to the ship's mass.
+    - The steady pull on the point (its motion less the gravity there) is fed forward. Where it is larger than RCS can give, it is flown on the drive with the nose held on it; smaller commands (under half what RCS can give, and never over 0.01 m/s²) go on RCS with the nose held still, since turning a big ship costs more than the correction. The cap matters for heavy ships with strong RCS: translating on RCS costs gas in proportion to the ship's mass. Below a fifth of its RCS gas, a ship with a drive translates on the drive only and keeps the rest for turning: hours of small corrections emptied the fusion freighter's tank by Ceres, and with no gas the hull tumbled.
     - About 1 t of RCS gas in six hours beside Phobos or Deimos, a few hundred kilograms by a station or a rock.
 - The hold ends when the pilot:
     - flies by hand: throttle, a hold, or translation

@@ -4,6 +4,7 @@
 import {arrivalFor, velocityCommand} from './arrival.js';
 import {lethalExhaust} from './drives.js';
 import {bodyState} from './ephemeris.js';
+import {flyFlyby, planetOf, stepFlybySearch} from './flyby.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {command, dipsBelow, economyTof, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
@@ -73,6 +74,10 @@ const LAMBERT_IDLE = 1e-3;
 /** An economy trip inside a planet's system looks this many Hohmann transfer times ahead. */
 const LOCAL_HOHMANNS = 2;
 
+/** An economy crossing to a body's orbit hands over to velocity-matching guidance once the time left is within this
+ * multiple of the fastest matched arrival, and allows at least that long. */
+const MATCH_SLACK = 1.5;
+
 /** Departure climbs until the body pulls with under this share of the planned acceleration. */
 const WELL_PULL = 0.1;
 
@@ -98,8 +103,9 @@ const DEPARTURE_FRAME = 60;
 
 /** An economy search inside a planet's system tries this many departure moments a frame, so no frame stalls. */
 const DEPARTURES_PER_FRAME = 3;
-/** Longest trip the economy planner looks at, s (about three years). */
+/** Longest trip the economy planner looks at, s (about three years), and at most this share of the life support aboard. */
 const ECONOMY_HORIZON = 3 * 365.25 * 86_400;
+const LIFE_SHARE = 0.9;
 
 /**
  * The cruise to the gate (orbit) or the station-keeping point (hold), by flip-and-burn or fixed-time guidance.
@@ -120,7 +126,13 @@ export function cruise(game, arrival, accel, most) {
         aimArrival(game, arrival);
     }
     const plan = planFrom(game, arrival);
+    const searching = stepFlybySearch(game);
     if (departing(game, plan)) {
+        return true;
+    }
+    if (searching) {
+        ship.throttle = 0;
+        pilot.status = `Planning the transfer · ${targetName(game, ref)}`;
         return true;
     }
     if (pilot.eta <= 0 && pilot.lastUpdate === -Infinity && inSystem(game, plan)) {
@@ -140,6 +152,10 @@ export function cruise(game, arrival, accel, most) {
     } else {
         pilot.tgo = pilot.eta - game.time;
     }
+    if (flyFlyby(game, plan, accel, most)) {
+        return true;
+    }
+    matchArrival(game, arrival, plan, accel);
     const miss = missOf(game, plan.goal);
     // Beside a small body or a station the trim, which brakes in time, flies the last minute.
     const near = arrival.kind === 'hold' && pilot.eta > 0 && pilot.tgo < TRIM_TIME;
@@ -157,7 +173,7 @@ export function cruise(game, arrival, accel, most) {
     // Beside a small body or a station, in the last stretch, hand over to the trim once the ship closes faster than it
     // could stop; earlier, high speed is the plan.
     // A Lambert cruise matches position, not velocity, so it hands over whenever it must start braking.
-    const lambertCruise = (pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0;
+    const lambertCruise = (pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0 && !pilot.matching;
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (staged(game, arrival)) {
         // Met at the staging orbit, by its time: no braking hand-over before.
@@ -171,7 +187,7 @@ export function cruise(game, arrival, accel, most) {
         return true;
     }
     // Economy trips, and every trip inside a planet's system, follow a Lambert arc: exact in a deep well.
-    if ((pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0) {
+    if (lambertCruise) {
         const wanted = lambertVelocity(game, plan)?.wanted;
         if (!wanted) {
             // No arc that clears the planet from here just now: coast a little and solve again.
@@ -210,6 +226,30 @@ export function cruise(game, arrival, accel, most) {
 }
 
 /**
+ * An economy crossing to a body's orbit follows its Lambert arc, which meets the gate's position but not its velocity:
+ * it would arrive at the hyperbolic excess speed, through the planet if the well bends it so. Once the time left is
+ * within MATCH_SLACK of the fastest arrival that also matches velocity, the fixed-time guidance takes over for good
+ * (as the timed plans arrive), with the arrival time put back to allow that.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {import('./pilot.js').Plan} plan
+ * @param {number} accel
+ */
+function matchArrival(game, arrival, plan, accel) {
+    const pilot = game.autopilot;
+    if (pilot.matching || pilot.stretch !== 0 || pilot.local || arrival.kind !== 'orbit' || !(pilot.eta > 0)) {
+        return;
+    }
+    const fastest = fastestTgo(plan.coast, plan.approach, game.ship.position, game.ship.velocity, game.time, accel);
+    if (pilot.tgo > MATCH_SLACK * fastest) {
+        return;
+    }
+    pilot.matching = true;
+    pilot.eta = game.time + MATCH_SLACK * fastest;
+    pilot.tgo = pilot.eta - game.time;
+}
+
+/**
  * Bends the cruise round a planet or moon (not the target) that its coasting path would pass too close to within the
  * time to go (docs/physics.md, Bodies in the way): the earliest such pass is pushed out to the clearance, across the
  * line of sight, by 2·(clearance − miss)/t² added to what the cruise commands.
@@ -230,7 +270,8 @@ export function steerClear(game, accel, most, holding = false) {
     /** @type {{when: number, push: Vec3} | null} */
     let threat = null;
     for (const [i, body] of game.bodies.entries()) {
-        if (i === 0 || i === target || (!torch && body.kind !== 'planet' && body.kind !== 'moon')) {
+        // The flyby planet is passed by plan, at its own clearance.
+        if (i === 0 || i === target || i === pilot.flyby?.body || (!torch && body.kind !== 'planet' && body.kind !== 'moon')) {
             continue;
         }
         const s = game.states[i];
@@ -319,12 +360,18 @@ function lambertVelocity(game, plan) {
     if (!(tof > 1)) {
         return null;
     }
-    const c = dominantBody(game.bodies, game.states, ship.position);
+    const goal = [0, 0, 0];
+    plan.goal(pilot.eta, goal, [0, 0, 0]);
+    // About the body the ship is in, if the goal is in the same planet's system; otherwise about the Sun, as the economy
+    // plan was solved: an arc about the Moon to Mars, months off, would ignore the Sun and Earth that shape the path.
+    // The goal's system is judged from where it is now, against the bodies where they are now.
+    const goalNow = [0, 0, 0];
+    plan.goal(game.time, goalNow, [0, 0, 0]);
+    const here = dominantBody(game.bodies, game.states, ship.position);
+    const c = planetOf(game, here) === planetOf(game, dominantBody(game.bodies, game.states, goalNow)) ? here : 0;
     const centre = game.states[c];
     const later = [0, 0, 0];
     bodyState(game.bodies, c, pilot.eta, later, [0, 0, 0]);
-    const goal = [0, 0, 0];
-    plan.goal(pilot.eta, goal, [0, 0, 0]);
     const r1 = ship.position.map((x, k) => x - centre.position[k]);
     const r2 = goal.map((x, k) => x - later[k]);
     const mu = effectiveMu(game.bodies, game.states, c, ship.position);
@@ -359,7 +406,8 @@ function economyArrival(game, plan, all) {
         // About the Sun the ship leaves now (after any departure from a planet): no departure moment to wait for.
         game.autopilot.deltaV = Infinity;
         game.autopilot.depart = game.time;
-        return game.time + economyTof(ship.position, ship.velocity, game.time, plan.goal, game.bodies[0].mu, ECONOMY_HORIZON).tof;
+        const horizon = Math.min(ECONOMY_HORIZON, LIFE_SHARE * ship.lifeSupport);
+        return game.time + economyTof(ship.position, ship.velocity, game.time, plan.goal, game.bodies[0].mu, horizon).tof;
     }
     if (game.planning?.c !== c) {
         game.planning = startSearch(game, plan, c);

@@ -203,6 +203,19 @@ Once a torch is owned, no other class is worth flying: it carries every contract
     - tests: the torch refuses to burn inside the no-burn zone; saves from the previous version migrate
     - Safari shows the fusion freighter's hull and a flight with no errors (checked in WebKit through cmux's browser: the hull, a flight from the Yard to Hall Dock, and a torch flight through both no-burn zones, with no errors or WebGPU messages)
 
+## M14: Gravity assists
+
+Slow ships go farther, or for less, by passing a planet on the way ([physics.md](physics.md#gravity-assists)).
+
+- Stage 1, the autopilot flies assists: the economy plan about the Sun searches one-flyby routes past a planet, with a burn at periapsis where that helps, and flies the cheaper of that and the direct route. The autopilot panel names the flyby, and the nav map marks the planet. Saves keep the plan.
+- Stage 2, the contract board knows them: voyage estimates take a flyby route where it is cheaper, so slow ships are offered work they can now reach.
+- Stage 3, the Moon on the way out of Earth: a lunar flyby in the departure from Earth's system.
+- Done when:
+    - tests: the flyby turn and powered-flyby Δv match the closed forms, and the bisection finds the r_p that turns v∞,in onto v∞,out
+    - tests: an Earth to Ceres economy plan flies by Venus, and arrives within its life support for much less Δv than the direct plan; the planet's pull on the pass agrees with the plan (energy about the planet conserved on the unpowered hyperbola)
+    - tests: no frame of the search costs over 2 ms; saves round-trip the flyby plan
+    - Safari shows a flight by a flyby with no errors
+
 ## Open questions
 
 None.

@@ -1,7 +1,7 @@
 // How a transfer ends (docs/physics.md, Arrival): holding station beside a station or a small body, or capturing
 // into a parking orbit about a large one through a gate and a descent ellipse. Geometry, goal tracks and the trim.
 
-import {lethalExhaust} from './drives.js';
+import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
 import {rotate, rotateInverse} from './math/quat.js';
@@ -63,6 +63,9 @@ const MU_SUN = 1.32712440041e20;
 /** Commands under this share of the RCS's push, and under this many m/s², are flown on RCS alone, without turning. */
 const QUIET_SHARE = 0.5;
 const QUIET_LIMIT = 0.01;
+/** Below this share of its RCS gas a ship with a drive keeps the rest for turning: no translation on RCS. Hours of
+ * small RCS corrections emptied the fusion freighter's tank by Ceres, and with no gas the hull tumbled. */
+const RCS_RESERVE = 0.2;
 /** The drive joins in only with the nose this close to the command, as a cosine (about 10°). */
 const DRIVE_ALIGNMENT = Math.cos((10 * Math.PI) / 180);
 /** Above this warp the ship's attitude is set straight onto its aim; matches ROTATION_WARP in game.js. */
@@ -394,7 +397,7 @@ export function flyAcceleration(game, total, aim = null) {
     // A small command, steady part and all, goes on RCS with the nose held still: turning a big ship to follow a
     // small, wandering pull costs more than the push itself. Not for a drive weaker than the ship's own RCS: its few
     // tonnes of RCS gas would be gone in hours, so everything goes on the drive.
-    const weakDrive = drive < rcs;
+    const weakDrive = drive < rcs || ship.rcsGas < RCS_RESERVE * SHIP_CLASSES[ship.classId].rcsGas;
     // The share of RCS, but never more than the tug's: RCS translation costs gas in proportion to the ship's mass.
     const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT);
     if (!weakDrive && size <= quiet && aimSize <= quiet) {

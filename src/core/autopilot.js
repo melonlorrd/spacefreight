@@ -13,6 +13,7 @@ import {
 import {leadPoint} from './combat.js';
 import {surfaceVelocity} from './contact.js';
 import {cruise, inSystem, setArrivalTime, steerClear} from './cruise.js';
+import {flybyFrameLimit, startFlybySearch} from './flyby.js';
 import {dominantBody} from './gravity.js';
 import {
     APPROACH_SPEED,
@@ -158,6 +159,8 @@ export function createAutopilot() {
         phase: 'cruise',
         depart: 0,
         departed: false,
+        flyby: null,
+        matching: false,
         status: '',
         resumeWarp: -1,
     };
@@ -263,6 +266,8 @@ export function engage(game) {
     game.planning = null;
     pilot.depart = 0;
     pilot.departed = false;
+    pilot.flyby = null;
+    pilot.matching = false;
     pilot.lastUpdate = -Infinity;
     pilot.eta = 0;
     pilot.tgo = 0;
@@ -290,6 +295,10 @@ export function engage(game) {
     // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
     if (!pilot.local) {
         setArrivalTime(game, plan, accel, pilot.stretch, true);
+        if (pilot.stretch === 0) {
+            // An economy trip about the Sun may go by a planet: searched over the next frames.
+            startFlybySearch(game, plan);
+        }
     }
     game.ship.hold = 'burn';
     pilot.status = `Transfer to ${name}`;
@@ -311,6 +320,7 @@ function engageInZone(game, arrival, name) {
     pilot.mode = 'transfer';
     game.planning = null;
     pilot.depart = 0;
+    pilot.flyby = null;
     pilot.lastUpdate = -Infinity;
     pilot.tgo = 0;
     pilot.eta = 0;
@@ -905,5 +915,5 @@ export function autopilotFrameLimit(game) {
     }
     // Waiting to depart, the frames stay short enough not to step over the departure moment.
     const waiting = pilot.depart > game.time ? (pilot.depart - game.time) / 4 : Infinity;
-    return pilot.mode === 'transfer' ? Math.max(0.05, Math.min(pilot.tgo / 40, waiting)) : Infinity;
+    return pilot.mode === 'transfer' ? Math.max(0.05, Math.min(pilot.tgo / 40, waiting, flybyFrameLimit(game))) : Infinity;
 }
