@@ -1,15 +1,19 @@
 // Contracts: offers from each station every week, heard after light-time; accepting, completing and failing them.
-// Pay scales with the distance the job really spans, so a fair offer is one the same physics can fly.
+// Pay is set by what the job costs to fly for the cheapest class that can (the fastest, for a rush), so each class has
+// work it earns on (docs/career.md, Contracts).
 
 import {SOLAR_SYSTEM} from './asteroids.js';
+import {CLASS_IDS} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {stateFromElements} from './kepler.js';
+import {voyageCost} from './market.js';
 import {cargoTotal} from './mining.js';
 import {allCharted, CATALOGUE_EPOCH, elementsOf} from './populations.js';
 import {voyage} from './reach.js';
 import {random} from './rng.js';
+import {createShip} from './ship.js';
 import {BASE_PRICE, DOCK_RANGE, DOCK_SPEED, STATIONS, stationState} from './stations.js';
-import {AU, C, G0, SECONDS_PER_DAY} from './units.js';
+import {AU, C, SECONDS_PER_DAY} from './units.js';
 import {makeWreck, wreckState} from './wrecks.js';
 
 /**
@@ -25,22 +29,27 @@ const OFFERS_PER_STATION = 2;
 const OFFER_LIFETIME = 14 * SECONDS_PER_DAY;
 /** At most this many contracts held at once. */
 export const MAX_CONTRACTS = 3;
-/** Pay: a base fee, plus a fee per AU of the job, and points likewise. */
+/** Pay: a base fee, plus this multiple of the running cost of the class the job is priced on; points by distance. */
 const BASE_FEE = 150_000;
-const FEE_PER_AU = 250_000;
+const COST_MARGIN = 1.3;
 const BASE_POINTS = 50;
 const POINTS_PER_AU = 30;
 /** A failed contract costs this many points and two reputation with the client. */
 const FAIL_POINTS = 80;
-/** Deadlines allow three times a 0.3 g brachistochrone, at least five days; a rush half that, at most two days less. */
-const PLANNING_ACCEL = 0.3 * G0;
-/** Offers fit the ship: drafts are redrawn this many times, and deadlines are this multiple of the ship's own
- * estimated voyage (a rush this tighter one). */
+/** Offers fit the ship: drafts are redrawn this many times. Deadlines are this multiple of the pricing class's
+ * estimated voyage (a rush this tighter one), at least so many days. */
 const FIT_TRIES = 24;
-/** Drafts made per frame while a week's offers are drawn up. */
-const DRAFTS_PER_FRAME = 24;
+/** Drafts made per frame while a week's offers are drawn up: each is priced against every class. */
+const DRAFTS_PER_FRAME = 2;
 const SLACK = 1.5;
 const RUSH_SLACK = 1.1;
+const MIN_DAYS = 5;
+const RUSH_MIN_DAYS = 2;
+/** Shares of hauls and of water or nickel-iron extractions that are bulk, and the loads, t. */
+const BULK_HAUL_SHARE = 0.5;
+const BULK_ORE_SHARE = 1 / 3;
+const BULK_MIN = 300;
+const BULK_MAX = 1000;
 const NEAREST_BODIES = 20;
 /** The Sun's GM, m³/s² (IAU 2015 nominal). */
 const MU_SUN = 1.32712440041e20;
@@ -338,8 +347,9 @@ export function failContract(game, contract) {
 }
 
 /**
- * One draft of an offer the ship flown now can do (docs/career.md, Contracts): the offer with its deadline set from
- * the ship's own estimated voyage, or null if this draft does not fit (a hauler deep in a planet's well, say).
+ * One draft of an offer the ship flown now can do (docs/career.md, Contracts): priced on the cheapest class that can do
+ * it (the fastest, for a rush; for a rescue or tow, the cheapest that makes its fixed deadline), its deadline set from
+ * that class's time, and offered only if this ship fits and makes it. Null if this draft is not for this ship.
  * @param {Game} game
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
@@ -347,25 +357,60 @@ export function failContract(game, contract) {
  * @returns {Contract | null}
  */
 function draftOffer(game, states, client, sites) {
-    const offer = makeOffer(game, states, client, sites);
+    const {offer, value} = makeOffer(game, states, client, sites);
+    const fixed = offer.kind === 'rescue' || offer.kind === 'tow';
+    // The ship's own estimate first: most drafts that fail, fail here, before every class is priced.
     const trip = voyage(game, game.ship, offer);
-    if (!trip.fits) {
+    if (!trip.fits || (fixed && game.time + trip.time > offer.deadline)) {
         return null;
     }
-    if (offer.kind === 'rescue' || offer.kind === 'tow') {
-        // A crew's air and a hulk's patience are what they are: only a ship that makes it in time is asked.
-        return game.time + trip.time <= offer.deadline ? offer : null;
+    const price = jobPrice(game, offer, fixed ? offer.deadline : Infinity);
+    if (!price) {
+        return null;
     }
-    const allowed = offer.rush ? Math.max(2 * SECONDS_PER_DAY, RUSH_SLACK * trip.time) : Math.max(5 * SECONDS_PER_DAY, SLACK * trip.time);
-    return {...offer, deadline: game.time + allowed};
+    const basis = offer.rush && !fixed ? price.fastest : price.cheapest;
+    const deadline = fixed
+        ? offer.deadline
+        : game.time + Math.max((offer.rush ? RUSH_MIN_DAYS : MIN_DAYS) * SECONDS_PER_DAY, (offer.rush ? RUSH_SLACK : SLACK) * basis.time);
+    const pay = Math.round(offer.pay + COST_MARGIN * basis.cost + 1.6 * value);
+    return game.time + trip.time <= deadline ? {...offer, deadline, pay} : null;
 }
 
 /**
+ * What a job costs and takes for the classes that can do it: a new ship of each at the client, by its own estimate,
+ * within a deadline if one is given. The cheapest to run and the fastest, or null if none can.
+ * @param {Game} game
+ * @param {Pick<Contract, 'kind' | 'client' | 'body' | 'destination' | 'mass' | 'ore' | 'wreck'>} job
+ * @param {number} deadline
+ */
+function jobPrice(game, job, deadline) {
+    /** @type {{cost: number, time: number}[]} */
+    const able = [];
+    for (const classId of CLASS_IDS) {
+        const ship = createShip(game.bodies, game.states, 0, classId);
+        ship.docked = job.client;
+        const trip = voyage(game, ship, job);
+        if (trip.fits && game.time + trip.time <= deadline) {
+            able.push({cost: voyageCost(ship, trip, job.client), time: trip.time});
+        }
+    }
+    if (able.length === 0) {
+        return null;
+    }
+    return {
+        cheapest: able.reduce((a, b) => (b.cost < a.cost ? b : a)),
+        fastest: able.reduce((a, b) => (b.time < a.time ? b : a)),
+    };
+}
+
+/**
+ * A job drawn at random, before pricing: its pay holds only the fixed fee, its deadline only a rescue's or tow's; the
+ * cargo's value at the client's prices comes with it, for an extraction.
  * @param {Game} game
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
  * @param {{name: string, distance: number}[]} sites
- * @returns {Contract}
+ * @returns {{offer: Contract, value: number}}
  */
 function makeOffer(game, states, client, sites) {
     const from = [0, 0, 0];
@@ -375,7 +420,7 @@ function makeOffer(game, states, client, sites) {
     /** @type {Contract['kind']} */
     const kind = roll < 0.42 ? 'extract' : roll < 0.67 ? 'survey' : roll < 0.84 ? 'haul' : roll < 0.92 ? 'rescue' : 'tow';
     if (kind === 'rescue' || kind === 'tow') {
-        return wreckOffer(game, from, client, kind);
+        return {offer: wreckOffer(game, from, client, kind), value: 0};
     }
     let distance;
     let body = null;
@@ -389,24 +434,22 @@ function makeOffer(game, states, client, sites) {
         const to = [0, 0, 0];
         stationState(SOLAR_SYSTEM, states, STATIONS[destination], game.time, to, [0, 0, 0]);
         distance = Math.hypot(...to.map((x, k) => x - from[k]));
-        mass = (20 + Math.floor(random(game) * 60)) * 1000;
+        mass = (random(game) < BULK_HAUL_SHARE ? bulkTonnes(game) : 20 + Math.floor(random(game) * 60)) * 1000;
     } else {
         const site = sites[Math.floor(random(game) * sites.length)];
         body = site.name;
         distance = site.distance;
         if (kind === 'extract') {
             ore = wantedOre(game, client);
-            mass = ore === 'pgm' ? 2 + Math.floor(random(game) * 8) : (30 + Math.floor(random(game) * 90)) * 1000;
+            const bulk = ore !== 'pgm' && random(game) < BULK_ORE_SHARE;
+            mass = ore === 'pgm' ? 2 + Math.floor(random(game) * 8) : (bulk ? bulkTonnes(game) : 30 + Math.floor(random(game) * 90)) * 1000;
             value = (BASE_PRICE[ore] * STATIONS[client].prices[ore] * mass) / 1000;
         }
     }
     const au = distance / AU;
-    const trip = 2 * Math.sqrt(distance / PLANNING_ACCEL);
-    const allowed = rush ? Math.max(2 * SECONDS_PER_DAY, 1.5 * trip) : Math.max(5 * SECONDS_PER_DAY, 3 * trip);
-    const pay = Math.round((BASE_FEE + FEE_PER_AU * au + 1.6 * value) * (rush ? 1.8 : 1));
     const delay = lightDelay(game, from);
     const id = game.career.nextId++;
-    return {
+    const offer = {
         id,
         kind,
         rush,
@@ -415,13 +458,22 @@ function makeOffer(game, states, client, sites) {
         ore,
         mass,
         destination,
-        pay,
+        pay: BASE_FEE,
         points: Math.round(BASE_POINTS + POINTS_PER_AU * au),
-        deadline: game.time + allowed,
+        deadline: game.time,
         offered: game.time,
         arrives: game.time + delay,
         loaded: false,
     };
+    return {offer, value};
+}
+
+/**
+ * A bulk load, whole tonnes.
+ * @param {Game} game
+ */
+function bulkTonnes(game) {
+    return BULK_MIN + Math.floor(random(game) * (BULK_MAX - BULK_MIN + 1));
 }
 
 /**

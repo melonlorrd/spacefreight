@@ -11,31 +11,34 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 
 ## Contracts
 
-Each station posts two offers a week on the comms board (C). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts. A week's offers are drafted over a few frames, at most 24 drafts a frame, so drawing them up never stalls one; a new career's first week is drafted at once, since its board opens at the start.
+Each station posts two offers a week on the comms board (C). An offer is heard after the light-time from the station to the ship, rounded down to whole seconds. Unanswered offers lapse after two weeks. A pilot holds at most three contracts. A week's offers are drafted over a few frames, at most 2 drafts a frame (each is priced against every class), so drawing them up never stalls one; a new career's first week is drafted at once, since its board opens at the start.
 
-| Type    | Task                                                                                                    | Done when                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Survey  | Take a core sample on a named or charted body near the client                                           | The sample is taken (its data is radioed back)                                                             |
-| Extract | Mine tonnes of water or nickel-iron, or kilograms of PGM, from a body near the client, and deliver them | Docked at the client with the cargo                                                                        |
-| Haul    | Carry 20 to 80 t of freight from the client to another station                                          | Docked at the destination; the freight loads on docking at the client                                      |
-| Rescue  | Take the crew off a disabled ship drifting near the client's host body and bring them in, within 3 days | Docked at the client with the crew aboard; Space alongside the ship (within 2 km and 2 m/s) takes them off |
-| Tow     | Make a tow fast to a 300 to 1,500 t hulk near the client's host body and bring it in, within 12 days    | Docked at the client with the hulk in tow                                                                  |
-| Rush    | Any of the above with half the time and 1.8 times the pay                                               | As its type                                                                                                |
+| Type    | Task                                                                                                                                             | Done when                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Survey  | Take a core sample on a named or charted body near the client                                                                                    | The sample is taken (its data is radioed back)                                                             |
+| Extract | Mine tonnes of water or nickel-iron (30 to 120 t, or in bulk 300 to 1,000 t), or kilograms of PGM, from a body near the client, and deliver them | Docked at the client with the cargo                                                                        |
+| Haul    | Carry 20 to 80 t of freight, or in bulk 300 to 1,000 t, from the client to another station                                                       | Docked at the destination; the freight loads on docking at the client                                      |
+| Rescue  | Take the crew off a disabled ship drifting near the client's host body and bring them in, within 3 days                                          | Docked at the client with the crew aboard; Space alongside the ship (within 2 km and 2 m/s) takes them off |
+| Tow     | Make a tow fast to a 300 to 1,500 t hulk near the client's host body and bring it in, within 12 days                                             | Docked at the client with the hulk in tow                                                                  |
+| Rush    | Any of the above, on the fastest ship's time and paid for its running cost                                                                       | As its type                                                                                                |
 
 - Bodies: the target is one of the twenty bodies (charted or named) nearest the client. Contract bodies and disabled ships head the target list, wherever they are.
-- Pay: 150,000 cr plus 250,000 cr per AU the job spans, plus 1.6 times the cargo's value at the client's prices for extraction.
-- Deadline: three times a 0.3 g brachistochrone over the distance, at least five days.
+- Pay is set by what the job costs to fly, so that each class has work it earns on:
+    - Every class's own estimate of the job is made (below), for a new ship of the class at the client, and its running cost at the client's prices: the reaction mass and fusion fuel it burns, a torch's RCS gas at each end of every leg, and life support for its time (`voyageCost` in `core/market.js`).
+    - An ordinary job pays 150,000 cr plus 1.3 times the running cost of the cheapest class that can do it, plus 1.6 times the cargo's value at the client's prices for extraction. Its deadline is 1.5 times that class's time, at least five days.
+    - A rush job pays the same on the fastest class that can do it, and its deadline is 1.1 times that class's time, at least two days.
+    - So the cheapest ship for the work keeps a margin, and a dearer one taking ordinary work earns less or loses money: the torch, whose He-3 and RCS make it dear, earns on rush jobs ("urgent, well-paid work anywhere"). Bulk loads are too big for the torch's 200 t hold: they are the freighters' work, the pulse freighter's when there is a rush. Surface work on the small moons is the tug's and the clipper's, since the torch does not land on moons.
 - Points: 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
 - Reputation with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
 - Disabled ships drift on circular orbits in their host's equator, between 2 and 8 host radii and at least 1,250 km above the surface, so a torch can reach them from outside its no-burn zone. They are targets while under contract, and the autopilot stops 1 km off.
-- Rescue and tow pay: a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
+- Rescue and tow pay: a rescue pays four times the base fee and 150 points, a tow three times the base fee plus 1,500 cr per tonne and 100 points; each also pays 1.3 times the running cost of the cheapest class that makes its deadline.
 - A hulk in tow trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
-- Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
+- Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow. Half the hauls and a third of the water and nickel-iron extractions are bulk.
 - Sites: one of the twenty bodies nearest the client among the charted rocks, the named asteroids and the small landable moons (Phobos and Deimos, by Hall Dock).
 - Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do.
     - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g, plus 1.5 days a leg for clearing and closing the no-burn zones at each end on RCS, and no surface job on a moon or where the ground pulls harder than its RCS can hold; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
-    - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, and its time, with the work at the site, at most 90% of the life support.
-    - Deadlines are 1.5 times the estimated voyage (a rush 1.1 times), at least five days (two for a rush). A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
+    - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, its time, with the work at the site, at most 90% of the life support, and its load fits the hold.
+    - A ship is offered a job only if it fits (as below, and with the load in its hold) and its own voyage meets the deadline. A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
     - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
 
 ## Economy

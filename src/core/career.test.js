@@ -4,14 +4,16 @@ import {test} from 'node:test';
 import {noControls, orbiting} from '../testing.js';
 import {alarms} from './alarms.js';
 import {LEASE_PAYMENT, START_CREDITS} from './career.js';
+import {postOffers} from './contracts.js';
 import {createGame, stepGame} from './game.js';
 import {nextStep, STEPS} from './guide.js';
-import {priceOf, UPGRADES} from './market.js';
+import {priceOf, UPGRADES, voyageCost} from './market.js';
 import {between} from './math/quat.js';
+import {voyage} from './reach.js';
 import {claimJumped, foulFuel} from './rivals.js';
 import {buildSave, restoreGame} from './save.js';
 import {shapeModel} from './shapes.js';
-import {deltaV} from './ship.js';
+import {createShip, deltaV} from './ship.js';
 import {STATIONS, stationState} from './stations.js';
 import {targetList} from './targets.js';
 import {SECONDS_PER_DAY} from './units.js';
@@ -318,4 +320,43 @@ test('rivals take offers over time, jump some claims, and foul fuel only where y
     game.career.reputation[0] = -3;
     const fouled = Array.from({length: 200}, () => foulFuel(game)).filter(Boolean).length;
     assert.ok(fouled > 5 && fouled < 45, `${fouled} of 200 refuels fouled`);
+});
+
+test('every class finds work on its board that pays it and that the torch cannot fly, or flies at a loss', async (t) => {
+    // [class, home]: the torch only needs work that pays it; the others need work the torch cannot take as well.
+    const rows = [
+        ['tug', 'mars'],
+        ['clipper', 'mars'],
+        ['freighter', 'mars'],
+        ['pulse', 'earth'],
+        ['torch', 'earth'],
+    ];
+    for (const [classId, home] of rows) {
+        await t.test(classId, () => {
+            const game = createGame();
+            for (let i = 0; i < 5 && game.shipClass !== classId; i++) {
+                press(game, {cycleClass: true});
+            }
+            press(game, {start: home});
+            const torch = createShip(game.bodies, game.states, 0, 'torch');
+            torch.docked = game.ship.docked;
+            const profit = (/** @type {import('../types.js').Ship} */ ship, /** @type {import('../types.js').Contract} */ offer) => {
+                const trip = voyage(game, ship, offer);
+                return trip.fits ? offer.pay - voyageCost(ship, trip, offer.client) : null;
+            };
+            let found = null;
+            for (let week = 0; week < 6 && !found; week++) {
+                game.career.offers = [];
+                game.career.nextOffers = game.time;
+                postOffers(game, Infinity);
+                found = game.career.offers.find((offer) => {
+                    const mine = /** @type {number} */ (profit(game.ship, offer));
+                    const theirs = profit(torch, offer);
+                    return mine > 0 && (classId === 'torch' || theirs === null || theirs < 0);
+                });
+                game.time += 7 * SECONDS_PER_DAY;
+            }
+            assert.ok(found, `no such work for the ${classId}`);
+        });
+    }
 });

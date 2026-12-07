@@ -1,6 +1,6 @@
 // Station markets: drifting, saturating prices; refuelling, repairs, upgrades and the shipyard. Money is integer credits.
 
-import {PD_ROUNDS, SHIP_CLASSES, WEAPONS} from './drives.js';
+import {lethalExhaust, PD_ROUNDS, SHIP_CLASSES, WEAPONS} from './drives.js';
 import {cargoTotal} from './mining.js';
 import {random} from './rng.js';
 import {BASE_PRICE, ORES, STATIONS} from './stations.js';
@@ -20,6 +20,8 @@ const DEUTERIUM_PRICE = 20;
 const RCS_PRICE = 10;
 /** Life support per crew-day. */
 const LIFE_PRICE = 3000;
+/** A torch spends about this much RCS gas, kg, clearing or closing a no-burn zone (docs/physics.md). */
+const TORCH_RCS_PER_LEG = 15_000;
 /** Repair per percentage point per system. */
 const REPAIR_PRICE = 20_000;
 /** Each day prices wander by about this fraction; and recover this fraction of a glut. */
@@ -167,6 +169,28 @@ export function refuelQuote(game, ship = game.ship) {
             arms.rounds * ROUND_PRICE,
     );
     return {cost, reaction, fuel, rcs, life, arms};
+}
+
+/**
+ * What a voyage costs to run, cr, at the client station's prices: the reaction mass and fusion fuel it burns, the RCS
+ * gas a torch spends at each end of every leg, and the crew's life support for its time. Wear, berths and the ship's
+ * own price are left out. The contract board's pay is set against this (docs/career.md, Contracts).
+ * @param {import('../types.js').Ship} ship
+ * @param {{time: number, propellant: number, legs: number[]}} trip from reach.voyage
+ * @param {number} station where the ship tops up
+ */
+export function voyageCost(ship, trip, station) {
+    const cls = SHIP_CLASSES[ship.classId];
+    const prices = STATIONS[station];
+    // Each kilogram of reaction mass expelled carries ½·v_e², fed by fusion at the fuel's energy.
+    const fuel = cls.fuelEnergy > 0 ? (trip.propellant * 0.5 * ship.exhaustVelocity ** 2) / cls.fuelEnergy : 0;
+    const rcs = lethalExhaust(ship.classId) ? 2 * TORCH_RCS_PER_LEG * trip.legs.length : 0;
+    return Math.round(
+        trip.propellant * PROPELLANT_PRICE[cls.drive] * prices.fuel +
+            fuel * (cls.drive === 'fusion' ? HELIUM_PRICE * prices.helium : DEUTERIUM_PRICE * prices.fuel) +
+            rcs * RCS_PRICE +
+            (trip.time / SECONDS_PER_DAY) * cls.crew * LIFE_PRICE,
+    );
 }
 
 /**

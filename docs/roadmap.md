@@ -195,7 +195,8 @@ Once a torch is owned, no other class is worth flying: it carries every contract
     - He-3 about five times dearer away from the gas-giant stations
     - priced as the late-career ship, 250,000,000 cr
     - found in play: RCS-only legs to and from a moon's surface cost more than any reasonable tank, so the torch does not land on moons and declines to hold by Phobos
-- Stage 3, contracts that need the other classes: bulk freight and ore of 300 to 1,000 t paid per tonne, surface jobs, and pay that rewards the cheapest ship per tonne-kilometre when there is no rush.
+- Stage 3 (done), contracts that need the other classes: bulk freight and ore of 300 to 1,000 t paid per tonne, surface jobs, and pay that rewards the cheapest ship per tonne-kilometre when there is no rush.
+    - as built: pay is 1.3 times the running cost of the cheapest class that can do the job (the fastest, for a rush), so it grows with the tonnes and the distance; a job is offered only to a ship whose hold takes the load ([career.md](career.md#contracts))
 - Done when:
     - tests: the freighter reaches Hall Dock from the Yard and holds there, empty on the 2x plan and loaded with 1,000 t on the 3x plan, and spirals from Hall Dock into Mars orbit; it is declined straight into Mars orbit from Earth, with the reason
     - tests: for each class there is a kind of contract that it can fly profitably and the torch cannot fly at all, or can fly only at a loss

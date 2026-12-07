@@ -83,7 +83,8 @@ export function voyage(game, ship, job) {
         propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity &&
         time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY &&
         !tooFastMoon(game, ship, job.body) &&
-        !tooStrongToLand(game, ship, job);
+        !tooStrongToLand(game, ship, job) &&
+        (job.kind === 'tow' || job.ore === 'pgm' || cargo <= ship.kit.cargoCapacity);
     return {time, propellant, fits, legs, work};
 }
 
