@@ -1,7 +1,7 @@
 // The player's ship: built from its class, placed on a parking orbit, and its mass and drive figures.
 
 import {COUCH_TOLERANCE} from './crew.js';
-import {cylinderInertia, jetPowerOf, PD_ROUNDS, rocketDeltaV, SHIP_CLASSES, WEAPONS} from './drives.js';
+import {cylinderInertia, jetPowerOf, lethalExhaust, NO_BURN_RANGE, PD_ROUNDS, rocketDeltaV, SHIP_CLASSES, WEAPONS} from './drives.js';
 import {effectiveMu} from './gravity.js';
 import {between} from './math/quat.js';
 import {G0, KM, SECONDS_PER_DAY} from './units.js';
@@ -15,11 +15,14 @@ import {G0, KM, SECONDS_PER_DAY} from './units.js';
 
 /** Parking orbit height above the equator. */
 export const PARKING_ALTITUDE = 400 * KM;
+/** A torch parks this far above its no-burn zone, where its drive may light. */
+const TORCH_PARKING_MARGIN = 100 * KM;
 /** A ship starts at the temperature of a hull in sunlight at 1 AU, K. */
 const START_TEMPERATURE = 290;
 
 /**
- * A full, new ship of a class on a circular prograde orbit over body's equator, nose along the velocity.
+ * A full, new ship of a class on a circular prograde orbit over body's equator, nose along the velocity: at the
+ * parking altitude, or for a torch just above its no-burn zone.
  * @param {BodyDef[]} bodies
  * @param {BodyState[]} states
  * @param {number} home index of the body to orbit
@@ -33,7 +36,7 @@ export function createShip(bodies, states, home, classId = 'torch') {
     }
     const body = bodies[home];
     const state = states[home];
-    const r = body.radius + PARKING_ALTITUDE;
+    const r = body.radius + (lethalExhaust(classId) ? NO_BURN_RANGE + TORCH_PARKING_MARGIN : PARKING_ALTITUDE);
     const axes = state.axes;
     const x = [axes[0], axes[1], axes[2]];
     const y = [axes[3], axes[4], axes[5]];

@@ -178,7 +178,7 @@
  * side and along fix the arrival point at engagement: the parking-orbit position offset and its velocity direction.
  * @typedef {{mode: 'off' | 'transfer' | 'arrived' | 'holding' | 'landing', accel: number, stretch: number, tgo: number,
  *   eta: number, deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3,
- *   phase: 'cruise' | 'descent' | 'trim' | 'drift' | 'spiral', depart: number, status: string, resumeWarp: number}} Autopilot
+ *   phase: 'cruise' | 'descent' | 'trim' | 'drift' | 'spiral' | 'clear' | 'edge' | 'approach', depart: number, status: string, resumeWarp: number}} Autopilot
  *
  * Camera: orbit angles around the focus, distance, and which body (or the ship, -1) it looks at.
  * @typedef {{focus: number, yaw: number, pitch: number, distance: number, chase: boolean, fovY: number,
@@ -229,7 +229,11 @@
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
  *   overlay: 'comms' | 'market' | 'help' | 'hail' | null, page: 'main' | 'upgrades' | 'ships' | 'fleet' | 'fleet-ship', fleetPick: number, saveRequested: boolean,
  *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat,
- *   planning: Planning | null}} Game
+ *   planning: Planning | null, noBurn: NoBurn | null}} Game
+ *
+ * The no-burn zone the ship is inside now (docs/physics.md, The torch's no-burn zone): what it protects, as a target
+ * where it is one, and the distance to its edge, m. Worked out each frame; not saved.
+ * @typedef {{name: string, ref: TargetRef | null, edge: number}} NoBurn
  *
  * A raider, a missile and a coilgun slug in a fight, all relative to the player in the player's free-fall frame.
  * stance: closing to hail, hailing, attacking, leaving after being paid, breaking off, surrendered or destroyed.

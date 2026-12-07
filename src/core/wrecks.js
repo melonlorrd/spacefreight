@@ -2,6 +2,7 @@
 // in the host's equator, at a phase of its own.
 
 import {SOLAR_SYSTEM} from './asteroids.js';
+import {NO_BURN_RANGE} from './drives.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {random} from './rng.js';
 import {STATIONS, stationState} from './stations.js';
@@ -17,6 +18,8 @@ import {STATIONS, stationState} from './stations.js';
 /** Hulks drift between these multiples of their host's radius: well inside its sphere of influence. */
 const MIN_ORBIT = 2;
 const MAX_ORBIT = 8;
+/** And at least this far above the surface, beyond a torch's no-burn zone round the host, m. */
+const MIN_HEIGHT = NO_BURN_RANGE + 250_000;
 /** Original names for the disabled ships. */
 const NAMES = ['Arlen', 'Brisk', 'Cobalt', 'Dunmore', 'Ember', 'Fenwick', 'Galena', 'Harrow', 'Ingot', 'Juniper', 'Kittiwake', 'Larch'];
 
@@ -33,7 +36,7 @@ export function makeWreck(game, client, kind) {
     if (!def) {
         throw new Error(`station host "${host}" is not a body`);
     }
-    const radius = def.radius * (MIN_ORBIT + random(game) * (MAX_ORBIT - MIN_ORBIT));
+    const radius = Math.max(def.radius * (MIN_ORBIT + random(game) * (MAX_ORBIT - MIN_ORBIT)), def.radius + MIN_HEIGHT);
     const phase = random(game) * 2 * Math.PI;
     const name = `${NAMES[Math.floor(random(game) * NAMES.length)]}-${1 + Math.floor(random(game) * 90)}`;
     // A crew ship of 150 to 400 t; a hulk for salvage of 300 to 1,500 t.

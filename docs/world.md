@@ -105,7 +105,7 @@ Each is built for its work, around the same core: a hub along its axis with the 
 | Tsiolkovsky Yard | Earth–Moon L1 (Hill's approximation, turning with the Moon) | 3, 1.2, 1.25              | Shipyard; pays most for volatiles   |
 | Hall Dock        | 23,000 km orbit of Mars, near Deimos                        | 1.8, 1.3, 1.1             | Home port option; metals market     |
 | Piazzi Port      | 1,500 km orbit of Ceres                                     | 0.6, 1.1, 1               | The Belt's hub; water is cheap      |
-| Olbers Depot     | 1,000 km orbit of Vesta                                     | 1, 1.5, 1                 | Refinery; pays well for nickel-iron |
+| Olbers Depot     | 1,500 km orbit of Vesta                                     | 1, 1.5, 1                 | Refinery; pays well for nickel-iron |
 | Marius Station   | 4,000 km orbit of Ganymede                                  | 0.7, 1.5, 1.05            | Jovian hub; cheap helium-3          |
 | Huygens Landing  | 4,500 km orbit of Titan                                     | 0.5, 1.6, 1.05            | Saturn hub; cheap helium-3          |
 | Tombaugh Outpost | 5,000 km orbit of Pluto                                     | 0.5, 2, 1.1               | Kuiper frontier; long trips         |

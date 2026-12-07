@@ -1,10 +1,12 @@
 // How a transfer ends (docs/physics.md, Arrival): holding station beside a station or a small body, or capturing
 // into a parking orbit about a large one through a gate and a descent ellipse. Geometry, goal tracks and the trim.
 
+import {lethalExhaust} from './drives.js';
 import {sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
 import {rotate, rotateInverse} from './math/quat.js';
-import {maxAcceleration, rcsAcceleration} from './ship.js';
+import {driveAcceleration, edgeDistance, edgeHost, NO_BURN_EDGE} from './noburn.js';
+import {rcsAcceleration} from './ship.js';
 import {weakWell} from './spiral.js';
 import {targetMu, targetRadius, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
@@ -67,7 +69,8 @@ const ROTATION_WARP = 10;
  * How the ship arrives at a target and where. For a hold: the standoff of the station-keeping point. For an orbit:
  * the parking radius r_p, its circular speed and rate, and the gate (radius, speed across the line of sight, and the
  * descent ellipse's half-period). weak marks a gate beyond reach of the drive; well is the planet a drive too weak for
- * its pull must spiral in, or -1.
+ * its pull must spiral in, or -1. For a torch beside a target, edge is how far out its cruise stops, outside the
+ * no-burn zone (0 otherwise), and edgeHost the body whose orbit the edge point lies on, or -1.
  * @param {Game} game
  * @param {TargetRef} ref
  * @param {number} accel planned acceleration, m/s²
@@ -75,14 +78,17 @@ const ROTATION_WARP = 10;
 export function arrivalFor(game, ref, accel) {
     const shape = arrivalShape(game, ref, accel);
     const well = game.target === ref || sameRef(game.target, ref) ? weakWell(game, accel) : -1;
+    const torch = shape.kind === 'hold' && lethalExhaust(game.ship.classId) && ref.kind !== 'raider';
+    const edge = torch ? edgeDistance(game, ref) : 0;
+    const host = torch ? edgeHost(game, ref) : -1;
     // A weak drive beside a small moon holds on the moon's own orbit, a few Hill radii along it, not at an L-point.
     if (well >= 0 && shape.parent > 0) {
         const standoff = ALONG_ORBIT_HILLS * shape.standoff;
         // Near the moon, what moves the ship relative to it is about n²·L (Clohessy–Wiltshire): the drive must beat it.
         const rate = moonRate(game, ref, shape.parent);
-        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff};
+        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff, edge, edgeHost: host};
     }
-    return {...shape, well, alongOrbit: false, tooFast: false};
+    return {...shape, well, alongOrbit: false, tooFast: false, edge, edgeHost: host};
 }
 
 /**
@@ -118,7 +124,8 @@ function arrivalShape(game, ref, accel) {
         return hold(STATION_STANDOFF, 0);
     }
     const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
-    const parking = PARKING * radius + air;
+    // The torch parks above its no-burn zone, so capture and the orbit never need the drive inside it.
+    const parking = Math.max(PARKING * radius + air, lethalExhaust(game.ship.classId) ? radius + NO_BURN_EDGE : 0);
     const reach = influence(game, ref);
     if (reach < ORBIT_ROOM * parking || Math.sqrt(mu / parking) < ORBIT_SPEED) {
         // A small moon: its L1 or L2 point, where its pull, the planet's tide and the turning balance.
@@ -282,8 +289,16 @@ export function circularVelocity(game, ref, a, side, along) {
  * @returns {Vec3}
  */
 export function velocityCommand(game, wanted, step) {
-    const response = Math.max(PATH_RESPONSE, STEPS_PER_RESPONSE * step);
+    const response = velocityResponse(step);
     return wanted.map((x, k) => (x - game.ship.velocity[k]) / response);
+}
+
+/**
+ * The time a velocity error is closed over after a step of this length, s: never quicker than three steps.
+ * @param {number} step
+ */
+export function velocityResponse(step) {
+    return Math.max(PATH_RESPONSE, STEPS_PER_RESPONSE * step);
 }
 
 /**
@@ -295,18 +310,19 @@ export function velocityCommand(game, wanted, step) {
  * @param {Vec3} goalVelocity
  * @param {number} step the last step's length, s
  * @param {boolean} [gentle] holding station: creep back to the point, so corrections stay small and on RCS
+ * @param {number} [limit] the most it may close at, m/s: the torch's RCS leg
  * @returns {Vec3}
  */
-export function trimCommand(game, goal, goalVelocity, step, gentle = false) {
+export function trimCommand(game, goal, goalVelocity, step, gentle = false, limit = Infinity) {
     const ship = game.ship;
     const e = goal.map((x, k) => x - ship.position[k]);
     const d = Math.hypot(e[0], e[1], e[2]);
     // Brake within the acceleration the trip was planned at, not the drive's all: the crew's limit, and margin for
     // the turn.
-    const available = Math.min(game.autopilot.accel, maxAcceleration(ship)) + rcsAcceleration(ship);
+    const available = Math.min(game.autopilot.accel, driveAcceleration(game)) + rcsAcceleration(ship);
     const response = Math.max(gentle ? HOLD_RESPONSE : TRIM_RESPONSE, STEPS_PER_RESPONSE * step);
     const tau = Math.max(gentle ? HOLD_TAU : TRIM_TAU, 4 * response);
-    const closing = Math.min(d / tau, Math.sqrt(2 * TRIM_BRAKE_SHARE * available * d));
+    const closing = Math.min(d / tau, Math.sqrt(2 * TRIM_BRAKE_SHARE * available * d), limit);
     return [0, 1, 2].map((k) => (goalVelocity[k] + (d > 0 ? (e[k] / d) * closing : 0) - ship.velocity[k]) / response);
 }
 
@@ -323,11 +339,18 @@ export function flyAcceleration(game, total, aim = null) {
     const ship = game.ship;
     const size = Math.hypot(total[0], total[1], total[2]);
     const rcs = rcsAcceleration(ship);
+    const drive = driveAcceleration(game);
+    if (drive <= 0) {
+        // No drive (inside the torch's no-burn zone, or none left): everything on RCS, with the nose held still.
+        ship.hold = 'kill';
+        ship.throttle = 0;
+        return rotateInverse([0, 0, 0], ship.attitude, total).map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));
+    }
     const aimSize = aim ? Math.hypot(aim[0], aim[1], aim[2]) : 0;
     // A small command, steady part and all, goes on RCS with the nose held still: turning a big ship to follow a
     // small, wandering pull costs more than the push itself. Not for a drive weaker than the ship's own RCS: its few
     // tonnes of RCS gas would be gone in hours, so everything goes on the drive.
-    const weakDrive = maxAcceleration(ship) < rcs;
+    const weakDrive = drive < rcs;
     // The share of RCS, but never more than the tug's: RCS translation costs gas in proportion to the ship's mass.
     const quiet = Math.min(QUIET_SHARE * rcs, QUIET_LIMIT);
     if (!weakDrive && size <= quiet && aimSize <= quiet) {
@@ -341,7 +364,6 @@ export function flyAcceleration(game, total, aim = null) {
         game.autopilot.burn = total.map((x) => x / size);
     }
     ship.hold = 'burn';
-    const drive = maxAcceleration(ship);
     // Above rotation warp the attitude is set straight onto the burn this step (docs/physics.md), so the nose is on.
     const snapped = WARP_LEVELS[game.warpIndex] > ROTATION_WARP && size > 0;
     const nose = snapped ? [...game.autopilot.burn] : rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
@@ -356,6 +378,11 @@ export function flyAcceleration(game, total, aim = null) {
         return [0, 0, 0];
     }
     const rest = total.map((x, k) => x - nose[k] * ship.throttle * drive);
+    // For a torch, a rest beyond what RCS can give is the nose still settling on a big burn: the turn closes it, and
+    // firing RCS flat out at it would spend the gas its no-burn legs need.
+    if (lethalExhaust(ship.classId) && Math.hypot(rest[0], rest[1], rest[2]) > rcs) {
+        return [0, 0, 0];
+    }
     return rotateInverse([0, 0, 0], ship.attitude, rest).map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));
 }
 

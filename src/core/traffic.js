@@ -2,7 +2,7 @@
 // flying the lanes between stations. Every position is worked out from the time alone, so nothing is integrated or
 // saved; traffic is scenery that moves, and does not interact.
 
-import {CLASS_IDS, SHIP_CLASSES} from './drives.js';
+import {CLASS_IDS, lethalExhaust, NO_BURN_RANGE, SHIP_CLASSES} from './drives.js';
 import {between} from './math/quat.js';
 import {hash3} from './noise.js';
 import {RING_RADIUS, STATIONS, stationState} from './stations.js';
@@ -75,18 +75,19 @@ export function trafficShips(game) {
             const position = p.map((x, i) => x + offset[i] + axis[i] * (hash3(s, k, 5, 41) - 0.5) * 2000);
             ships.push({id: s * 10 + k, ...pick(k), position, velocity: [...v], attitude: between([0, 0, 1], across), throttle: 0});
         }
-        // One arriving: braking in along a fixed line, drive toward the hub, then starting over.
+        // One arriving: braking in along a fixed line, drive toward the hub, then starting over. A torch comes in on RCS.
         const phase = (game.time / APPROACH_TIME + hash3(s, 3, 6, 41)) % 1;
         const line = unit(across.map((x, i) => x + third[i] * 0.4));
         const d = 2_000 + (APPROACH_START - 2_000) * (1 - phase) ** 2;
         const speed = (2 * (APPROACH_START - 2_000) * (1 - phase)) / APPROACH_TIME;
+        const arriving = pick(3);
         ships.push({
             id: s * 10 + 3,
-            ...pick(3),
+            ...arriving,
             position: add(p, line, d),
             velocity: v.map((x, i) => x - line[i] * speed),
             attitude: between([0, 0, 1], line),
-            throttle: phase < 0.9 ? 0.25 : 0,
+            throttle: phase < 0.9 && !lethalExhaust(arriving.classId) ? 0.25 : 0,
         });
     }
     for (let k = 0; k < LANES; k++) {
@@ -125,14 +126,17 @@ function laneShip(game, k) {
     const speed = t < flight ? (4 * span * (into < half ? into : flight - into)) / (flight * flight) : 0;
     const s = span * u;
     const braking = into >= half;
+    const classId = CLASSES[Math.floor(hash3(k, 3, 7, 43) * CLASSES.length)];
+    // A torch keeps its drive dark near either station.
+    const dark = lethalExhaust(classId) && (s < NO_BURN_RANGE || span - s < NO_BURN_RANGE);
     return {
         id: 1000 + k,
-        classId: CLASSES[Math.floor(hash3(k, 3, 7, 43) * CLASSES.length)],
+        classId,
         company: 1 + Math.floor(hash3(k, 4, 7, 43) * (COMPANIES.length - 1)),
         position: add(a, dir, s),
         velocity: dir.map((x) => x * speed),
         attitude: between([0, 0, 1], braking ? scale(dir, -1) : dir),
-        throttle: t < flight ? 1 : 0,
+        throttle: t < flight && !dark ? 1 : 0,
     };
 }
 

@@ -130,7 +130,7 @@ export function restoreGame(doc) {
     game.ship = save.ship;
     game.target = save.target?.kind === 'raider' ? null : (save.target ?? null);
     checkTarget(game, game.target);
-    if (!['cruise', 'descent', 'trim', 'drift', 'spiral'].includes(save.autopilot.phase)) {
+    if (!['cruise', 'descent', 'trim', 'drift', 'spiral', 'clear', 'edge', 'approach'].includes(save.autopilot.phase)) {
         throw new Error(`save has a malformed autopilot phase ${JSON.stringify(save.autopilot.phase)}`);
     }
     game.autopilot = save.autopilot;

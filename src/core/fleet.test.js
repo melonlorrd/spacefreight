@@ -20,7 +20,7 @@ function withFleet(pick) {
     const game = createGame();
     stepGame(game, noControls({start: 'earth'}), FRAME);
     game.career.debt = 0;
-    game.career.credits = 200_000_000;
+    game.career.credits = 400_000_000;
     game.overlay = 'market';
     game.page = 'main';
     press(game, {digit: 5});
@@ -80,7 +80,7 @@ test('a ship bought at the Yard is berthed there, full, and pays berth fees dail
     assert.equal(entry.ship.classId, 'tug');
     assert.equal(entry.berth, 0);
     assert.equal(entry.ship.reactionMass, entry.ship.kit.reactionCapacity);
-    assert.equal(game.career.credits, 200_000_000 - SHIP_PRICES.tug);
+    assert.equal(game.career.credits, 400_000_000 - SHIP_PRICES.tug);
     const credits = game.career.credits;
     game.time = game.career.berthDue + 2 * SECONDS_PER_DAY;
     stepFleet(game);

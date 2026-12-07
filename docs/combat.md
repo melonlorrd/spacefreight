@@ -74,6 +74,7 @@ Bend: the difference in gravity across the bubble (the tide) is left out. At 1 A
     - Refusing, burning away or attacking starts the fight.
     - The raider launches missiles inside 3,000 km and closes to 300 km for its coilgun.
     - It breaks off if it cannot close (you are faster, or it is down to its last 30% of Δv), or if you come within 2 million km of a station.
+    - A torch may burn near a raider that is approaching, hailing or attacking. One that has surrendered, broken off or is leaving is protected by the no-burn zone like any other ship ([physics.md](physics.md#the-torchs-no-burn-zone)).
 - Rewards: a raider that surrenders or is destroyed earns a bounty of 400,000 cr and 120 points, and reputation with the nearest station.
 
 ## Rival companies
@@ -95,6 +96,7 @@ Ships are always around: berthed and holding at every station, and passing throu
 - In the lanes: a dozen ships fly between stations on real transfer orbits, coasting with their drives lit at each end, and appear on the map with their paths.
 - Look: the same three hull classes in each company's livery colour.
 - Motion: worked out from the time alone, with nothing to integrate. Traffic does not interact and cannot be hit; only raiders fight.
+- Torches in the traffic keep the no-burn rule: their drives stay dark within 1,000 km of a station, and the one arriving comes in on RCS ([physics.md](physics.md#the-torchs-no-burn-zone)).
     - Bend: lanes are straight lines in the Sun's frame and ignore gravity. Each lane keeps a fixed schedule from the stations' mean distances from the Sun, and the ship covers the current span along a brachistochrone profile.
 - Markers: a ship with its drive lit is marked with a small diamond and its company's name wherever it is, as a real drive would be visible. Ships closer than 50 km are seen directly and left unmarked.
 

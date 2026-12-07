@@ -243,7 +243,8 @@ test('the fusion freighter is declined straight into Mars orbit from Earth, and 
 });
 
 test('engaged on a collision course with a rock, the autopilot brakes and holds rather than arriving into it', () => {
-    const game = undocked('earth');
+    // Not a torch: 30 km off a rock is deep in its no-burn zone, where only RCS may brake.
+    const game = undocked('earth', 'clipper');
     selectTarget(game, {kind: 'charted', index: nearestCharted(game, 1)[0]});
     const target = /** @type {import('../types.js').TargetRef} */ (game.target);
     const p = [0, 0, 0];

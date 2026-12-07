@@ -2,12 +2,14 @@
 // clear of bodies in the way.
 
 import {arrivalFor, velocityCommand} from './arrival.js';
+import {lethalExhaust} from './drives.js';
 import {bodyState} from './ephemeris.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {command, dipsBelow, economyTof, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
 import {rotate} from './math/quat.js';
+import {NO_BURN_CLEARANCE} from './noburn.js';
 import {
     aimArrival,
     beginDescent,
@@ -107,6 +109,7 @@ export function cruise(game, arrival, accel, most) {
     const pilot = game.autopilot;
     const ship = game.ship;
     const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
+    // A torch's edge point keeps following the approach too, as the nearer of the two along the target's orbit.
     const scale = arrival.kind === 'orbit' ? arrival.gate : arrival.standoff;
     const range = targetDistance(game);
     if (pilot.tgo > TERMINAL && range > APPROACH_FREEZE * scale) {
@@ -140,7 +143,7 @@ export function cruise(game, arrival, accel, most) {
         if (arrival.kind === 'orbit') {
             beginDescent(game, arrival, arrival.gate);
         } else {
-            pilot.phase = 'trim';
+            pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
             pilot.eta = game.time;
         }
         return false;
@@ -151,7 +154,7 @@ export function cruise(game, arrival, accel, most) {
     const lambertCruise = (pilot.stretch === 0 || inSystem(game, plan)) && pilot.eta > 0;
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
-        pilot.phase = 'trim';
+        pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
         pilot.eta = game.time;
         return false;
     }
@@ -214,10 +217,12 @@ export function steerClear(game, accel, most, holding = false) {
     const target = game.target?.kind === 'body' && !holding ? game.target.index : -1;
     const near = game.target?.kind === 'body' && holding ? game.target.index : -1;
     const horizon = pilot.tgo > 0 ? pilot.tgo : Infinity;
+    // The torch keeps every surface, small bodies' too, outside its no-burn zone.
+    const torch = lethalExhaust(ship.classId);
     /** @type {{when: number, push: Vec3} | null} */
     let threat = null;
     for (const [i, body] of game.bodies.entries()) {
-        if (i === 0 || i === target || (body.kind !== 'planet' && body.kind !== 'moon')) {
+        if (i === 0 || i === target || (!torch && body.kind !== 'planet' && body.kind !== 'moon')) {
             continue;
         }
         const s = game.states[i];
@@ -232,7 +237,8 @@ export function steerClear(game, accel, most, holding = false) {
         const miss = v.map((x, k) => x * when - r[k]);
         const distance = Math.hypot(miss[0], miss[1], miss[2]);
         const surface = body.radius + (body.look.atmosphere?.height ?? 0);
-        const clearance = i === near ? CLEARANCE_RADII * surface + KM : Math.max(CLEARANCE_RADII * surface, surface + CLEARANCE_MIN);
+        const usual = i === near ? CLEARANCE_RADII * surface + KM : Math.max(CLEARANCE_RADII * surface, surface + CLEARANCE_MIN);
+        const clearance = torch ? Math.max(i === near ? 0 : usual, body.radius + NO_BURN_CLEARANCE) : usual;
         if (distance >= clearance) {
             continue;
         }
@@ -252,6 +258,17 @@ export function steerClear(game, accel, most, holding = false) {
     ship.hold = 'burn';
     ship.throttle = pointing(game, pilot.burn) && most > 0 ? Math.min(1, Math.min(size, accel) / most) : 0;
     pilot.status = `Steering clear · ${targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target))}`;
+}
+
+/**
+ * How close a Lambert arc may pass the body it is solved about, m: a little above the surface and air, and for a
+ * torch outside its no-burn zone, where the drive must be free to fly the arc.
+ * @param {Game} game
+ * @param {import('../types.js').BodyDef} body
+ */
+function lambertFloor(game, body) {
+    const usual = (body.radius + (body.look.atmosphere?.height ?? 0)) * LAMBERT_FLOOR;
+    return lethalExhaust(game.ship.classId) ? Math.max(usual, body.radius + NO_BURN_CLEARANCE) : usual;
 }
 
 /**
@@ -282,7 +299,7 @@ function lambertVelocity(game, plan) {
     // Before departure an arc through the planet is refused (wait for a better moment); once on the way, the arc
     // the ship is flying is followed.
     const body = game.bodies[c];
-    const floor = c === 0 || game.time > pilot.depart ? 0 : (body.radius + (body.look.atmosphere?.height ?? 0)) * LAMBERT_FLOOR;
+    const floor = c === 0 || game.time > pilot.depart ? 0 : lambertFloor(game, body);
     if (!solution || (floor > 0 && dipsBelow(r1, solution.v1, r2, solution.v2, mu, floor))) {
         return null;
     }
@@ -370,7 +387,7 @@ function startSearch(game, plan, c) {
     const r1 = Math.hypot(r[0], r[1], r[2]);
     const r2 = Math.hypot(...goal.map((x, k) => x - now.position[k]));
     const body = game.bodies[c];
-    const floor = (body.radius + (body.look.atmosphere?.height ?? 0)) * LAMBERT_FLOOR;
+    const floor = lambertFloor(game, body);
     const longest = LOCAL_HOHMANNS * Math.PI * Math.sqrt((r1 + r2) ** 3 / (8 * mu));
     // Departing at once from a parking orbit usually means a plane change; scan the departure over one orbit too,
     // as a real transfer waits for its moment. The ship coasts until the burn is about as cheap as planned.
@@ -416,7 +433,7 @@ function clearTime(game, plan, tof) {
     const c = dominantBody(game.bodies, game.states, ship.position);
     const body = game.bodies[c];
     const mu = body.mu;
-    const floor = (body.radius + (body.look.atmosphere?.height ?? 0)) * LAMBERT_FLOOR;
+    const floor = lambertFloor(game, body);
     const now = game.states[c];
     const r1 = ship.position.map((x, k) => x - now.position[k]);
     const goal = [0, 0, 0];

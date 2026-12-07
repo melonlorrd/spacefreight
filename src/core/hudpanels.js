@@ -89,6 +89,12 @@ export function flightPanels(game) {
                     tone: rcsFiring(ship) ? 'good' : 'dim',
                 },
                 {label: 'ATTITUDE', value: `${ship.hold.toUpperCase()}${ship.sas ? '' : ' · SAS OFF'}`, tone: ship.sas ? 'normal' : 'dim'},
+                ...(game.noBurn
+                    ? [
+                          {label: 'NO-BURN ZONE', value: game.noBurn.name, tone: /** @type {const} */ ('caution')},
+                          measure('TO ITS EDGE', formatDistance(game.noBurn.edge)),
+                      ]
+                    : []),
             ],
         },
     ];

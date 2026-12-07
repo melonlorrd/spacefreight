@@ -7,7 +7,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 - Money is counted in integer credits (cr), never floats.
 - A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship.
 - A lease payment of 600,000 cr falls due every 30 days on the game calendar. A missed payment adds a 5% late fee to the debt and costs 20 points.
-- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, fusion freighter 90,000,000 cr, torch 120,000,000 cr, thermal clipper 35,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)).
+- Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, fusion freighter 90,000,000 cr, torch 250,000,000 cr, thermal clipper 35,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)). Owned torches bought before the price rose keep their place in the fleet as they are.
 
 ## Contracts
 
@@ -27,13 +27,13 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Deadline: three times a 0.3 g brachistochrone over the distance, at least five days.
 - Points: 50 plus 30 per AU on completion. A failed contract costs 80 points and two reputation with the client.
 - Reputation with a station rises by one per completed contract and raises its pay by 5% a point, up to half again.
-- Disabled ships drift on circular orbits in their host's equator, between 2 and 8 host radii. They are targets while under contract, and the autopilot stops 1 km off.
+- Disabled ships drift on circular orbits in their host's equator, between 2 and 8 host radii and at least 1,250 km above the surface, so a torch can reach them from outside its no-burn zone. They are targets while under contract, and the autopilot stops 1 km off.
 - Rescue and tow pay: a rescue pays four times the base fee and 150 points. A tow pays three times the base fee plus 1,500 cr per tonne, and 100 points.
 - A hulk in tow trails 120 m behind the ship and adds its whole mass to what the drive pushes, so Δv falls accordingly. A failed tow cuts it loose.
 - Offer mix: 42% extract, 25% survey, 17% haul, 8% rescue, 8% tow.
 - Sites: one of the twenty bodies nearest the client among the charted rocks, the named asteroids and the small landable moons (Phobos and Deimos, by Hall Dock).
 - Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do.
-    - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
+    - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g, plus 1.5 days a leg for clearing and closing the no-burn zones at each end on RCS, and no surface job where the ground pulls harder than its RCS can hold; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
     - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, and its time, with the work at the site, at most 90% of the life support.
     - Deadlines are 1.5 times the estimated voyage (a rush 1.1 times), at least five days (two for a rush). A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
     - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
@@ -51,7 +51,7 @@ Each station posts two offers a week on the comms board (C). An offer is heard a
 - Gluts: selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
 - Refuelling (2) tops up everything, and rearms ([combat.md](combat.md)):
     - reaction mass at 0.4 cr/kg (methalox), 1 cr/kg (liquid hydrogen), 0.12 cr/kg (water) or 1.2 cr/kg (pulse units), times the station's fuel factor
-    - fusion fuel: helium-3 at 200 cr/kg, times its helium factor (0.5 at the gas-giant stations); deuterium at 20 cr/kg, times the fuel factor
+    - fusion fuel: helium-3 at 200 cr/kg, times its helium factor: 0.5 at the gas-giant stations, which skim it from the planet's air, and about five times that (2.4 to 2.8) everywhere else; deuterium at 20 cr/kg, times the fuel factor
     - RCS bipropellant at 10 cr/kg
     - life support at 3,000 cr per crew-day
 - Repairs (3) cost 20,000 cr per percentage point per system.

@@ -1,11 +1,12 @@
 // What a ship can reach: the planner's estimate of a job's legs for a ship class (docs/career.md, Contracts), used to
 // draw and time offers that fit the ship, and to schedule fleet ships' voyages.
 
-import {SHIP_CLASSES} from './drives.js';
+import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {lambert} from './lambert.js';
+import {RCS_LANDING_SHARE} from './landing.js';
 import {WEAK_PULL} from './spiral.js';
 import {STATIONS, stationState, stationTrack} from './stations.js';
-import {chartedIndex, targetTrack} from './targets.js';
+import {chartedIndex, targetMu, targetRadius, targetTrack} from './targets.js';
 import {G0, SECONDS_PER_DAY} from './units.js';
 import {wreckTrack} from './wrecks.js';
 
@@ -41,6 +42,9 @@ const ALONG_HILLS = 3;
 const ARC_TIMES = 16;
 const SHORTEST_ARC = 2 * SECONDS_PER_DAY;
 const ARC_SLACK = 1.05;
+/** The torch clears a no-burn zone on RCS at the start of each leg and closes on its goal on RCS at the end: measured
+ * at 10 to 23 hours each (docs/physics.md, The torch's no-burn zone), so a day and a half covers the slowest pair. */
+const RCS_LEGS = 1.5 * SECONDS_PER_DAY;
 /** A point within this many radii of a planet counts as in its well (the Moon's distance is 60 Earth radii). */
 const WELL_RADII = 300;
 
@@ -64,8 +68,9 @@ export function voyage(game, ship, job) {
         // The last leg carries the job's mass: freight to its destination, ore or a hulk to the client.
         const mass = ship.dryMass + reaction + cls.fusionFuel + cls.rcsGas + (i === places.length - 1 && i > 1 ? cargo : 0);
         const longest = (LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY) / (places.length - 1);
-        const {deltaV, seconds} = legOf(game, cls.drive, places[i - 1], places[i], ship.thrust / mass, longest, game.time + time);
-        reaction -= mass * (1 - Math.exp(-deltaV / ship.exhaustVelocity));
+        const leg = legOf(game, cls.drive, places[i - 1], places[i], ship.thrust / mass, longest, game.time + time);
+        reaction -= mass * (1 - Math.exp(-leg.deltaV / ship.exhaustVelocity));
+        const seconds = leg.seconds + (lethalExhaust(ship.classId) ? RCS_LEGS : 0);
         time += seconds;
         legs.push(seconds);
     }
@@ -75,7 +80,8 @@ export function voyage(game, ship, job) {
     const fits =
         propellant <= PROPELLANT_SHARE * ship.kit.reactionCapacity &&
         time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY &&
-        !tooFastMoon(game, ship, job.body);
+        !tooFastMoon(game, ship, job.body) &&
+        !tooStrongToLand(game, ship, job);
     return {time, propellant, fits, legs, work};
 }
 
@@ -119,7 +125,8 @@ export function legHome(game, ship, from, station, start) {
     const cls = SHIP_CLASSES[ship.classId];
     const mass = ship.dryMass + ship.kit.reactionCapacity / 2 + cls.fusionFuel + cls.rcsGas;
     const longest = LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY;
-    return legOf(game, cls.drive, placeOfStop(game, from), placeOfStation(game, station), ship.thrust / mass, longest, start).seconds;
+    const leg = legOf(game, cls.drive, placeOfStop(game, from), placeOfStation(game, station), ship.thrust / mass, longest, start);
+    return leg.seconds + (lethalExhaust(ship.classId) ? RCS_LEGS : 0);
 }
 
 /**
@@ -163,6 +170,27 @@ function tooFastMoon(game, ship, name) {
     // Only a drive too weak for the planet's well holds along the orbit; others hold at an L-point.
     const weak = accel < (WEAK_PULL * game.bodies[parent].mu) / (a * a);
     return weak && accel < rate * rate * hold;
+}
+
+/**
+ * Whether a survey or extraction site pulls too hard for a torch to land on: its drive may not burn near the
+ * surface, so RCS alone must hold it (docs/physics.md, The torch's no-burn zone).
+ * @param {Game} game
+ * @param {Ship} ship
+ * @param {Pick<Contract, 'kind' | 'body'>} job
+ */
+function tooStrongToLand(game, ship, job) {
+    if (!lethalExhaust(ship.classId) || (job.kind !== 'survey' && job.kind !== 'extract') || !job.body) {
+        return false;
+    }
+    const named = game.bodies.findIndex((b) => b.name === job.body);
+    const ref =
+        named >= 0
+            ? {kind: /** @type {const} */ ('body'), index: named}
+            : {kind: /** @type {const} */ ('charted'), index: chartedIndex(job.body)};
+    const cls = SHIP_CLASSES[ship.classId];
+    const rcs = (2 * cls.rcsForce) / (ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas);
+    return targetMu(game, ref) / targetRadius(game, ref) ** 2 > RCS_LANDING_SHARE * rcs;
 }
 
 /**

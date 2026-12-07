@@ -27,6 +27,7 @@ import {elementsFromState, timeToRadius} from './kepler.js';
 import {engageLanding, stepLanding} from './landing.js';
 import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
+import {noBurnZone} from './noburn.js';
 import {flying} from './pilot.js';
 import {createShip, jetPower, thrustAcceleration} from './ship.js';
 import {homeStation, STATIONS} from './stations.js';
@@ -46,6 +47,8 @@ const MAX_FRAME = 0.1;
 const THROTTLE_RATE = 0.5;
 /** Coasting at or above this warp runs on rails. */
 export const RAILS_WARP = 1_000;
+/** The start of the notice when the no-burn interlock holds the drive. */
+const DRIVE_LOCKED = 'Drive locked';
 /** Highest warp while the drive burns under the pilot's hand. */
 export const BURN_WARP = 10_000;
 /** Highest warp for an autopilot burn in interplanetary space. */
@@ -95,6 +98,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         fleetPick: 0,
         saveRequested: false,
         planning: null,
+        noBurn: null,
         saveAvailable: false,
         notices: [],
         menu: 'main',
@@ -151,9 +155,14 @@ export function stepGame(game, controls, realDt) {
         return;
     }
     const dt = Math.min(Math.max(realDt, 0), MAX_FRAME);
+    game.noBurn = noBurnZone(game);
     stepPilot(game, controls, dt);
     const trim = stepAutopilot(game);
     const landing = stepLanding(game);
+    if (game.noBurn) {
+        // The interlock: inside a torch's no-burn zone the drive does not light, whatever the throttle says.
+        game.ship.throttle = 0;
+    }
     stepWarp(game, controls, dt);
     const warp = WARP_LEVELS[game.warpIndex];
     // The step the clock really takes: near 7e9 s a float64 holds about a microsecond, so (t + dt) - t differs from
@@ -500,6 +509,11 @@ function stepPilot(game, controls, dt) {
     if (manualThrottle && (flying(game) || pilot.mode === 'landing')) {
         disengage(game);
         game.events.push('Autopilot off');
+    }
+    // Held throttle keys would repeat the notice every frame: once while it shows is enough.
+    const told = game.notices.some((n) => n.text.startsWith(DRIVE_LOCKED));
+    if (game.noBurn && (controls.throttleFull || controls.throttleUp) && !told) {
+        game.events.push(`${DRIVE_LOCKED}: ${(game.noBurn.edge / 1000).toFixed(0)} km inside the no-burn zone of ${game.noBurn.name}`);
     }
     if (controls.throttleFull) {
         ship.throttle = 1;

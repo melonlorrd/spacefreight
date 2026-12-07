@@ -12,9 +12,15 @@ import {AU} from './units.js';
 
 const FRAME = 1 / 60;
 
-/** @param {'earth' | 'mars'} home */
-function started(home = 'earth') {
+/**
+ * @param {'earth' | 'mars'} home
+ * @param {import('../types.js').ShipClassId} shipClass
+ */
+function started(home = 'earth', shipClass = 'torch') {
     const game = createGame();
+    while (game.shipClass !== shipClass) {
+        stepGame(game, noControls({cycleClass: true}), FRAME);
+    }
     stepGame(game, noControls({start: home}), FRAME);
     return orbiting(game);
 }
@@ -57,7 +63,8 @@ test('the career starts at the chosen home', async (t) => {
             assert.ok(game.started);
             const i = game.bodies.findIndex((b) => b.name === name);
             const d = Math.hypot(...game.ship.position.map((p, k) => p - game.states[i].position[k]));
-            assert.ok(Math.abs(d - game.bodies[i].radius - 400e3) < 10e3, `${d}`);
+            // A torch parks 1,100 km up, above its no-burn zone.
+            assert.ok(Math.abs(d - game.bodies[i].radius - 1_100e3) < 10e3, `${d}`);
         });
     }
 });
@@ -90,7 +97,7 @@ test('burning caps warp', () => {
 });
 
 test('a falling ship gets no warp', () => {
-    const game = started();
+    const game = started('earth', 'tug');
     game.ship.velocity = game.ship.velocity.map((v, k) => game.states[3].velocity[k] + (v - game.states[3].velocity[k]) * 0.3);
     for (let i = 0; i < 30; i++) {
         stepGame(game, noControls(), FRAME);

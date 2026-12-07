@@ -217,13 +217,12 @@ Kuiper-belt trips at 1 g peak around 5% of c, where γ − 1 ≈ 0.00125. The si
 
 ### Arrival
 
-How the autopilot ends a transfer depends on what the target is. Each kind of arrival has a point and velocity the ship can actually hold, so the guidance always has a reachable goal.
+How the autopilot ends a transfer depends on what the target is. Each kind of arrival has a point and velocity the ship can actually hold, so the guidance always has a reachable goal. The torch ends its arrivals by way of the edge of its no-burn zone ([below](#the-torchs-no-burn-zone)).
 
-| Target                                                                                                    | Arrival                                | Example                        |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------ |
-| Station or disabled ship                                                                                  | Holds station 1 km off                 | Tsiolkovsky Yard               |
-| Small body: its sphere of influence is under three parking radii, or circular speed there is under 20 m/s | Holds station beside it                | a charted rock, Phobos, Deimos |
-| Large body                                                                                                | Captures into a circular parking orbit | Ceres, the Moon, Mars, Titan   |
+| Target                   | Arrival                                | Example                      |
+| ------------------------ | -------------------------------------- | ---------------------------- |
+| Station or disabled ship | Holds station 1 km off                 | Tsiolkovsky Yard             |     | Small body: its sphere of influence is under three parking radii, or circular speed there is under 20 m/s | Holds station beside it | a charted rock, Phobos, Deimos |
+| Large body               | Captures into a circular parking orbit | Ceres, the Moon, Mars, Titan |
 
 Geometry:
 
@@ -316,6 +315,68 @@ Low-thrust spirals (the fusion freighter deep in a well):
 - Between planets, a weak drive flies in legs. It leaves by the prograde departure burn, cruises between the planets like any other drive (at 0.005 g the freighter pushes eight times harder than the Sun pulls at 1 AU), and arrives at a station or high point in the target planet's system. A target deep in the well is a second leg, which spirals down. Engaged on such a target from outside its system, the autopilot declines with the reason and names the second leg.
 - A drive far weaker than the freighter's, under about 1 milli-g, could not shed the speed it arrives with in the day or two it takes to fall in; it would need low-thrust trajectory optimisation (thrust shaped over months, as Sims–Flanagan or Q-law methods do), which the autopilot does not do. No class is that weak.
 - At 0.005 g, the spiral from Hall Dock down into Mars orbit takes about half a day.
+
+### The torch's no-burn zone
+
+The torch's exhaust carries 20 TW at 5,000 km/s. Anything in its path for hundreds of kilometres would be cut apart, so its drive must not fire within 1,000 km of what it could harm. The rule is enforced by an interlock, not by a fine: inside the zone the drive does not light, whatever the throttle says.
+
+Protected:
+
+- every station's hub
+- the surface of every body: planets, moons and small bodies alike
+- other ships: traffic, disabled ships, and raiders that have surrendered, broken off or are leaving
+
+Not protected:
+
+- a raider that is approaching, hailing or attacking. A ship that cannot burn near an attacker would only lose fights. Bend: the exhaust is not modelled as a weapon, so burning toward a raider does it no harm. Real exhaust would wreck it, which would make the torch the best warship as well.
+- a hulk in tow, which rides with the ship
+
+The HUD's DRIVE panel shows NO-BURN ZONE, what it protects, and the distance to the edge. Throttle pressed inside the zone does nothing, and a notice says why.
+
+Arrival beside a station, a small body or a ship:
+
+- The cruise ends not at the station-keeping point but at an edge point 1,050 km out (from the hub, or from the surface of a body), outside the zone. The drive trims onto it and stops there.
+- Where the target circles a planet or moon (a station, a small moon's L-point, a disabled ship), the edge point lies on the target's own orbit, ahead of it or behind it, whichever is nearer the ship as it comes in, and turns with it. There the host's tide does not pull the ship off it. Where that orbit lies inside the host's own zone, the point is raised to 1,050 km above the host and turned along until it is 1,050 km from the target: by 20 km at Piazzi Port.
+- From the edge, RCS flies the last leg. About the Sun, or at Tsiolkovsky Yard (by the Earth–Moon L1 point, turning once a month), it is a straight trim closing at no more than 25 m/s.
+- About a planet or moon a straight line would cost 2·n·L in Coriolis push alone (Clohessy and Wiltshire 1960): 480 m/s at Phobos. So the leg uses the orbit instead:
+    - Phasing while far: relative to the goal, a ship whose guiding centre is a radius offset x_c below drifts ahead at 1.5·n·x_c, and its speed along the orbit sets that centre, x_c = 4x + 2·v_t/n. The law sets the speed along the orbit for the centre it wants, for a drift of at most 25 m/s, closing no faster than over one orbit (faster rings). It leaves the radial swing about the centre to the orbit's own motion and damps it gently. It follows the goal's own radius and turning, so Phobos's eccentric orbit costs nothing to follow.
+    - A hop once it is cheap: a hop over L in at most half an orbit costs about n·L/4 at each end. Once that is under 20 m/s, the Clohessy–Wiltshire two-impulse transfer to the goal at a fixed arrival time is re-solved each step as velocity-to-be-gained: [x; y](t) = Φrr·[x₀; y₀] + Φrv·[ẋ₀; ẏ₀], with Φrr = [[4 − 3c, 0], [6(s − τ), 1]] and Φrv = [[s, 2(1 − c)], [−2(1 − c), 4s − 3τ]]/n, s and c of τ = n·t. Φrv is regular for τ between 0 and 2π. Across the plane it closes in a straight line.
+    - The trim takes over at the end of the hop, or once it must brake.
+- The trim then settles on the station-keeping point as before, on RCS alone, closing over at least ten minutes near the end.
+- Warp: the leg flies frames of up to a minute (at most a thousandth of the distance to go, in metres), and the trim's as before.
+
+Measured, from undocking at the home station:
+
+| Leg                         | Time on RCS | RCS gas |
+| --------------------------- | ----------- | ------- |
+| Clearing Hall Dock          | 10 h        | 8 t     |
+| Clearing Tsiolkovsky Yard   | 11 h        | 14 t    |
+| Closing on Phobos's L-point | 9 h         | 18 t    |
+| Closing on Deimos           | 22 h        | 15 t    |
+| Closing on Hall Dock        | 22 h        | 8 t     |
+| Closing on Piazzi Port      | 23 h        | 10 t    |
+| Closing on Olbers Depot     | 18 h        | 12 t    |
+| Closing on Tsiolkovsky Yard | 15 h        | 9 t     |
+| Closing on a charted rock   | 13 h        | 9 t     |
+
+Orbit capture: the torch's parking orbit is 1,050 km above the surface (or 1.25 radii, if that is higher), so capture and the orbit itself stay outside the zone. The torch cannot land on a planet or a large moon: the drive would have to burn all the way down. A new torch placed on a parking orbit (in tests) is put 1,100 km up, above its zone.
+
+Landing: the autoland flies on RCS alone inside the zone, and waits to touch down until the ship stands within 5° of the local slope: a long hull swings its feet across the ground as it turns. The torch lands only where the surface pulls with under half its RCS acceleration: rocks and small moons such as Phobos and Eros, not Ceres or Vesta. Elsewhere the autoland declines with the reason.
+
+Departure from inside a zone (docked, holding, landed):
+
+- Engaged on a new target, the autopilot first clears the zone on RCS, toward an edge point of whatever the ship is deepest inside: straight out at 25 m/s, or about a host by the same law as the last leg, one impulse only, along the orbit toward the side nearer the destination, chosen once.
+- Traffic is the zone only away from everything else; the autopilot waits for it to pass.
+- Once outside every zone it plans the transfer from there, as if engaged afresh. A plan refused then (not enough Δv) stops the autopilot with the reason; the plan is checked before clearing too.
+- Engaged inside the target's own zone, it goes straight to the last leg.
+
+RCS budget: the torch carries 60 t of bipropellant, about 200 m/s with full cargo. The dearest trip measured, Hall Dock to Phobos, uses 30 t; 12 t would not have reached the edge of either zone.
+
+Paths:
+
+- The cruise steers the torch round every body, small bodies included, with a clearance of 1,025 km above the surface.
+- Lambert arcs inside a planet's system keep the torch 1,025 km above the planet, where its drive is free.
+- While the drive burns a big turn, the torch fires no RCS at what the turn will close anyway.
 
 Known limits:
 

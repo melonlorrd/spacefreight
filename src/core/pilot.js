@@ -6,6 +6,7 @@ import {createStates, updateStates} from './ephemeris.js';
 import {accelerationAt} from './gravity.js';
 import {coaster} from './guidance.js';
 import {rotate} from './math/quat.js';
+import {edgeSide, edgeTrack} from './noburn.js';
 import {targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
 
@@ -73,8 +74,9 @@ export function beginDescent(game, arrival, from) {
  * @param {Game} game
  * @param {import('./guidance.js').Track} track
  * @param {boolean} [gentle] holding station: the gentle loop
+ * @param {number} [limit] the most it may close at, m/s
  */
-export function toward(game, track, gentle = false) {
+export function toward(game, track, gentle = false, limit = Infinity) {
     const {p, v} = motionOf(game, track);
     const before = [0, 0, 0];
     const after = [0, 0, 0];
@@ -91,7 +93,7 @@ export function toward(game, track, gentle = false) {
         gravity,
     );
     const feed = goalAcceleration.map((x, k) => x - gravity[k]);
-    const correction = trimCommand(game, p, v, frameStep(game), gentle);
+    const correction = trimCommand(game, p, v, frameStep(game), gentle, limit);
     return {command: correction.map((x, k) => x + feed[k]), feed: Math.hypot(feed[0], feed[1], feed[2]), steady: feed};
 }
 
@@ -107,8 +109,9 @@ export function frameStep(game) {
 }
 
 /**
- * Everything guidance needs: how the ship coasts, the cruise goal (the gate, or the station-keeping point), the
- * final point (the parking orbit, or the station-keeping point), and how close counts for the hand-over.
+ * Everything guidance needs: how the ship coasts, the cruise goal (the gate, the station-keeping point, or for a torch
+ * the edge of its no-burn zone), the final point (the parking orbit, or the station-keeping point), and how close
+ * counts for the hand-over.
  * @param {Game} game
  * @param {ReturnType<typeof arrivalFor>} arrival
  */
@@ -131,14 +134,16 @@ export function planFrom(game, arrival) {
     const orbit = arrival.kind === 'orbit';
     const parent = arrival.parent > 0 ? targetTrack(game, {kind: 'body', index: arrival.parent}) : null;
     const held = holdTrack(track, side, arrival.standoff, parent, arrival.alongOrbit);
-    const scale = orbit ? arrival.gate : arrival.standoff;
+    // The edge point: on the target's orbit ahead or behind (along[0]), or out on the side on a straight line.
+    const edge = arrival.edge > 0 ? edgeTrack(game, ref, arrival.edgeHost >= 0 ? along : side) : null;
+    const scale = orbit ? arrival.gate : arrival.edge || arrival.standoff;
     return {
         coast: coaster(game.bodies, statesAt),
-        goal: orbit ? gateTrack(track, side, along, arrival) : held,
+        goal: orbit ? gateTrack(track, side, along, arrival) : (edge ?? held),
         // Flown at from afar by flip-and-burn and timed by the fastest-time search: the gate's position alone. A fixed
         // point with a velocity cannot be held, and straight-line guidance would hover short of it; the fixed-time
         // phase, which looks ahead, takes the gate's velocity too.
-        approach: orbit ? holdTrack(track, side, arrival.gate) : held,
+        approach: orbit ? holdTrack(track, side, arrival.gate) : (edge ?? held),
         final: held,
         tolerance: ARRIVAL_DISTANCE * scale + ARRIVAL_MARGIN,
         speedTolerance: Math.max(ARRIVAL_SPEED, 0.02 * (orbit ? arrival.gateSpeed : 0)),
@@ -211,11 +216,15 @@ export function aimArrival(game, arrival) {
         }
         pilot.side = [end, 0, 0];
         pilot.along = [0, 1, 0];
-        return;
+    } else {
+        pilot.side = unit(game.ship.position.map((x, k) => x - now[k]));
+        const around = cross([0, 0, 1], pilot.side);
+        pilot.along = Math.hypot(...around) > 0.1 ? unit(around) : unit(cross([1, 0, 0], pilot.side));
     }
-    pilot.side = unit(game.ship.position.map((x, k) => x - now[k]));
-    const around = cross([0, 0, 1], pilot.side);
-    pilot.along = Math.hypot(...around) > 0.1 ? unit(around) : unit(cross([1, 0, 0], pilot.side));
+    if (arrival.edge > 0 && arrival.edgeHost >= 0) {
+        // A hold has no use for along: it records which way along the orbit the torch's edge point lies.
+        pilot.along = [edgeSide(game, ref), 0, 0];
+    }
 }
 
 /**

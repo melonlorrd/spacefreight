@@ -1,13 +1,23 @@
 // The flight computer: where each attitude hold points, and the transfer autopilot that flies to a target.
 
-import {arrivalFor, captured, circularVelocity, descentVelocity, flyAcceleration, holdSettled, velocityCommand} from './arrival.js';
+import {
+    arrivalFor,
+    captured,
+    circularVelocity,
+    descentVelocity,
+    flyAcceleration,
+    holdSettled,
+    velocityCommand,
+    velocityResponse,
+} from './arrival.js';
 import {leadPoint} from './combat.js';
 import {cruise, inSystem, setArrivalTime, steerClear} from './cruise.js';
 import {dominantBody} from './gravity.js';
+import {APPROACH_SPEED, edgeHost, edgeTrack, hopVelocity, phasingVelocity} from './noburn.js';
 import {aimArrival, beginDescent, flying, frameStep, missOf, planFrom, pointing, targetDistance, toward, unit} from './pilot.js';
 import {deltaV, maxAcceleration, rcsAcceleration} from './ship.js';
 import {inPlanetSystem, PHASE_GAIN, spiralCommand, systemPlanet} from './spiral.js';
-import {targetName, targetTrack} from './targets.js';
+import {canonicalTarget, sameTarget, targetName, targetTrack} from './targets.js';
 import {G0} from './units.js';
 
 /**
@@ -64,6 +74,31 @@ const SPIRAL_MATCHED = 0.01;
 const ALONG_REACH = 0.2;
 
 const PHASE_SHOWN = 0.01;
+
+/** The torch has stopped at the edge of its no-burn zone within this share of the edge distance and this speed, m/s. */
+const EDGE_SETTLE = 0.02;
+
+const EDGE_SPEED = 0.5;
+
+/** On RCS inside a zone, frames may last up to this, s, or a thousandth of the distance to go (in m) beyond the last
+ * few kilometres. */
+const RCS_LEG_FRAME = 60;
+
+const RCS_LEG_NEAR = 2000;
+
+/** The RCS leg hops in once the hop costs under this, m/s; the trim takes over in its last this many seconds, or once
+ * the closing speed squared passes this share of RCS acceleration times distance. */
+const HOP_BUDGET = 20;
+
+const HOP_END = 60;
+
+const HOP_BRAKE = 0.8;
+
+/** The torch's trim on RCS closes the distance over at least this, s. */
+const RCS_TRIM_TIME = 600;
+
+/** Its gentle end takes about this many of those times. */
+const RCS_TRIM_ENDS = 8;
 
 /** @returns {Autopilot} */
 export function createAutopilot() {
@@ -172,6 +207,10 @@ export function engage(game) {
         pilot.status = `Not enough Δv for this plan: about ${(need.deltaV / 1000).toFixed(0)} km/s, ${(deltaV(game.ship) / 1000).toFixed(1)} on board (Y for a slower plan)`;
         return;
     }
+    if (game.noBurn) {
+        engageInZone(game, arrival, name);
+        return;
+    }
     pilot.mode = 'transfer';
     pilot.phase = 'cruise';
     game.planning = null;
@@ -205,6 +244,51 @@ export function engage(game) {
     if (need && need.time > game.ship.lifeSupport) {
         game.events.push(`Warning: life support may run out before ${name}; a faster plan would help`);
     }
+}
+
+/**
+ * Engaged inside a torch's no-burn zone: straight to the last leg on RCS when the zone is the target's own, otherwise
+ * clear the zone on RCS first and plan the transfer from outside it (docs/physics.md, The torch's no-burn zone).
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {string} name
+ */
+function engageInZone(game, arrival, name) {
+    const pilot = game.autopilot;
+    const zone = /** @type {import('../types.js').NoBurn} */ (game.noBurn);
+    pilot.mode = 'transfer';
+    game.planning = null;
+    pilot.depart = 0;
+    pilot.lastUpdate = -Infinity;
+    pilot.tgo = 0;
+    pilot.eta = 0;
+    game.ship.throttle = 0;
+    const own =
+        zone.ref !== null && arrival.kind === 'hold' && sameTarget(canonicalTarget(game, zone.ref), canonicalTarget(game, game.target));
+    if (own) {
+        aimArrival(game, arrival);
+        beginLastLeg(game, arrival);
+        pilot.status = `Closing on RCS · ${name}`;
+        return;
+    }
+    pilot.phase = 'clear';
+    // About a host, which way along the orbit to leave, fixed now: a side that flipped as things turned would throw
+    // the RCS leg's goal 2,000 km at a stroke.
+    pilot.along = [zone.ref !== null && edgeHost(game, zone.ref) >= 0 ? exitSide(game, zone.ref) : 1, 0, 0];
+    pilot.status = `Clearing the no-burn zone of ${zone.name} on RCS · ${name}`;
+}
+
+/**
+ * From the edge of the target's zone, the last leg on RCS: phasing along the host's orbit, or a straight trim.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ */
+function beginLastLeg(game, arrival) {
+    const pilot = game.autopilot;
+    pilot.phase = arrival.edgeHost >= 0 ? 'approach' : 'trim';
+    // The trim gives up two hours after its arrival time: on the straight leg, that is the leg's own length. About a
+    // host, no hop is planned yet.
+    pilot.eta = arrival.edgeHost >= 0 ? 0 : game.time + rcsTrimTime(targetDistance(game));
 }
 
 /**
@@ -255,7 +339,8 @@ export function stepAutopilot(game) {
     if (!flying(game) || !game.target || ship.crashed) {
         return [0, 0, 0];
     }
-    if (ship.docked !== null || ship.landed) {
+    // A torch landed in its no-burn zone lifts off on RCS to clear it.
+    if (ship.docked !== null || (ship.landed && pilot.phase !== 'clear')) {
         disengage(game);
         return [0, 0, 0];
     }
@@ -290,11 +375,23 @@ export function stepAutopilot(game) {
         const aim = feed > DRIFT_PULL ? steady : null;
         return flyAcceleration(game, pilot.phase === 'drift' ? steady : command, aim);
     }
+    if (pilot.phase === 'clear') {
+        return clearStep(game, name);
+    }
     if (pilot.phase === 'cruise') {
         if (cruise(game, arrival, accel, most)) {
             steerClear(game, accel, most, arrival.kind === 'hold');
             return [0, 0, 0];
         }
+    }
+    if (pilot.phase === 'edge') {
+        const command = edgeStep(game, arrival, name);
+        if (command) {
+            return command;
+        }
+    }
+    if (pilot.phase === 'approach') {
+        return approachStep(game, arrival, name);
     }
     if (pilot.phase === 'spiral') {
         return spiralStep(game, arrival, accel, most, name);
@@ -384,6 +481,168 @@ function spiralStep(game, arrival, accel, most, name) {
 }
 
 /**
+ * Clearing a no-burn zone on RCS before a transfer: to the edge point of whatever the ship is deepest inside, ahead
+ * along its orbit by the phasing law, or straight out. Outside every zone, the transfer is planned afresh from there.
+ * @param {Game} game
+ * @param {string} name
+ * @returns {Vec3}
+ */
+function clearStep(game, name) {
+    const pilot = game.autopilot;
+    const zone = game.noBurn;
+    if (!zone) {
+        engage(game);
+        if (pilot.phase === 'clear') {
+            // Refused from out here: stop rather than ask again every frame.
+            const status = pilot.status;
+            disengage(game);
+            pilot.status = status;
+        }
+        game.events.push(pilot.status);
+        return [0, 0, 0];
+    }
+    if (!zone.ref) {
+        // Passing traffic: it moves on by itself.
+        game.ship.throttle = 0;
+        game.ship.hold = 'kill';
+        pilot.status = `Waiting for ${zone.name} to pass · ${name}`;
+        return [0, 0, 0];
+    }
+    const host = edgeHost(game, zone.ref);
+    const p = [0, 0, 0];
+    targetTrack(game, zone.ref)(game.time, p, [0, 0, 0]);
+    const exit = edgeTrack(game, zone.ref, host >= 0 ? [pilot.along[0], 0, 0] : unit(game.ship.position.map((x, k) => x - p[k])));
+    pilot.status = `Clearing the no-burn zone of ${zone.name} on RCS, ${(zone.edge / 1000).toFixed(0)} km to go · ${name}`;
+    if (host < 0) {
+        return flyAcceleration(game, toward(game, exit, false, APPROACH_SPEED).command);
+    }
+    if (pilot.eta > 0 && pilot.eta - game.time < HOP_END) {
+        // A hop ended still inside: plan another from here.
+        pilot.eta = 0;
+    }
+    return flyAcceleration(game, rcsLegCommand(game, host, exit, closingOn(game, exit).distance, 1));
+}
+
+/**
+ * How long the torch's trim on RCS takes over a distance, s: at the capped speed, then the gentle end.
+ * @param {number} distance m
+ */
+function rcsTrimTime(distance) {
+    return distance / APPROACH_SPEED + RCS_TRIM_ENDS * RCS_TRIM_TIME;
+}
+
+/**
+ * Which way along its orbit to leave a zone: toward the edge point nearer the destination, so the transfer does not
+ * cross back through the zone.
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} from
+ */
+function exitSide(game, from) {
+    const target = [0, 0, 0];
+    targetTrack(game, /** @type {import('../types.js').TargetRef} */ (game.target))(game.time, target, [0, 0, 0]);
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    edgeTrack(game, from, [1, 0, 0])(game.time, p, v);
+    const ahead = Math.hypot(...p.map((x, k) => x - target[k]));
+    edgeTrack(game, from, [-1, 0, 0])(game.time, p, v);
+    return ahead <= Math.hypot(...p.map((x, k) => x - target[k])) ? 1 : -1;
+}
+
+/**
+ * The torch's trim onto the edge of the target's zone, on the drive. Once stopped there (or drifted inside the zone
+ * already, slowly), the last leg begins and this returns null.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {string} name
+ * @returns {Vec3 | null}
+ */
+function edgeStep(game, arrival, name) {
+    const pilot = game.autopilot;
+    const plan = planFrom(game, arrival);
+    const miss = missOf(game, plan.goal);
+    pilot.tgo = pilot.eta - game.time;
+    if ((miss.distance < EDGE_SETTLE * arrival.edge || game.noBurn) && miss.speed < EDGE_SPEED) {
+        beginLastLeg(game, arrival);
+        return null;
+    }
+    if (pilot.tgo < -TRIM_LIMIT) {
+        disengage(game);
+        pilot.status = `Could not stop at the edge of the no-burn zone by ${name}: autopilot off`;
+        game.events.push(pilot.status);
+        return [0, 0, 0];
+    }
+    pilot.status = `Stopping at the edge of the no-burn zone · ${name}`;
+    return flyAcceleration(game, toward(game, plan.goal).command);
+}
+
+/**
+ * The last leg on RCS about the host the target circles: phasing along the orbit while a hop would cost too much,
+ * then a Clohessy–Wiltshire hop timed for at most half an orbit, then the trim once it must brake.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ * @param {string} name
+ * @returns {Vec3}
+ */
+function approachStep(game, arrival, name) {
+    const pilot = game.autopilot;
+    const plan = planFrom(game, arrival);
+    const {distance, closing} = closingOn(game, plan.final);
+    const braking = closing > 0 && closing ** 2 > HOP_BRAKE * rcsAcceleration(game.ship) * distance;
+    // A hop flies all the way in; phasing hands over close by.
+    const hopDone = pilot.eta > 0 && (pilot.eta - game.time < HOP_END || braking);
+    if (hopDone || (pilot.eta === 0 && distance < SPIRAL_REACH && !braking)) {
+        pilot.phase = 'trim';
+        pilot.eta = game.time + rcsTrimTime(distance);
+        return trimStep(game, arrival, name);
+    }
+    pilot.status = `Closing on RCS · ${name}`;
+    return flyAcceleration(game, rcsLegCommand(game, arrival.edgeHost, plan.final, distance, 2));
+}
+
+/**
+ * The RCS leg's command toward a point circling a host: phasing along the orbit while a hop would cost too much, then
+ * a Clohessy–Wiltshire hop timed for at most half an orbit, its arrival time kept in the autopilot's eta.
+ * @param {Game} game
+ * @param {number} host
+ * @param {import('./guidance.js').Track} track
+ * @param {number} distance how far the point is, m
+ * @param {number} impulses 2 to stop at the point, 1 only to reach it (leaving a zone)
+ * @returns {Vec3}
+ */
+function rcsLegCommand(game, host, track, distance, impulses) {
+    const pilot = game.autopilot;
+    const p = [0, 0, 0];
+    track(game.time, p, [0, 0, 0]);
+    const n = Math.sqrt(game.bodies[host].mu / Math.hypot(...p.map((x, k) => x - game.states[host].position[k])) ** 3);
+    // A hop over L costs about n·L/4 an impulse (Clohessy and Wiltshire): begin it once that is affordable.
+    if (pilot.eta === 0 && (impulses * n * distance) / 4 < HOP_BUDGET) {
+        pilot.eta = game.time + Math.min(Math.PI / n, distance / APPROACH_SPEED);
+    }
+    const step = frameStep(game);
+    const hopping = pilot.eta > 0;
+    pilot.tgo = hopping ? pilot.eta - game.time : distance / APPROACH_SPEED;
+    const wanted = hopping
+        ? hopVelocity(game, track, pilot.eta - game.time, host)
+        : phasingVelocity(game, host, track, velocityResponse(step)).wanted;
+    return velocityCommand(game, wanted, step);
+}
+
+/**
+ * How far a track's point is and how fast the ship closes on it, m and m/s: the speed along the line between them.
+ * @param {Game} game
+ * @param {import('./guidance.js').Track} track
+ */
+function closingOn(game, track) {
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    track(game.time, p, v);
+    const d = p.map((x, k) => x - game.ship.position[k]);
+    const distance = Math.hypot(d[0], d[1], d[2]);
+    const closing = distance > 0 ? d.reduce((sum, x, k) => sum + x * (game.ship.velocity[k] - v[k]), 0) / distance : 0;
+    return {distance, closing};
+}
+
+/**
  * The trim onto the final point, and the end of the transfer: holding station once settled beside a small body
  * or station, or in orbit once captured. Gives up with the reason if it has not settled in TRIM_LIMIT.
  * @param {Game} game
@@ -429,7 +688,9 @@ function trimStep(game, arrival, name) {
     } else {
         pilot.status = `Matching ${name}`;
     }
-    return flyAcceleration(game, toward(game, plan.final).command);
+    // On RCS the trim closes gently, over at least ten minutes, since every metre per second of it is gas.
+    const limit = arrival.edge > 0 ? Math.min(APPROACH_SPEED, missOf(game, plan.final).distance / RCS_TRIM_TIME) : Infinity;
+    return flyAcceleration(game, toward(game, plan.final, false, limit).command);
 }
 
 /**
@@ -442,7 +703,12 @@ export function autopilotFrameLimit(game) {
     if (pilot.mode === 'landing') {
         return Math.max(0.05, pilot.tgo / 60);
     }
-    if (pilot.mode === 'holding' || (pilot.mode === 'transfer' && pilot.phase === 'trim')) {
+    const rcsLeg = pilot.phase === 'clear' || pilot.phase === 'approach' || (pilot.phase === 'trim' && game.noBurn !== null);
+    if (pilot.mode === 'transfer' && rcsLeg && game.target) {
+        // On RCS inside a torch's zone the leg lasts hours at tens of metres a second: long frames far out.
+        return Math.max(HOLD_FRAME, Math.min(RCS_LEG_FRAME, (targetDistance(game) - RCS_LEG_NEAR) / 1000));
+    }
+    if (pilot.mode === 'holding' || (pilot.mode === 'transfer' && (pilot.phase === 'trim' || pilot.phase === 'edge'))) {
         return HOLD_FRAME;
     }
     // Waiting to depart, the frames stay short enough not to step over the departure moment.

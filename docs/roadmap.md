@@ -183,14 +183,14 @@ Nothing new to play. This milestone keeps the code easy to change and the frame 
 
 Once a torch is owned, no other class is worth flying: it carries every contract, costs less than the pulse freighter and burns the cheapest propellant. This milestone gives each class a job of its own by modelling what the torch's power really costs, without bending any drive's physics. The design goes into [ships.md](ships.md), [career.md](career.md) and [physics.md](physics.md) before code. Built in three stages, each committed on its own.
 
-- Stage 1, the roster: five classes, each at its own point on the trade of thrust against exhaust velocity.
+- Stage 1 (done), the roster: five classes, each at its own point on the trade of thrust against exhaust velocity.
     - prospector tug: surfaces, stations, short hops
     - thermal clipper: the first ship between planets, landings on the Moon and Mars's moons, refuels on ice
     - pulse freighter: loads of 1,000 t, fast enough
     - fusion freighter (new): D–D fusion at 300 km/s exhaust and 0.005 to 0.01 g, deuterium from water; cheap bulk anywhere, slowly. A target deep in a planet's well is a second leg that spirals down.
     - torch: urgent, well-paid work anywhere
 - Removed: the bulk hauler and the gas-core runner. Saves move to a new version: a hauler becomes a fusion freighter and a runner a pulse freighter, at no charge.
-- Stage 2, the torch's real limits:
+- Stage 2 (done), the torch's real limits:
     - its exhaust is lethal: no burning within 1,000 km of stations, surfaces and other ships; the last leg is flown on RCS
     - He-3 about five times dearer away from the gas-giant stations
     - priced as the late-career ship, 250,000,000 cr

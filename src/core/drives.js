@@ -76,7 +76,8 @@ export const SHIP_CLASSES = {
         reactionMass: 300_000,
         fusionFuel: 12_000,
         fuelEnergy: FUSION_ENERGY,
-        rcsGas: 12_000,
+        // Enough RCS for a departure and an arrival through the no-burn zone, about 200 m/s with full cargo.
+        rcsGas: 60_000,
         cargoCapacity: 200_000,
         length: 70,
         radius: 5,
@@ -145,6 +146,18 @@ export const SHIP_CLASSES = {
         heatCapacity: 5e8,
     },
 };
+
+/** The torch's exhaust, 20 TW at 5,000 km/s, would cut apart anything this close behind it: its drive may not fire
+ * within this of stations, surfaces and other ships (docs/physics.md, The torch's no-burn zone). */
+export const NO_BURN_RANGE = 1_000_000;
+
+/**
+ * Whether a class's exhaust is lethal at a distance, so the no-burn zone binds it: the D-He3 torch.
+ * @param {ShipClassId} classId
+ */
+export function lethalExhaust(classId) {
+    return SHIP_CLASSES[classId].drive === 'fusion';
+}
 
 /** Every class, in the order the shipyard and the berth list them. */
 export const CLASS_IDS = /** @type {ShipClassId[]} */ (['tug', 'freighter', 'torch', 'clipper', 'pulse']);

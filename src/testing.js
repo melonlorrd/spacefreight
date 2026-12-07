@@ -77,7 +77,8 @@ export function lonelyEarth({j2 = false} = {}) {
 }
 
 /**
- * Moves a started career's ship off its dock onto the home body's 400 km parking orbit, with no screen open.
+ * Moves a started career's ship off its dock onto the home body's parking orbit (a torch's above its no-burn zone),
+ * with no screen open.
  * @param {import('./types.js').Game} game
  */
 export function orbiting(game) {

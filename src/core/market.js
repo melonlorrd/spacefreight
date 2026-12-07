@@ -71,7 +71,7 @@ export function fullLoad(ship) {
 export const SHIP_PRICES = {
     tug: 15_000_000,
     freighter: 90_000_000,
-    torch: 120_000_000,
+    torch: 250_000_000,
     clipper: 35_000_000,
     pulse: 150_000_000,
 };
