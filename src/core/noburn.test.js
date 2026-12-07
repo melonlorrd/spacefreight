@@ -9,7 +9,7 @@ import {SHIP_PRICES} from './market.js';
 import {edgeDistance, edgeTrack, NO_BURN_EDGE, noBurnZone} from './noburn.js';
 import {voyage} from './reach.js';
 import {STATIONS} from './stations.js';
-import {targetTrack} from './targets.js';
+import {selectTarget, targetTrack} from './targets.js';
 import {KM} from './units.js';
 
 const FRAME = 1 / 60;
@@ -177,4 +177,32 @@ test('a torch is not offered surface work where it cannot land', () => {
     assert.equal(survey('Vesta').fits, false);
     assert.equal(survey('Ceres').fits, false);
     assert.equal(survey('Eros').fits, true);
+});
+
+test('a torch just unbound from Mars and bound away from the Yard turns once, then burns, and never climbs again', () => {
+    const game = undocked('torch', 'mars');
+    const mars = game.bodies.findIndex((b) => b.name === 'Mars');
+    const m = game.states[mars];
+    const yard = [0, 0, 0];
+    targetTrack(game, {kind: 'station', index: 0})(game.time, yard, [0, 0, 0]);
+    const toward = yard.map((x, k) => x - m.position[k]);
+    const u = toward.map((x) => x / Math.hypot(...toward));
+    const across = [-u[1], u[0], 0].map((x) => x / Math.hypot(u[0], u[1]));
+    const r = game.bodies[mars].radius + 20_000 * KM;
+    const escapeSpeed = Math.sqrt((2 * game.bodies[mars].mu) / r);
+    // Just over escape speed, heading away from the Yard: the cruise's burn takes the energy back below zero.
+    game.ship.position = m.position.map((x, k) => x + across[k] * r);
+    game.ship.velocity = m.velocity.map((x, k) => x - u[k] * escapeSpeed * 1.001);
+    selectTarget(game, {kind: 'station', index: 0});
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    /** @type {string[]} */
+    const seen = [];
+    for (let i = 0; i < 6000 && game.autopilot.mode === 'transfer'; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), FRAME);
+        const word = game.autopilot.status.split(' ')[0];
+        if (seen.at(-1) !== word) {
+            seen.push(word);
+        }
+    }
+    assert.ok(!seen.includes('Departing'), seen.join(', '));
 });

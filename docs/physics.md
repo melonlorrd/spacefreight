@@ -273,7 +273,7 @@ For every arrival:
 
 Departure:
 
-- Leaving a planet or moon for a target outside its system, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out.
+- Leaving a planet or moon for a target outside its system, the autopilot first burns prograde until the orbit is unbound and the ship is three radii out. The climb is done once per transfer: the cruise's own burn may take the energy back below zero, and a climb that switched on again would turn the ship to and fro between the two burns every frame, spending its RCS on the turns.
 - For a target inside the system on a fastest or longer plan, it climbs out of the strong part of the well (where the body pulls with over a tenth of the drive) or up to the target's own distance, whichever comes first, once. Economy trips do not climb: the Lambert arc leaves the parking orbit directly.
 - Far out at a moon's edge (beyond half its Hill radius: Tsiolkovsky Yard, by the Earth–Moon L1 point), the ship departs from the planet, not the moon.
 

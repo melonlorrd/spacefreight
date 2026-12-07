@@ -115,6 +115,7 @@ export function createAutopilot() {
         along: [0, 1, 0],
         phase: 'cruise',
         depart: 0,
+        departed: false,
         status: '',
         resumeWarp: -1,
     };
@@ -215,6 +216,7 @@ export function engage(game) {
     pilot.phase = 'cruise';
     game.planning = null;
     pilot.depart = 0;
+    pilot.departed = false;
     pilot.lastUpdate = -Infinity;
     pilot.eta = 0;
     pilot.tgo = 0;

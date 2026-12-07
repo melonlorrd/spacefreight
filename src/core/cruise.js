@@ -556,7 +556,7 @@ function departing(game, plan) {
     const c = departureBody(game);
     // Never climb out of the well of the body the ship is bound for (the Moon from Earth–Moon L1, inside its sphere).
     const arriving = game.target?.kind === 'body' && game.target.index === c;
-    if (c === 0 || arriving) {
+    if (c === 0 || arriving || pilot.departed) {
         return false;
     }
     const goal = [0, 0, 0];
@@ -579,8 +579,11 @@ function departing(game, plan) {
             return false;
         }
     } else {
+        // Once done, the climb stays done for the trip: the cruise's own burn may take the energy back below zero, and
+        // a climb that switched on again would turn the ship to and fro between the two burns every frame.
         const energy = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) / 2 - mu / distance;
         if (energy > 0 && distance > DEPARTURE_CLEARANCE * game.bodies[c].radius) {
+            pilot.departed = true;
             return false;
         }
     }

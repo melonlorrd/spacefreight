@@ -513,7 +513,7 @@ function stepPilot(game, controls, dt) {
     // Held throttle keys would repeat the notice every frame: once while it shows is enough.
     const told = game.notices.some((n) => n.text.startsWith(DRIVE_LOCKED));
     if (game.noBurn && (controls.throttleFull || controls.throttleUp) && !told) {
-        game.events.push(`${DRIVE_LOCKED}: ${(game.noBurn.edge / 1000).toFixed(0)} km inside the no-burn zone of ${game.noBurn.name}`);
+        game.events.push(`${DRIVE_LOCKED} near ${game.noBurn.name}`);
     }
     if (controls.throttleFull) {
         ship.throttle = 1;

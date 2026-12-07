@@ -133,7 +133,11 @@ export function restoreGame(doc) {
     if (!['cruise', 'descent', 'trim', 'drift', 'spiral', 'clear', 'edge', 'approach'].includes(save.autopilot.phase)) {
         throw new Error(`save has a malformed autopilot phase ${JSON.stringify(save.autopilot.phase)}`);
     }
-    game.autopilot = save.autopilot;
+    // Saves before the departure flag were made mid-climb or not climbing at all: either way it starts unset.
+    if (save.autopilot.departed !== undefined && typeof save.autopilot.departed !== 'boolean') {
+        throw new Error(`save has a malformed departure flag ${JSON.stringify(save.autopilot.departed)}`);
+    }
+    game.autopilot = {...save.autopilot, departed: save.autopilot.departed === true};
     game.started = true;
     return game;
 }
