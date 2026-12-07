@@ -5,7 +5,6 @@ import {lethalExhaust, NO_BURN_RANGE} from './drives.js';
 import {maxAcceleration} from './ship.js';
 import {STATIONS, stationState} from './stations.js';
 import {targetRadius, targetTrack} from './targets.js';
-import {COMPANIES, trafficShips} from './traffic.js';
 import {KM} from './units.js';
 import {wreckState} from './wrecks.js';
 
@@ -37,7 +36,7 @@ const PROTECTED_STANCES = ['leaving', 'broken', 'surrendered'];
 
 /**
  * The zone the ship is deepest inside now, or null: for a torch only, every station's hub, every body's surface, a
- * disabled ship under contract, traffic, and a raider that is no longer fighting.
+ * disabled ship under contract, and a raider that is no longer fighting. Traffic is scenery that never interacts.
  * @param {Game} game
  * @returns {NoBurn | null}
  */
@@ -48,7 +47,7 @@ export function noBurnZone(game) {
     }
     /** @type {NoBurn | null} */
     let zone = null;
-    const consider = (/** @type {string} */ name, /** @type {TargetRef | null} */ ref, /** @type {number} */ d) => {
+    const consider = (/** @type {string} */ name, /** @type {TargetRef} */ ref, /** @type {number} */ d) => {
         if (d < NO_BURN_RANGE && (!zone || NO_BURN_RANGE - d > zone.edge)) {
             zone = {name, ref, edge: NO_BURN_RANGE - d};
         }
@@ -71,12 +70,6 @@ export function noBurnZone(game) {
     const raider = game.combat.raider;
     if (raider && PROTECTED_STANCES.includes(raider.stance)) {
         consider('the raider', {kind: 'raider', index: 0}, Math.hypot(...raider.position));
-    }
-    // Traffic counts only away from everything else: by a station its zone is the station's, which can be cleared.
-    if (!zone) {
-        for (const other of trafficShips(game)) {
-            consider(`a ${COMPANIES[other.company].name} ship`, null, distance(other.position, ship.position));
-        }
     }
     return zone;
 }

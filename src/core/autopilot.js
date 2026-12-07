@@ -90,6 +90,11 @@ const EDGE_SETTLE = 0.02;
 
 const EDGE_SPEED = 0.5;
 
+/** The edge stop brakes on the whole drive once closing speed squared passes this many times the planned acceleration
+ * times the distance: it could no longer stop in time even at the whole planned acceleration. The trim itself closes
+ * at half that, so the two never take turns. */
+const EDGE_BRAKE = 2;
+
 /** On RCS inside a zone, frames may last up to this, s, or a thousandth of the distance to go (in m) beyond the last
  * few kilometres. */
 const RCS_LEG_FRAME = 60;
@@ -299,7 +304,7 @@ function engageInZone(game, arrival, name) {
     pilot.phase = 'clear';
     // About a host, which way along the orbit to leave, fixed now: a side that flipped as things turned would throw
     // the RCS leg's goal 2,000 km at a stroke.
-    pilot.along = [zone.ref !== null && edgeHost(game, zone.ref) >= 0 ? exitSide(game, zone.ref) : 1, 0, 0];
+    pilot.along = [edgeHost(game, zone.ref) >= 0 ? exitSide(game, zone.ref) : 1, 0, 0];
     pilot.status = `Clearing the no-burn zone of ${zone.name} on RCS · ${name}`;
 }
 
@@ -526,13 +531,6 @@ function clearStep(game, name) {
         game.events.push(pilot.status);
         return [0, 0, 0];
     }
-    if (!zone.ref) {
-        // Passing traffic: it moves on by itself.
-        game.ship.throttle = 0;
-        game.ship.hold = 'kill';
-        pilot.status = `Waiting for ${zone.name} to pass · ${name}`;
-        return [0, 0, 0];
-    }
     const host = edgeHost(game, zone.ref);
     const p = [0, 0, 0];
     targetTrack(game, zone.ref)(game.time, p, [0, 0, 0]);
@@ -623,6 +621,14 @@ function edgeStep(game, arrival, name) {
         return [0, 0, 0];
     }
     pilot.status = `Stopping at the edge of the no-burn zone · ${name}`;
+    const {distance, closing} = closingOn(game, plan.goal);
+    if (closing > 0 && closing ** 2 > EDGE_BRAKE * pilot.accel * distance) {
+        // Handed over too fast to stop at the planned acceleration: an overshoot would carry the drive into a zone
+        // where it locks. Stop now on the whole drive, a few seconds at about a g.
+        const v = [0, 0, 0];
+        plan.goal(game.time, [0, 0, 0], v);
+        return flyAcceleration(game, velocityCommand(game, v, frameStep(game)));
+    }
     const ref = /** @type {import('../types.js').TargetRef} */ (game.target);
     const host = arrival.edgeHost;
     // A straight line to the edge point through the target's zone (coming in from straight above a moon) goes by way

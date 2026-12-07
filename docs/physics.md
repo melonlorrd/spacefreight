@@ -324,12 +324,13 @@ Protected:
 
 - every station's hub
 - the surface of every body: planets, moons and small bodies alike
-- other ships: traffic, disabled ships, and raiders that have surrendered, broken off or are leaving
+- other ships: disabled ships, and raiders that have surrendered, broken off or are leaving
 
 Not protected:
 
 - a raider that is approaching, hailing or attacking. A ship that cannot burn near an attacker would only lose fights. Bend: the exhaust is not modelled as a weapon, so burning toward a raider does it no harm. Real exhaust would wreck it, which would make the torch the best warship as well.
 - a hulk in tow, which rides with the ship
+- traffic, which is scenery that never interacts ([combat.md](combat.md#traffic))
 
 The HUD's DRIVE panel shows NO-BURN ZONE, what it protects, and the distance to the edge. Throttle pressed inside the zone does nothing, and a notice says why.
 
@@ -337,6 +338,7 @@ Arrival beside a station, a small body or a ship:
 
 - The cruise ends not at the station-keeping point but at an edge point 1,050 km out (from the hub, or from the surface of a body), outside the zone. The drive trims onto it and stops there.
 - Where the target circles a planet or moon (a station, a small moon's L-point, a disabled ship), the edge point lies on the target's own orbit, ahead of it or behind it, whichever is nearer the ship as it comes in, and turns with it. There the host's tide does not pull the ship off it. Where that orbit lies inside the host's own zone, the point is raised to 1,050 km above the host and turned along until it is 1,050 km from the target: by 20 km at Piazzi Port.
+- Handed over by the cruise faster than the trim could stop at the planned acceleration (inside a planet's system it hands over as late as it can still brake), the ship first stops relative to the edge point on the whole drive: an overshoot would carry it into a zone, where the drive locks.
 - Coming in from straight above or below the target, the line to the edge point would pass through the target's zone, where the drive locks mid-brake. The trim then aims first at the point above the edge point at the ship's own distance from the host, then comes straight down to it.
 - From the edge, RCS flies the last leg. About the Sun, or at Tsiolkovsky Yard (by the Earth–Moon L1 point, turning once a month), it is a straight trim closing at no more than 25 m/s.
 - About a planet or moon a straight line would cost 2·n·L in Coriolis push alone (Clohessy and Wiltshire 1960): 480 m/s at Phobos. So the leg uses the orbit instead:
@@ -349,13 +351,13 @@ Arrival beside a station, a small body or a ship:
 - Warp: the leg flies frames of up to a minute (at most a thousandth of the distance to go, in metres), and the trim's as before.
 - Phobos is declined, with the reason: its L-points lie 5 km above the ground, too close for a leg flown without the drive (measured, the approach ran dry or ended on the surface). The autopilot declines a torch at any small moon whose L-point is within one radius of its surface.
 
-Measured, the last leg on RCS from the edge point, and clearing a zone from the dock:
+Measured, the last leg on RCS from the edge point (from either side), and clearing a zone from the dock:
 
 | Leg                         | Time on RCS | RCS gas |
 | --------------------------- | ----------- | ------- |
-| Clearing Hall Dock          | 11 h        | 3 t     |
+| Clearing Hall Dock          | 11 h        | 3–4 t   |
 | Clearing Tsiolkovsky Yard   | 11 h        | 14 t    |
-| Closing on Tsiolkovsky Yard | 15 h        | 9 t     |
+| Closing on Tsiolkovsky Yard | 13 h        | 14 t    |
 | Closing on a charted rock   | 13 h        | 9 t     |
 | Closing on Hall Dock        | 22 h        | 15 t    |
 | Closing on Deimos           | 22 h        | 16–28 t |
@@ -373,12 +375,11 @@ Departure from inside a zone (docked, holding, landed):
 
 - Landed on a small body, the autopilot first lifts straight off on RCS at 2 m/s with the turning ground, out to two radii from the body's centre, so the ship neither slides nor falls back.
 - It then clears the zone on RCS, toward an edge point of whatever the ship is deepest inside: straight out at 25 m/s, or about a host by a steady drift along the orbit, toward the side nearer the destination, chosen once. Leaving needs no stop: one push of about 8 m/s sets a 25 m/s drift that carries the ship out past the edge.
-- Traffic is the zone only away from everything else; the autopilot waits for it to pass.
 - Once outside every zone it plans the transfer from there, as if engaged afresh. A plan refused then (not enough Δv) stops the autopilot with the reason; the plan is checked before clearing too.
 - Engaged inside the target's own zone, it goes straight to the last leg.
 - A goal in the same system nearer than a quarter of the ship's distance from the planet (a station's edge point, a few kilometres off) is flown to without the climb out of the well, which would only carry the ship past it into the zone.
 
-RCS budget: the torch carries 70 t of bipropellant, about 230 m/s with full cargo. Measured, a round trip from Hall Dock to Deimos and back to dock leaves about a tenth. 12 t would not have reached the edge of either zone; 80 t pushes a full-load haul from Earth to Mars over 80% of the reaction mass.
+RCS budget: the torch carries 70 t of bipropellant, about 230 m/s with full cargo. Measured, a round trip from Hall Dock to Deimos and back to dock leaves about a third, and one from Tsiolkovsky Yard to a landing on a charted rock and back to dock about a quarter. 12 t would not have reached the edge of either zone; 80 t pushes a full-load haul from Earth to Mars over 80% of the reaction mass.
 
 Paths:
 

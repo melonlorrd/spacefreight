@@ -233,9 +233,9 @@
  *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat,
  *   planning: Planning | null, noBurn: NoBurn | null}} Game
  *
- * The no-burn zone the ship is inside now (docs/physics.md, The torch's no-burn zone): what it protects, as a target
- * where it is one, and the distance to its edge, m. Worked out each frame; not saved.
- * @typedef {{name: string, ref: TargetRef | null, edge: number}} NoBurn
+ * The no-burn zone the ship is inside now (docs/physics.md, The torch's no-burn zone): what it protects, as a target,
+ * and the distance to its edge, m. Worked out each frame; not saved.
+ * @typedef {{name: string, ref: TargetRef, edge: number}} NoBurn
  *
  * A raider, a missile and a coilgun slug in a fight, all relative to the player in the player's free-fall frame.
  * stance: closing to hail, hailing, attacking, leaving after being paid, breaking off, surrendered or destroyed.
