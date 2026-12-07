@@ -22,7 +22,7 @@ struct Ship {
 };
 @group(1) @binding(0) var<uniform> ship: Ship;
 
-/** Material ids from here up are inside the cabin; must match INTERIOR in core/shipgen.js. */
+/** Material ids from here up are inside the cabin; must match INTERIOR in core/meshkit.js. */
 const INTERIOR = 8u;
 /** The most octaves of wear, grime and foil noise inside the cabin. */
 const INTERIOR_OCTAVES = 1.0;

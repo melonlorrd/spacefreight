@@ -7,7 +7,7 @@ import {fbm, hash3} from './noise.js';
 /**
  * @typedef {import('../types.js').Vec3} Vec3
  * @typedef {import('../types.js').Shape} Shape
- * @typedef {import('./shipgen.js').Mesh} Mesh
+ * @typedef {import('./meshkit.js').Mesh} Mesh
  */
 
 /** Icosphere subdivisions for the render mesh: 10,242 vertices. */

@@ -3,7 +3,8 @@ import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
 import {createGame, stepGame} from './game.js';
-import {buildHud, declutter} from './hud.js';
+import {buildHud} from './hud.js';
+import {declutter} from './hudmarkers.js';
 
 /**
  * @param {number} x

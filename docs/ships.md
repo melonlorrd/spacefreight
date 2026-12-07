@@ -107,7 +107,7 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
 
 ## Procedural ship design
 
-`core/shipgen.js` builds each hull from its class and fitted upgrades. Each layout follows from its drive, laid out as a tall ship: decks stack along the thrust axis, so "down" under thrust is toward the drive. The drive exit and the landing feet are at the tail (z = −L/2), and the cockpit is in the crew module near the nose.
+`core/shipgen.js` builds each hull from its class and fitted upgrades, with the hulls themselves in `core/hulls.js` and the building blocks (lathe profiles, legs, RCS quads, ports) in `core/meshkit.js`. Each layout follows from its drive, laid out as a tall ship: decks stack along the thrust axis, so "down" under thrust is toward the drive. The drive exit and the landing feet are at the tail (z = −L/2), and the cockpit is in the crew module near the nose.
 
 - Shapes as built:
     - pressure vessels are cylinders with 2:1 elliptical heads, or spheres
@@ -140,7 +140,7 @@ Upgrades change the ship's procedural mesh too: added tanks, pods and radiators 
     - lit ports
     - livery orange
     - crinkled gold multilayer insulation (foil), which scatters sunlight broadly
-- RCS layout: two quads per class, one near each end for the longest lever arm, each with four nozzles: two round the hull, one fore and one aft (32 in all). `RCS_QUADS` in `core/shipgen.js` places them, both on the mesh and for the jets drawn when they fire.
+- RCS layout: two quads per class, one near each end for the longest lever arm, each with four nozzles: two round the hull, one fore and one aft (32 in all). `RCS_QUADS` in `core/hulls.js` places them, both on the mesh and for the jets drawn when they fire.
 
     | Class  | Aft quads                       | Forward quads      |
     | ------ | ------------------------------- | ------------------ |

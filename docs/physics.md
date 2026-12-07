@@ -278,6 +278,7 @@ Lambert guidance (economy plans, and trips inside a planet's system):
 
 - Each update solves Lambert from where the ship is to the goal at the fixed arrival time, about the body that dominates here, and the drive closes the difference to that velocity.
 - Economy inside a system: the scan solves Lambert about the shared planet, up to twice the Hohmann time between the two radii; longer single-revolution arcs reach out of the system, where two-body Lambert no longer holds. It also scans the departure moment over one parking orbit, as a real transfer waits for its moment, and the ship coasts until then. Arcs that pass within 1.05 radii of the planet are refused.
+- The in-system economy scan is about 1,900 Lambert solves. It runs three departure moments a frame (planning, over eight frames) from the moment it began, so the plan is the same as if it ran at once and no frame stalls.
 - Longer and fastest plans inside a system: the time is stretched in steps of 25% until the arc clears the planet.
 - Economy about the Sun: as before, a Lambert scan over three years from where the ship is once departed.
 

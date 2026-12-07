@@ -217,11 +217,17 @@
  *   left: Panel[], right: Panel[], markers: Marker[], paths: ScreenPath[], view: 'external' | 'cockpit' | 'map',
  *   alert: boolean, screen: Screen | null}} Hud
  *
+ * An economy search inside a planet's system, spread over frames from the moment it began (t0, with the ship's
+ * position and velocity then about planet c): the next departure sample to try and the best arc so far. Not saved.
+ * @typedef {{t0: number, c: number, r: Vec3, v: Vec3, orbit: number, longest: number, floor: number, next: number,
+ *   best: {tof: number, deltaV: number, depart: number, delay: number}}} Planning
+ *
  * @typedef {{bodies: BodyDef[], states: BodyState[], time: number, warpIndex: number, paused: boolean,
  *   started: boolean, shipClass: ShipClassId, ship: Ship, career: Career, camera: CameraRig, target: TargetRef | null,
  *   autopilot: Autopilot, events: string[], view: {width: number, height: number}, rng: number,
  *   overlay: 'comms' | 'market' | 'help' | 'hail' | null, page: 'main' | 'upgrades' | 'ships' | 'fleet' | 'fleet-ship', fleetPick: number, saveRequested: boolean,
- *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat}} Game
+ *   saveAvailable: boolean, notices: {text: string, age: number}[], menu: 'main' | 'explore', combat: Combat,
+ *   planning: Planning | null}} Game
  *
  * A raider, a missile and a coilgun slug in a fight, all relative to the player in the player's free-fall frame.
  * stance: closing to hail, hailing, attacking, leaving after being paid, breaking off, surrendered or destroyed.

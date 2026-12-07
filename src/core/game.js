@@ -8,12 +8,9 @@ import {
     createAutopilot,
     disengage,
     engage,
-    engageLanding,
-    flying,
     holdDirection,
     STRETCH_CHOICES,
     stepAutopilot,
-    stepLanding,
 } from './autopilot.js';
 import {bodyIndex} from './bodies.js';
 import {createRig, minDistance, moveRig, SHIP_FOCUS} from './camera.js';
@@ -27,8 +24,10 @@ import {takeOverAnywhere} from './fleet.js';
 import {advanceShip} from './flight.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {elementsFromState, timeToRadius} from './kepler.js';
+import {engageLanding, stepLanding} from './landing.js';
 import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
+import {flying} from './pilot.js';
 import {createShip, jetPower, thrustAcceleration} from './ship.js';
 import {homeStation, STATIONS} from './stations.js';
 import {canonicalTarget, loadTarget, sameTarget, selectTarget, targetList, targetName} from './targets.js';
@@ -95,6 +94,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         page: 'main',
         fleetPick: 0,
         saveRequested: false,
+        planning: null,
         saveAvailable: false,
         notices: [],
         menu: 'main',

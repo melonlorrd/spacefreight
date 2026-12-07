@@ -1,10 +1,12 @@
 // The WebGPU renderer: owns the GPU resources and records each frame's passes, from sky to tonemapped canvas.
 
 import {cockpitOffset} from '../core/camera.js';
+import {cockpitMesh} from '../core/cockpit.js';
 import {CLASS_IDS, CLASS_ORDER, SHIP_CLASSES} from '../core/drives.js';
 import {shapeModel} from '../core/shapes.js';
-import {cockpitMesh, shipMesh, stationMesh} from '../core/shipgen.js';
+import {shipMesh} from '../core/shipgen.js';
 import {galacticFrame} from '../core/sky.js';
+import {stationMesh} from '../core/stationgen.js';
 import {RING_RADIUS, STATIONS} from '../core/stations.js';
 import {
     beltOrbits,
@@ -835,7 +837,7 @@ function bakeSky(device, shader) {
 
 /**
  * @param {GPUDevice} device
- * @param {import('../core/shipgen.js').Mesh} mesh
+ * @param {import('../core/meshkit.js').Mesh} mesh
  */
 function uploadMesh(device, mesh) {
     /** @param {Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>} data @param {number} usage */
