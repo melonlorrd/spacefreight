@@ -179,7 +179,7 @@ Nothing new to play. This milestone keeps the code easy to change and the frame 
     - saves, determinism per seed and the frame-rate agreement test (30 Hz against 144 Hz) are unchanged
     - Safari shows no errors or WebGPU validation messages
 
-## M13: A ship for every job
+## M13: A ship for every job (done)
 
 Once a torch is owned, no other class is worth flying: it carries every contract, costs less than the pulse freighter and burns the cheapest propellant. This milestone gives each class a job of its own by modelling what the torch's power really costs, without bending any drive's physics. The design goes into [ships.md](ships.md), [career.md](career.md) and [physics.md](physics.md) before code. Built in three stages, each committed on its own.
 
@@ -201,7 +201,7 @@ Once a torch is owned, no other class is worth flying: it carries every contract
     - tests: the freighter reaches Hall Dock from the Yard and holds there, empty on the 2x plan and loaded with 1,000 t on the 3x plan, and spirals from Hall Dock into Mars orbit; it is declined straight into Mars orbit from Earth, with the reason
     - tests: for each class there is a kind of contract that it can fly profitably and the torch cannot fly at all, or can fly only at a loss
     - tests: the torch refuses to burn inside the no-burn zone; saves from the previous version migrate
-    - Safari shows the fusion freighter's hull and a flight with no errors
+    - Safari shows the fusion freighter's hull and a flight with no errors (checked in WebKit through cmux's browser: the hull, a flight from the Yard to Hall Dock, and a torch flight through both no-burn zones, with no errors or WebGPU messages)
 
 ## Open questions
 
