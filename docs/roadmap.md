@@ -179,6 +179,29 @@ Nothing new to play. This milestone keeps the code easy to change and the frame 
     - saves, determinism per seed and the frame-rate agreement test (30 Hz against 144 Hz) are unchanged
     - Safari shows no errors or WebGPU validation messages
 
+## M13: A ship for every job
+
+Once a torch is owned, no other class is worth flying: it carries every contract, costs less than the pulse freighter and burns the cheapest propellant. This milestone gives each class a job of its own by modelling what the torch's power really costs, without bending any drive's physics. The design goes into [ships.md](ships.md), [career.md](career.md) and [physics.md](physics.md) before code.
+
+- Five classes, each at its own point on the trade of thrust against exhaust velocity:
+    - prospector tug: surfaces, stations, short hops
+    - thermal clipper: the first ship between planets, landings on the Moon and Mars's moons, refuels on ice
+    - pulse freighter: loads of 1,000 t, fast enough
+    - fusion freighter (new): a D–D drive at about 300 km/s exhaust and about 0.005 g, deuterium from water; cheap bulk anywhere, slowly, on the existing continuous-thrust guidance and spirals
+    - torch: urgent, well-paid work anywhere, costly to run
+- Removed: the bulk hauler (replaced by the fusion freighter, which can cross between planets) and the gas-core runner (no job of its own). Saves move to a new version: owned ships of either class become the nearest new class, with the price difference refunded.
+- The torch's real limits:
+    - its exhaust is lethal: no burning within a set distance of stations, surfaces and other ships; the last leg is flown on RCS
+    - He-3 only at the gas-giant stations, priced as scarce
+    - waste heat and drive wear per hour of burn
+    - priced and offered as the late-career ship
+- Contracts that need the other classes: bulk freight and ore of 300 to 1,000 t paid per tonne, surface jobs, and pay that rewards the cheapest ship per tonne-kilometre when there is no rush.
+- Done when:
+    - a headless run confirms the fusion freighter's numbers: Earth to Mars in about 40 days with Δv to spare, and arrival in orbit
+    - tests: for each class there is a kind of contract that it can fly profitably and the torch cannot fly at all, or can fly only at a loss
+    - tests: the torch refuses to burn inside the exclusion distance; saves from the previous version migrate
+    - Safari shows the fusion freighter's hull and a flight with no errors
+
 ## Open questions
 
 None.
