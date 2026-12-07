@@ -45,6 +45,10 @@ export const STRETCH_CHOICES = [1, 1.5, 2, 3, 0];
 
 const TRIM_LIMIT = 2 * 3600;
 
+/** Flying a transfer, the autopilot deploys stowed radiators once the hull is this warm, K: well under the 700 K where
+ * damage begins, above anything sunlight alone brings. */
+const RADIATOR_TEMPERATURE = 400;
+
 /** A drive under this, m/s², gets this long to settle: the fusion freighter needs hours just to stop. */
 const WEAK_TRIM_ACCEL = 0.2;
 
@@ -273,8 +277,11 @@ export function engage(game) {
         return;
     }
     const plan = planFrom(game, arrival);
+    // Whether the trip is flown inside a planet's system, fixed now: a crossing from outside keeps its own guidance
+    // when it enters the target's system, rather than handing over at 100 km/s to arcs meant for local trips.
+    pilot.local = inSystem(game, plan);
     // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
-    if (!inSystem(game, plan)) {
+    if (!pilot.local) {
         setArrivalTime(game, plan, accel, pilot.stretch, true);
     }
     game.ship.hold = 'burn';
@@ -381,6 +388,11 @@ export function stepAutopilot(game) {
     if (ship.docked !== null || (ship.landed && pilot.phase !== 'clear')) {
         disengage(game);
         return [0, 0, 0];
+    }
+    if (ship.hullTemperature > RADIATOR_TEMPERATURE && !ship.radiators) {
+        // A long hard burn heats the hull past damage with the radiators stowed (the torch settles near 660 K).
+        ship.radiators = true;
+        game.events.push('Radiators deployed: the hull is running hot');
     }
     const most = maxAcceleration(ship);
     const accel = Math.min(pilot.accel, most);

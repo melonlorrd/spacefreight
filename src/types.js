@@ -176,11 +176,12 @@
  * The transfer autopilot. accel is the most it may push, m/s^2; stretch trades time for Δv (1 = fastest); tgo is
  * the time to go and eta the arrival time, both from the last guidance update.
  * side and along fix the arrival point at engagement: the parking-orbit position offset and its velocity direction.
- * departed: the climb out of the starting well is done for this transfer.
+ * departed: the climb out of the starting well is done for this transfer. local: the transfer was engaged inside a
+ * planet's system (absent in saves from before it was recorded).
  * @typedef {{mode: 'off' | 'transfer' | 'arrived' | 'holding' | 'landing', accel: number, stretch: number, tgo: number,
  *   eta: number, deltaV: number, lastUpdate: number, burn: Vec3, side: Vec3, along: Vec3,
  *   phase: 'cruise' | 'descent' | 'trim' | 'drift' | 'spiral' | 'clear' | 'edge' | 'approach', depart: number, departed: boolean,
- *   status: string, resumeWarp: number}} Autopilot
+ *   local?: boolean, status: string, resumeWarp: number}} Autopilot
  *
  * Camera: orbit angles around the focus, distance, and which body (or the ship, -1) it looks at.
  * @typedef {{focus: number, yaw: number, pitch: number, distance: number, chase: boolean, fovY: number,

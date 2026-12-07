@@ -154,7 +154,7 @@ export function cruise(game, arrival, accel, most) {
     // Beside a small body or a station, in the last stretch, hand over to the trim once the ship closes faster than it
     // could stop; earlier, high speed is the plan.
     // A Lambert cruise matches position, not velocity, so it hands over whenever it must start braking.
-    const lambertCruise = (pilot.stretch === 0 || inSystem(game, plan)) && pilot.eta > 0;
+    const lambertCruise = (pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0;
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
     if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
         pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
@@ -166,7 +166,7 @@ export function cruise(game, arrival, accel, most) {
         return true;
     }
     // Economy trips, and every trip inside a planet's system, follow a Lambert arc: exact in a deep well.
-    if ((pilot.stretch === 0 || inSystem(game, plan)) && pilot.eta > 0) {
+    if ((pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0) {
         const wanted = lambertVelocity(game, plan)?.wanted;
         if (!wanted) {
             // No arc that clears the planet from here just now: coast a little and solve again.
@@ -467,6 +467,28 @@ function clearTime(game, plan, tof) {
         }
     }
     return tof;
+}
+
+/**
+ * Whether the trip is flown as one inside a planet's system, by Lambert arcs: if it was engaged there, or once a
+ * crossing from outside reaches where the planet pulls with over a tenth of the planned acceleration and the well
+ * shapes the path (the fusion freighter by Mars). A fast crossing to a gas giant's station keeps its own braking
+ * guidance until then, rather than hand over millions of kilometres out at 100 km/s. Saves from before the flag was
+ * recorded go by the ship's place alone.
+ * @param {Game} game
+ * @param {import('./pilot.js').Plan} plan
+ */
+function localTrip(game, plan) {
+    const pilot = game.autopilot;
+    if (pilot.local !== false) {
+        return pilot.local ?? inSystem(game, plan);
+    }
+    if (!inSystem(game, plan)) {
+        return false;
+    }
+    const c = dominantBody(game.bodies, game.states, game.ship.position);
+    const distance = Math.hypot(...game.ship.position.map((x, k) => x - game.states[c].position[k]));
+    return game.bodies[c].mu / (distance * distance) > WELL_PULL * Math.min(pilot.accel, maxAcceleration(game.ship));
 }
 
 /**

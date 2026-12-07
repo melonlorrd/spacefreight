@@ -137,6 +137,9 @@ export function restoreGame(doc) {
     if (save.autopilot.departed !== undefined && typeof save.autopilot.departed !== 'boolean') {
         throw new Error(`save has a malformed departure flag ${JSON.stringify(save.autopilot.departed)}`);
     }
+    if (save.autopilot.local !== undefined && typeof save.autopilot.local !== 'boolean') {
+        throw new Error(`save has a malformed local-trip flag ${JSON.stringify(save.autopilot.local)}`);
+    }
     game.autopilot = {...save.autopilot, departed: save.autopilot.departed === true};
     game.started = true;
     return game;

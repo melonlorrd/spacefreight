@@ -253,3 +253,16 @@ test('on the 2x plan from Hall Dock, a torch handed over far out by the Yard sti
     assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
     assert.ok(game.ship.rcsGas > 0.1 * 70_000, `${game.ship.rcsGas} kg of RCS left`);
 });
+
+test('from the Yard on the 2x plan a torch reaches Marius Station by Jupiter and holds, its radiators deployed on the way', () => {
+    const game = undocked('torch');
+    selectTarget(game, {kind: 'station', index: STATIONS.findIndex((s) => s.name === 'Marius Station')});
+    game.autopilot.stretch = 2;
+    stepGame(game, noControls({autopilot: true}), FRAME);
+    for (let i = 0; i < 300_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    assert.ok(game.ship.radiators, 'the autopilot deployed the radiators');
+});

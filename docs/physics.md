@@ -279,6 +279,7 @@ Departure:
 
 Lambert guidance (economy plans, and trips inside a planet's system):
 
+- Which trips: those engaged inside a planet's system, and a crossing from outside once it reaches where the planet pulls with over a tenth of the planned acceleration (the fusion freighter by Mars). A fast crossing to a gas giant's station keeps its fixed-time guidance, which brakes, until then: switched to arcs on entering Jupiter's sphere of influence, it handed over 7 million km out at 130 km/s and overshot. Saves from before this was recorded go by the ship's place alone.
 - Each update solves Lambert from where the ship is to the goal at the fixed arrival time, about the body that dominates here, and the drive closes the difference to that velocity.
 - Economy inside a system: the scan solves Lambert about the shared planet, up to twice the Hohmann time between the two radii; longer single-revolution arcs reach out of the system, where two-body Lambert no longer holds. It also scans the departure moment over one parking orbit, as a real transfer waits for its moment, and the ship coasts until then. Arcs that pass within 1.05 radii of the planet are refused.
 - The in-system economy scan is about 1,900 Lambert solves. It runs three departure moments a frame (planning, over eight frames) from the moment it began, so the plan is the same as if it ran at once and no frame stalls.
@@ -390,7 +391,6 @@ Paths:
 
 Known limits:
 
-- From Earth, the torch reaches the stations by Jupiter and Saturn only on the longer plans (the fastest needs more Δv than it carries), and those plans end inside the giant planet's system millions of kilometres off at over 100 km/s. The stop that follows overshoots Marius Station and Huygens Landing in the planet's pull and gives up. This predates the no-burn zone: the trim failed there the same way. Tombaugh Outpost, by Pluto, is reached.
 - Bend: fleet ships the pilot does not fly ([career.md](career.md#fleet)) are not integrated. Each job is scheduled from the voyage estimate for its class, and the nav map shows it on straight lines between its stops. The estimate is the same one that times offers, so the schedule is as right as the offers are; full physics for every fleet ship would multiply a frame's cost by the fleet's size.
 
 - A chemical tug cannot reach the Moon from a low equatorial Earth orbit: the plane change alone costs about 6 km/s, more than it carries. From Tsiolkovsky Yard it can.
@@ -449,6 +449,7 @@ C · dT/dt = α · S₀ · (1 AU / r)² · A_sun + P_waste − ε · σ · A_rad
 - Examples:
     - A black body at 1 AU (α = ε) sits near 278 K for a sphere. At Saturn it sits near 90 K.
     - The torch at full thrust makes 20 MW of waste heat plus a 2 MW hotel load. That settles near 660 K with radiators stowed and 480 K with them out, so hard burns want the radiators.
+- The autopilot, flying a transfer, deploys stowed radiators once the hull passes 400 K, with a notice. It never stows them: that is the pilot's call (K). Before, a long burn to the outer planets on the autopilot failed the hull.
     - The freighter's neutron heat, 7.6 GW at full thrust, goes to the drive's own radiators at about 1,500 K, not into the hull (see D–D fusion).
 
 ## Crew g-load
