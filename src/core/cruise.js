@@ -19,6 +19,7 @@ import {
     planFrom,
     pointing,
     ROTATION_WARP_LIMIT,
+    staged,
     targetDistance,
     unit,
 } from './pilot.js';
@@ -143,7 +144,9 @@ export function cruise(game, arrival, accel, most) {
     // Beside a small body or a station the trim, which brakes in time, flies the last minute.
     const near = arrival.kind === 'hold' && pilot.eta > 0 && pilot.tgo < TRIM_TIME;
     if (near || pilot.tgo < 2 || (miss.distance < plan.tolerance && miss.speed < plan.speedTolerance)) {
-        if (arrival.kind === 'orbit') {
+        if (staged(game, arrival)) {
+            beginSpiral(game);
+        } else if (arrival.kind === 'orbit') {
             beginDescent(game, arrival, arrival.gate);
         } else {
             pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
@@ -156,7 +159,9 @@ export function cruise(game, arrival, accel, most) {
     // A Lambert cruise matches position, not velocity, so it hands over whenever it must start braking.
     const lambertCruise = (pilot.stretch === 0 || localTrip(game, plan)) && pilot.eta > 0;
     const last = (pilot.eta > 0 && pilot.tgo < TERMINAL) || lambertCruise;
-    if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
+    if (staged(game, arrival)) {
+        // Met at the staging orbit, by its time: no braking hand-over before.
+    } else if (arrival.kind === 'hold' && last && miss.speed ** 2 > HANDOVER_BRAKE * accel * miss.distance) {
         pilot.phase = arrival.edge > 0 ? 'edge' : 'trim';
         pilot.eta = game.time + edgeTime(arrival, miss.distance, miss.speed, accel);
         return false;
@@ -261,6 +266,16 @@ export function steerClear(game, accel, most, holding = false) {
     ship.hold = 'burn';
     ship.throttle = pointing(game, pilot.burn) && most > 0 ? Math.min(1, Math.min(size, accel) / most) : 0;
     pilot.status = `Steering clear · ${targetName(game, /** @type {import('../types.js').TargetRef} */ (game.target))}`;
+}
+
+/**
+ * From the staging orbit, the spiral down to the target (docs/physics.md, Low-thrust spirals).
+ * @param {Game} game
+ */
+function beginSpiral(game) {
+    game.autopilot.phase = 'spiral';
+    game.autopilot.eta = 0;
+    game.ship.hold = 'burn';
 }
 
 /**

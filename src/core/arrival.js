@@ -7,7 +7,7 @@ import {elementsFromState} from './kepler.js';
 import {rotate, rotateInverse} from './math/quat.js';
 import {driveAcceleration, edgeDistance, edgeHost, NO_BURN_EDGE} from './noburn.js';
 import {rcsAcceleration} from './ship.js';
-import {weakWell} from './spiral.js';
+import {stagingFor, weakWell} from './spiral.js';
 import {STATIONS} from './stations.js';
 import {targetMu, targetRadius, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
@@ -72,7 +72,8 @@ const ROTATION_WARP = 10;
  * How the ship arrives at a target and where. For a hold: the standoff of the station-keeping point. For an orbit:
  * the parking radius r_p, its circular speed and rate, and the gate (radius, speed across the line of sight, and the
  * descent ellipse's half-period). weak marks a gate beyond reach of the drive; well is the planet a drive too weak for
- * its pull must spiral in, or -1. For a torch beside a target, edge is how far out its cruise stops, outside the
+ * its pull must spiral in, or -1. stage is the planet whose staging orbit, stageRadius out, a crossing from outside
+ * ends at before spiralling in (a drive the pull at the target would outrun), or -1. For a torch beside a target, edge is how far out its cruise stops, outside the
  * no-burn zone (0 otherwise), and edgeHost the body whose orbit the edge point lies on, or -1.
  * @param {Game} game
  * @param {TargetRef} ref
@@ -80,7 +81,11 @@ const ROTATION_WARP = 10;
  */
 export function arrivalFor(game, ref, accel) {
     const shape = arrivalShape(game, ref, accel);
-    const well = game.target === ref || sameRef(game.target, ref) ? weakWell(game, accel) : -1;
+    const current = game.target === ref || sameRef(game.target, ref);
+    const well = current ? weakWell(game, accel) : -1;
+    const staging = current ? stagingFor(game, accel) : null;
+    const stage = staging ? staging.planet : -1;
+    const stageRadius = staging ? staging.radius : 0;
     const torch = shape.kind === 'hold' && lethalExhaust(game.ship.classId) && ref.kind !== 'raider';
     const edge = torch ? edgeDistance(game, ref) : 0;
     const host = torch ? edgeHost(game, ref) : -1;
@@ -89,12 +94,23 @@ export function arrivalFor(game, ref, accel) {
         const standoff = ALONG_ORBIT_HILLS * shape.standoff;
         // Near the moon, what moves the ship relative to it is about n²·L (Clohessy–Wiltshire): the drive must beat it.
         const rate = moonRate(game, ref, shape.parent);
-        return {...shape, well, standoff, alongOrbit: true, tooFast: accel < rate * rate * standoff, tooLow: false, edge, edgeHost: host};
+        return {
+            ...shape,
+            well,
+            standoff,
+            alongOrbit: true,
+            tooFast: accel < rate * rate * standoff,
+            tooLow: false,
+            edge,
+            edgeHost: host,
+            stage,
+            stageRadius,
+        };
     }
     // A torch holding by a small moon whose L-point lies within a radius of its surface (Phobos's, 5 km up) would fly
     // the last leg on RCS a few kilometres over the ground, past the moon on the way in: it declines.
     const tooLow = torch && shape.parent > 0 && shape.standoff < (1 + TORCH_MOON_HEIGHT) * targetRadius(game, ref);
-    return {...shape, well, alongOrbit: false, tooFast: false, tooLow, edge, edgeHost: host};
+    return {...shape, well, alongOrbit: false, tooFast: false, tooLow, edge, edgeHost: host, stage, stageRadius};
 }
 
 /**

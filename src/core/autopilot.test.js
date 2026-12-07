@@ -296,3 +296,19 @@ test('a timed plan the ship cannot afford is refused with the reason, not flown 
     assert.match(game.autopilot.status, /Not enough Δv for this plan.*Y for a slower plan/);
     assert.equal(game.ship.throttle, 0);
 });
+
+test('the fusion freighter reaches Hall Dock from the Yard by way of a staging orbit, however warp was stepped', () => {
+    const game = undocked('earth', 'freighter');
+    selectTarget(game, {kind: 'station', index: STATIONS.findIndex((s) => s.name === 'Hall Dock')});
+    game.autopilot.stretch = 2;
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    const phases = new Set();
+    // Warp stepped every 30 frames of 0.1 s: before the staging orbit, this history met Mars at 2.8 km/s and failed.
+    for (let i = 0; i < 400_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 30 === 0}), 0.1);
+        phases.add(game.autopilot.phase);
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    assert.ok(phases.has('spiral'), [...phases].join(', '));
+});

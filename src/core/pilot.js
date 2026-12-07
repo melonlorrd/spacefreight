@@ -136,14 +136,16 @@ export function planFrom(game, arrival) {
     const held = holdTrack(track, side, arrival.standoff, parent, arrival.alongOrbit);
     // The edge point: on the target's orbit ahead or behind (along[0]), or out on the side on a straight line.
     const edge = arrival.edge > 0 ? edgeTrack(game, ref, arrival.edgeHost >= 0 ? along : side) : null;
-    const scale = orbit ? arrival.gate : arrival.edge || arrival.standoff;
+    // A crossing that ends at a staging orbit (along holds its direction from the planet).
+    const stage = staged(game, arrival) ? stageTrack(game, ref, arrival.stage, along, arrival.stageRadius) : null;
+    const scale = stage ? arrival.stageRadius : orbit ? arrival.gate : arrival.edge || arrival.standoff;
     return {
         coast: coaster(game.bodies, statesAt),
-        goal: orbit ? gateTrack(track, side, along, arrival) : (edge ?? held),
+        goal: stage ?? (orbit ? gateTrack(track, side, along, arrival) : (edge ?? held)),
         // Flown at from afar by flip-and-burn and timed by the fastest-time search: the gate's position alone. A fixed
         // point with a velocity cannot be held, and straight-line guidance would hover short of it; the fixed-time
         // phase, which looks ahead, takes the gate's velocity too.
-        approach: orbit ? holdTrack(track, side, arrival.gate) : (edge ?? held),
+        approach: stage ?? (orbit ? holdTrack(track, side, arrival.gate) : (edge ?? held)),
         final: held,
         tolerance: ARRIVAL_DISTANCE * scale + ARRIVAL_MARGIN,
         speedTolerance: Math.max(ARRIVAL_SPEED, 0.02 * (orbit ? arrival.gateSpeed : 0)),
@@ -225,6 +227,69 @@ export function aimArrival(game, arrival) {
         // A hold has no use for along: it records which way along the orbit the torch's edge point lies.
         pilot.along = [edgeSide(game, ref), 0, 0];
     }
+    if (arrival.stage >= 0) {
+        // Nor a staging crossing: along is the staging point's direction from the planet, the ship's own, in the
+        // target's plane.
+        const c = game.states[arrival.stage].position;
+        const n = orbitNormal(game, ref, arrival.stage);
+        const r = game.ship.position.map((x, k) => x - c[k]);
+        const height = r[0] * n[0] + r[1] * n[1] + r[2] * n[2];
+        pilot.along = unit(r.map((x, k) => x - height * n[k]));
+    }
+}
+
+/**
+ * Whether this trip is a crossing from outside a planet's system that ends at its staging orbit.
+ * @param {Game} game
+ * @param {ReturnType<typeof arrivalFor>} arrival
+ */
+export function staged(game, arrival) {
+    return arrival.stage >= 0 && game.autopilot.local === false;
+}
+
+/**
+ * The staging point: out along a direction from the planet at the staging radius, moving at the circular speed
+ * there, prograde in the target's orbital plane. A state on a real orbit, so the crossing can meet it; the spiral
+ * flies on from wherever it meets it.
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @param {number} planet
+ * @param {Vec3} direction
+ * @param {number} radius m
+ * @returns {import('./guidance.js').Track}
+ */
+function stageTrack(game, ref, planet, direction, radius) {
+    const planetTrack = targetTrack(game, {kind: 'body', index: planet});
+    const speed = Math.sqrt(game.bodies[planet].mu / radius);
+    const n = orbitNormal(game, ref, planet);
+    const ahead = cross(n, direction);
+    return (t, outP, outV) => {
+        planetTrack(t, outP, outV);
+        for (let k = 0; k < 3; k++) {
+            outP[k] += direction[k] * radius;
+            outV[k] += ahead[k] * speed;
+        }
+    };
+}
+
+/**
+ * The unit normal of a target's orbit about a planet now.
+ * @param {Game} game
+ * @param {import('../types.js').TargetRef} ref
+ * @param {number} planet
+ * @returns {Vec3}
+ */
+function orbitNormal(game, ref, planet) {
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    targetTrack(game, ref)(game.time, p, v);
+    const c = game.states[planet];
+    return unit(
+        cross(
+            p.map((x, k) => x - c.position[k]),
+            v.map((x, k) => x - c.velocity[k]),
+        ),
+    );
 }
 
 /**

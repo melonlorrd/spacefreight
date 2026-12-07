@@ -1,7 +1,7 @@
 // Low-thrust spirals (docs/physics.md, Low-thrust spirals): a drive too weak for a planet's well, the fusion
 // freighter's deep in one, changes its orbit there by tangential thrust (Edelbaum 1961), phasing onto its target as it goes.
 
-import {dominantBody} from './gravity.js';
+import {dominantBody, sphereOfInfluence} from './gravity.js';
 import {elementsFromState} from './kepler.js';
 import {STATIONS} from './stations.js';
 import {targetTrack} from './targets.js';
@@ -18,6 +18,10 @@ export const WEAK_PULL = 0.1;
 /** Phasing: the radius offset is at most this share either way; the closing speed is this share of what the drive
  * could stop from in the distance left, and closes it over at least this time, s. */
 export const PHASE_GAIN = 0.2;
+/** A staging orbit lies where the planet pulls with this share of the drive (under WEAK_PULL, so the crossing keeps
+ * its own guidance all the way to it), and within this share of the planet's sphere of influence. */
+const STAGE_PULL = 0.08;
+const STAGE_REACH = 0.5;
 const PHASE_LIMIT = 0.05;
 const APPROACH_SHARE = 0.5;
 const APPROACH_TIME = 3 * 3600;
@@ -66,6 +70,32 @@ export function weakWell(game, accel) {
     // A planet itself is reached at its parking orbit, a quarter radius up.
     const where = ref.kind === 'body' && ref.index === planet ? 1.25 * game.bodies[planet].radius : d;
     return accel < (WEAK_PULL * game.bodies[planet].mu) / (where * where) ? planet : -1;
+}
+
+/**
+ * Where a crossing from outside a planet's system ends, for a drive the planet's pull at the target would outrun
+ * (the fusion freighter for Hall Dock: Mars pulls there with 0.08 m/s² against its 0.05): the planet and the radius
+ * of a staging orbit about it, where the pull is under a tenth of the drive, so the crossing can meet it and the
+ * spiral flies the rest. Null where the drive copes, or where the well is too deep for it at all (weakWell).
+ * @param {Game} game
+ * @param {number} accel
+ * @returns {{planet: number, radius: number} | null}
+ */
+export function stagingFor(game, accel) {
+    const ref = /** @type {TargetRef} */ (game.target);
+    const planet = systemPlanet(game, ref);
+    if (planet <= 0 || (ref.kind === 'body' && ref.index === planet) || weakWell(game, accel) >= 0) {
+        return null;
+    }
+    const p = [0, 0, 0];
+    targetTrack(game, ref)(game.time, p, [0, 0, 0]);
+    const d = Math.hypot(...p.map((x, k) => x - game.states[planet].position[k]));
+    const mu = game.bodies[planet].mu;
+    if (mu / (d * d) <= WEAK_PULL * accel) {
+        return null;
+    }
+    const radius = Math.min(Math.sqrt(mu / (STAGE_PULL * accel)), STAGE_REACH * sphereOfInfluence(game.bodies, game.states, planet, 0));
+    return radius > d ? {planet, radius} : null;
 }
 
 /**

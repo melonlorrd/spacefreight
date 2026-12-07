@@ -54,6 +54,9 @@ const WEAK_TRIM_ACCEL = 0.2;
 
 const WEAK_TRIM_LIMIT = 2 * 86_400;
 
+/** A weak drive's trim closes the distance over at least this, s. */
+const WEAK_TRIM_TIME = 3600;
+
 const HOLD_FRAME = 100 / 60;
 
 /** The descent hands over to entering orbit this close to periapsis, rad, or this close in, in parking radii. */
@@ -88,6 +91,9 @@ const SPIRAL_MATCHED = 0.01;
 const ALONG_REACH = 0.2;
 
 const PHASE_SHOWN = 0.01;
+
+/** The spiral's time to go assumes it closes at least this fast, m/s. */
+const SPIRAL_CLOSING_FLOOR = 1;
 
 /** The torch has stopped at the edge of its no-burn zone within this share of the edge distance and this speed, m/s. */
 const EDGE_SETTLE = 0.02;
@@ -276,10 +282,11 @@ export function engage(game) {
         pilot.status = `Descending to orbit · ${name}`;
         return;
     }
-    const plan = planFrom(game, arrival);
     // Whether the trip is flown inside a planet's system, fixed now: a crossing from outside keeps its own guidance
     // when it enters the target's system, rather than handing over at 100 km/s to arcs meant for local trips.
-    pilot.local = inSystem(game, plan);
+    pilot.local = undefined;
+    pilot.local = inSystem(game, planFrom(game, arrival));
+    const plan = planFrom(game, arrival);
     // Inside a planet's system the time is set once any climb out of the well is done (in the cruise).
     if (!pilot.local) {
         setArrivalTime(game, plan, accel, pilot.stretch, true);
@@ -524,7 +531,11 @@ function spiralStep(game, arrival, accel, most, name) {
     const r = Math.hypot(...ship.position.map((x, k) => x - game.states[planet].position[k]));
     // Phasing closes the angle at about 1.5·n·k a second (n the orbital rate), so the last of it takes ~1/(1.5·n·k).
     const phasing = Math.abs(spiral.theta) > PHASE_SHOWN ? 1 / (1.5 * Math.sqrt(mu / radius ** 3) * PHASE_GAIN) : 0;
-    pilot.tgo = Math.abs(Math.sqrt(mu / r) - Math.sqrt(mu / radius)) / Math.max(accel, 1e-9) + phasing + 1;
+    // And beside a station or small body, at least the distance left at the speed the ship closes with: near the goal's
+    // radius the speed change left is small while hours of phasing remain, and frames of seconds would turn the hull
+    // by RCS (low warp) until its gas was gone.
+    const closingTime = toPlanet ? 0 : miss.distance / Math.max(miss.speed, SPIRAL_CLOSING_FLOOR);
+    pilot.tgo = Math.max(Math.abs(Math.sqrt(mu / r) - Math.sqrt(mu / radius)) / Math.max(accel, 1e-9) + phasing, closingTime) + 1;
     const raising = r < radius;
     pilot.status = `${spiral.error < SPIRAL_DONE && Math.abs(spiral.theta) > PHASE_SHOWN ? 'Phasing' : raising ? 'Spiralling out' : 'Spiralling in'} · ${name}`;
     return [0, 0, 0];
@@ -852,8 +863,16 @@ function trimStep(game, arrival, name) {
     } else {
         pilot.status = `Matching ${name}`;
     }
-    // On RCS the trim closes gently, over at least ten minutes, since every metre per second of it is gas.
-    const limit = arrival.edge > 0 ? Math.min(APPROACH_SPEED, missOf(game, plan.final).distance / RCS_TRIM_TIME) : Infinity;
+    // On RCS the trim closes gently, over at least ten minutes, since every metre per second of it is gas. A weak drive
+    // closes over at least an hour: hurried, the fusion freighter fired drive and RCS flat out, overshot and emptied its
+    // RCS in minutes.
+    const distance = missOf(game, plan.final).distance;
+    const limit =
+        arrival.edge > 0
+            ? Math.min(APPROACH_SPEED, distance / RCS_TRIM_TIME)
+            : maxAcceleration(game.ship) < WEAK_TRIM_ACCEL
+              ? distance / WEAK_TRIM_TIME
+              : Infinity;
     return flyAcceleration(game, toward(game, plan.final, false, limit).command);
 }
 
