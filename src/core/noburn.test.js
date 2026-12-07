@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
+import {arrivalFor} from './arrival.js';
 import {NO_BURN_RANGE} from './drives.js';
 import {createGame, stepGame} from './game.js';
 import {engageLanding} from './landing.js';
@@ -265,4 +266,26 @@ test('from the Yard on the 2x plan a torch reaches Marius Station by Jupiter and
     assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
     assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
     assert.ok(game.ship.radiators, 'the autopilot deployed the radiators');
+});
+
+test('a torch parks clear of every station zone about the body it orbits', async (t) => {
+    /** @type {[string, string][]} */
+    const cases = [
+        ['Vesta, past Olbers Depot', 'Vesta'],
+        ['Ceres, past Piazzi Port', 'Ceres'],
+        ['Ganymede, past Marius Station', 'Ganymede'],
+        ['Titan, past Huygens Landing', 'Titan'],
+    ];
+    for (const [name, body] of cases) {
+        await t.test(name, () => {
+            const game = undocked('torch');
+            const ref = {kind: /** @type {const} */ ('body'), index: game.bodies.findIndex((b) => b.name === body)};
+            game.target = ref;
+            const parking = arrivalFor(game, ref, game.autopilot.accel).standoff;
+            assert.ok(parking > game.bodies[ref.index].radius + NO_BURN_RANGE, `${parking} m`);
+            for (const station of STATIONS.filter((s) => s.host === body)) {
+                assert.ok(Math.abs(parking - station.radius) >= NO_BURN_EDGE, `${parking} m against ${station.name}`);
+            }
+        });
+    }
 });

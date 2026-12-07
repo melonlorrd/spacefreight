@@ -369,7 +369,7 @@ Measured, the last leg on RCS from the edge point (from either side), and cleari
 | Closing on Huygens Landing  | 16 h        | 19–20 t |
 | Closing on Tombaugh Outpost | 18 h        | 16 t    |
 
-Orbit capture: the torch's parking orbit is 1,050 km above the surface (or 1.25 radii, if that is higher), so capture and the orbit itself stay outside the zone. The torch cannot land on a planet or a large moon: the drive would have to burn all the way down. A new torch placed on a parking orbit (in tests) is put 1,100 km up, above its zone.
+Orbit capture: the torch's parking orbit is 1,050 km above the surface (or 1.25 radii, if that is higher), so capture and the orbit itself stay outside the zone. Where that comes within 1,050 km of a station's orbit about the same body, it parks 1,050 km above the station's orbit instead: at Vesta, Ceres, Ganymede and Titan. Measured before, the descent into Vesta's orbit met Olbers Depot's zone and spent 47 t of RCS. The torch cannot land on a planet or a large moon: the drive would have to burn all the way down. A new torch placed on a parking orbit (in tests) is put 1,100 km up, above its zone.
 
 Landing: the autoland flies on RCS alone inside the zone, and waits to touch down until the ship stands within 5° of the local slope: a long hull swings its feet across the ground as it turns. The torch lands only on bodies circling the Sun whose surface pulls with under half its RCS acceleration: rocks and small asteroids such as Eros, not Ceres or Vesta. It does not land on moons at all: measured, a round trip from Hall Dock to Phobos's surface and back costs about 80 t of RCS, more than the torch carries. Elsewhere the autoland declines with the reason, and the contract board offers the torch no such surface work.
 

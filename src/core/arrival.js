@@ -8,6 +8,7 @@ import {rotate, rotateInverse} from './math/quat.js';
 import {driveAcceleration, edgeDistance, edgeHost, NO_BURN_EDGE} from './noburn.js';
 import {rcsAcceleration} from './ship.js';
 import {weakWell} from './spiral.js';
+import {STATIONS} from './stations.js';
 import {targetMu, targetRadius, targetTrack} from './targets.js';
 import {WARP_LEVELS} from './time.js';
 import {KM} from './units.js';
@@ -129,8 +130,13 @@ function arrivalShape(game, ref, accel) {
         return hold(STATION_STANDOFF, 0);
     }
     const air = ref.kind === 'body' ? (game.bodies[ref.index].look.atmosphere?.height ?? 0) : 0;
-    // The torch parks above its no-burn zone, so capture and the orbit never need the drive inside it.
-    const parking = Math.max(PARKING * radius + air, lethalExhaust(game.ship.classId) ? radius + NO_BURN_EDGE : 0);
+    // The torch parks above its no-burn zone, so capture and the orbit never need the drive inside it, and clear of any
+    // station's zone on its orbit about the same body (Olbers Depot circles Vesta 1,500 km out).
+    const usual = PARKING * radius + air;
+    const parking =
+        lethalExhaust(game.ship.classId) && ref.kind === 'body'
+            ? torchParking(game, ref.index, Math.max(usual, radius + NO_BURN_EDGE))
+            : usual;
     const reach = influence(game, ref);
     if (reach < ORBIT_ROOM * parking || Math.sqrt(mu / parking) < ORBIT_SPEED) {
         // A small moon: its L1 or L2 point, where its pull, the planet's tide and the turning balance.
@@ -162,6 +168,23 @@ function arrivalShape(game, ref, accel) {
         radius,
         air,
     };
+}
+
+/**
+ * A torch's parking radius about a body: the lowest given, raised to an edge distance above any station circling the
+ * body within an edge distance of it, so the station's zone never locks the drive on the way in or in orbit.
+ * @param {Game} game
+ * @param {number} body
+ * @param {number} lowest m
+ */
+function torchParking(game, body, lowest) {
+    let parking = lowest;
+    for (const station of STATIONS) {
+        if (station.placement === 'orbit' && station.host === game.bodies[body].name && Math.abs(station.radius - parking) < NO_BURN_EDGE) {
+            parking = station.radius + NO_BURN_EDGE;
+        }
+    }
+    return parking;
 }
 
 /**
