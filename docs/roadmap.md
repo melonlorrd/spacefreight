@@ -156,6 +156,16 @@ Everything left open after M9.
     - tests: a fleet ship sent on a contract completes it and is paid, or fails it, on schedule; berth fees are charged; a save round-trips a fleet; version 5 saves migrate
     - Safari shows the fleet screen, a switch between ships, and a hauler spiral, with no errors
 
+## M11: Smooth, enclosed, varied (done)
+
+- Performance: no frame stalls on the week's contract offers (drafted over frames, sites ranked once, one system's ephemeris per track sample); the cockpit's shading costs a fraction of what it did.
+- The cockpit: a closed cabin with equipment racks, overhead panels and the hatch aft; exposed for the cabin; the head turns all the way round.
+- The chase camera never passes inside a station.
+- Stations built to their own designs ([world.md](world.md#stations)).
+- Three nuclear classes: thermal clipper, gas-core runner, pulse freighter ([ships.md](ships.md)).
+- The autopilot refuses a timed plan the ship cannot afford instead of flying it into the ground.
+- CI only builds and deploys; `check` runs locally.
+
 ## Open questions
 
 None.
