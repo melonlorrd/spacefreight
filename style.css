@@ -44,7 +44,6 @@ canvas {
 
 #hud {
     cursor: grab;
-    touch-action: none;
 }
 
 #hud:active {

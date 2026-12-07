@@ -285,16 +285,6 @@ Every element has its own zone, and no two overlap.
 
 The panels become green-on-black console displays along the bottom, up to four a row, each row as tall as its tallest display.
 
-### Touch
-
-With touch controls on screen, the HUD keeps clear of them:
-
-- the readouts start below the button bar
-- the columns end above the stick and the pad
-- the corner hint is hidden
-
-On short screens the controls shrink.
-
 ## Performance budget
 
 - Target: 60 fps at native resolution on an Apple Silicon Mac in Safari.

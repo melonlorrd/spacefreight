@@ -84,7 +84,7 @@ Press H at any time for every control.
 | V · M · H · P           | Cockpit view · nav map · controls · pause                                |
 | Mouse                   | Drag to look around, scroll to zoom                                      |
 
-A gamepad works, and on touch screens an on-screen stick and buttons appear. The keys keep clear of the browser's own: no function keys, Esc or Ctrl.
+It is made for a desktop: keyboard and mouse, and a gamepad works. The keys keep clear of the browser's own: no function keys, Esc or Ctrl.
 
 ## Run it yourself
 

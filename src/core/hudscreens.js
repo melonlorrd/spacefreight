@@ -127,7 +127,7 @@ export function screenOf(game) {
     if (game.overlay === 'help') {
         return {
             title: 'CONTROLS',
-            subtitle: 'Keyboard; a gamepad and touch work too',
+            subtitle: 'Keyboard and mouse; a gamepad works too',
             rows: [
                 ...CONTROLS.flatMap(([section, keys]) => [
                     {section: /** @type {string} */ (section)},

@@ -8,8 +8,6 @@
 const DRAG_SPEED = 0.005;
 /** Zoom factor per wheel pixel. */
 const WHEEL_ZOOM = 1.0015;
-/** Wheel pixels per pixel of pinch. */
-const PINCH_ZOOM = 3;
 
 /**
  * Starts listening on the window and the canvas. read() returns this frame's controls and clears one-shot presses.
@@ -41,13 +39,9 @@ export function createInput(surface) {
     });
     window.addEventListener('keyup', (event) => held.delete(event.code));
     window.addEventListener('blur', () => held.clear());
-    /** Fingers or the mouse on the surface: one drags the camera, two pinch to zoom. */
+    /** The mouse on the surface drags the camera. */
     /** @type {Map<number, {x: number, y: number}>} */
     const pointers = new Map();
-    const spread = () => {
-        const [a, b] = [...pointers.values()];
-        return Math.hypot(a.x - b.x, a.y - b.y);
-    };
     surface.addEventListener('pointerdown', (event) => {
         pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
         surface.setPointerCapture(event.pointerId);
@@ -63,13 +57,6 @@ export function createInput(surface) {
     surface.addEventListener('pointermove', (event) => {
         const last = pointers.get(event.pointerId);
         if (!last) {
-            return;
-        }
-        if (pointers.size === 2) {
-            const before = spread();
-            last.x = event.clientX;
-            last.y = event.clientY;
-            wheel += (before - spread()) * PINCH_ZOOM;
             return;
         }
         dragX += event.clientX - last.x;

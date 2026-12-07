@@ -89,7 +89,7 @@ sequenceDiagram
 | `platform/gpu.js`, `platform/frame.js`                     | WebGPU setup and shader diagnostics; the animation loop                                                                                             |
 | `platform/storage.js`                                      | The save in `localStorage`, every access guarded                                                                                                    |
 | `platform/audio.js`                                        | Synthesised ship sound with Web Audio, woken by the first key or click                                                                              |
-| `input.js`, `touch.js`                                     | Keyboard, mouse, gamepad and pinch to controls; on-screen touch controls that send key presses                                                      |
+| `input.js`                                                 | Keyboard, mouse and gamepad to controls                                                                                                             |
 
 Modules are added when a milestone needs them ([roadmap.md](roadmap.md)), not ahead of time.
 
@@ -134,7 +134,7 @@ Budgets, measured in Node for the core and in Safari for the GPU, at 75% render 
 - Any frame rate: everything steps by real elapsed time, capped at 0.1 s a frame. The ship is integrated by the step the clock actually takes, so it never drifts from the ephemeris. A test flies 200 s at 30 Hz and at 144 Hz and needs the two to agree within 5 cm.
 - Any screen:
     - the canvas follows the window and the device pixel ratio (capped at 2) every frame
-    - the HUD reflows: two columns, one on narrow screens, around touch controls, or as the cockpit console
+    - the HUD reflows: two columns, one on narrow screens, or as the cockpit console
 
 ## Deployment
 

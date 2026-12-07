@@ -71,7 +71,7 @@ test('the flyby finds the periapsis that turns v∞,in onto v∞,out, and costs 
                 assert.ok(Math.abs(pass.deltaV - burn) < 1e-6);
             } else {
                 assert.equal(pass.rp, floor);
-                const rest = 2 * /** @type {number} */ (b) * Math.sin(/** @type {number} */ ((angle) - most) / 2);
+                const rest = 2 * /** @type {number} */ (b) * Math.sin(/** @type {number} */ (angle - most) / 2);
                 assert.ok(Math.abs(pass.deltaV - (burn + rest)) < 1e-6);
             }
             assert.equal(pass.deltaV < 1e-6, free);

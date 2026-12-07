@@ -52,9 +52,8 @@ const PILL_WIDTH = 560;
  * @param {Hud} hud
  * @param {number} width
  * @param {number} height
- * @param {{top: number, bottom: number}} [inset] space taken by on-screen controls, kept clear
  */
-export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
+export function drawHud(ctx, hud, width, height) {
     ctx.clearRect(0, 0, width, height);
     ctx.textBaseline = 'alphabetic';
     drawPaths(ctx, hud);
@@ -63,9 +62,8 @@ export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
         ctx.fillStyle = 'rgba(2, 4, 6, 0.45)';
         ctx.fillRect(0, 0, width, height);
     }
-    const touch = inset.bottom > 0;
-    const top = Math.max(EDGE, inset.top + 8);
-    const bottom = height - Math.max(EDGE, inset.bottom + 8) - (touch ? 0 : 18);
+    const top = EDGE;
+    const bottom = height - EDGE - 18;
     /** @type {Rect[]} */
     const taken = [];
     taken.push(...drawStatus(ctx, hud, width, top));
@@ -88,12 +86,10 @@ export function drawHud(ctx, hud, width, height, inset = {top: 0, bottom: 0}) {
         taken.push(drawBanner(ctx, hud.banner, width, height));
     }
     drawMarkers(ctx, hud.markers, taken, width);
-    if (!touch) {
-        ctx.font = LABEL_FONT;
-        ctx.fillStyle = FLIGHT.faint;
-        ctx.textAlign = 'right';
-        ctx.fillText('H  CONTROLS', width - EDGE, height - EDGE);
-    }
+    ctx.font = LABEL_FONT;
+    ctx.fillStyle = FLIGHT.faint;
+    ctx.textAlign = 'right';
+    ctx.fillText('H  CONTROLS', width - EDGE, height - EDGE);
     if (hud.alert) {
         ctx.strokeStyle = 'rgba(246, 98, 78, 0.55)';
         ctx.lineWidth = 2;

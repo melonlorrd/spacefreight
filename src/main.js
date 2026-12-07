@@ -9,12 +9,8 @@ import {createAudio} from './platform/audio.js';
 import {startLoop} from './platform/frame.js';
 import {openGpu, reportShader} from './platform/gpu.js';
 import {loadSave, storeSave} from './platform/storage.js';
-import {createTouchControls} from './touch.js';
 import {drawHud} from './ui/hud.js';
 import {createRenderer} from './ui/renderer.js';
-
-/** Screen space kept clear for on-screen controls, CSS px: none without touch controls. */
-const NO_INSET = {top: 0, bottom: 0};
 
 /** Autosave at least this often, real seconds. */
 const AUTOSAVE_INTERVAL = 600;
@@ -68,7 +64,6 @@ try {
     const audio = createAudio();
     const heard = {alarmCount: 0};
     const input = createInput(overlay);
-    const touchInset = createTouchControls();
     // Canvas text uses a web font only once it has loaded; until then the fallback monospace draws.
     for (const weight of [400, 500, 600]) {
         document.fonts.load(`${weight} 12px "JetBrains Mono"`).catch((error) => console.error('Font failed to load:', error));
@@ -133,7 +128,7 @@ try {
         scale = adaptScale(scale, dt);
         renderer.render(game, pixels, scale, seconds, dt);
         hud.setTransform(ratio, 0, 0, ratio, 0, 0);
-        drawHud(hud, buildHud(game), width, height, touchInset?.() ?? NO_INSET);
+        drawHud(hud, buildHud(game), width, height);
     };
     const exposeForDevelopment = () => {
         if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
