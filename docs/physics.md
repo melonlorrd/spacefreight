@@ -145,13 +145,14 @@ I·ω̇ + ω × (I·ω) = τ
 - Fusion fuel: each kilogram of reaction mass expelled carries ½·v_e², fed by fusion at the fuel's energy reaching the jet. With no fuel the drive gives no thrust.
     - The torch burns D-He3 at 3.53e14 J/kg (18.35 MeV per 5 amu), every product charged. At 5,000 km/s, ½·v_e² = 1.25e13 J/kg, so the fuel is about 3.5% of the reaction mass.
     - The freighter burns deuterium alone, at 5.81e13 J/kg reaching the jet (below). At 300 km/s, ½·v_e² = 4.5e10 J/kg, so the fuel is about 0.08% of the reaction mass.
+- Bend: every drive throttles smoothly from full thrust down to nothing. Real engines have a floor: deep-throttling landing engines reach about 10% (the Apollo descent engine), most far less deep, and a reactor's power and flow cannot drop far. The error matters only where a drive must give less than its floor for long, chiefly hovering on the drive over a large asteroid, where a tug needs 3% of its thrust against Ceres's pull. Floors of 10% to 30%, with the drive pulsing below them and the autoland reworked around that, were built and measured: across the landing matrix they landed 77 to 79 times where full throttling lands 88, and crashed 11 to 15 times against 3, so the bend stays.
 - Drive figures per class are in [ships.md](ships.md).
 
 ### The fusion torch
 
 At v_e = 5,000 km/s (1.7% of c), a 400 t ship at 0.3 g has F ≈ 1.18 MN and P_jet ≈ 2.9 TW.
 
-Bend: a real reactor this powerful would need radiators of square kilometres to reject even 1% losses. The game assumes a magnetic nozzle that carries almost all losses out with the exhaust. Only a fraction f_w = 1e-6 of jet power reaches the hull as waste heat, about 3 MW in this example. This keeps heat a resource the player manages rather than an impossibility. It is the game's one deliberate engineering fiction.
+Bend: a real reactor this powerful would need radiators of square kilometres to reject even 1% losses. The game assumes a magnetic nozzle that carries almost all losses out with the exhaust. Only a fraction f_w = 1e-6 of jet power reaches the hull as waste heat, about 3 MW in this example. This keeps heat a resource the player manages rather than an impossibility. It is the game's main deliberate engineering fiction; the other is the drives' throttling all the way down (see Propulsion).
 
 ### Nuclear thermal
 

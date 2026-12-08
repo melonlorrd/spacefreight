@@ -187,6 +187,8 @@ function integrateRelative(bodies, states, ship, c, t, dt, push = [0, 0, 0]) {
     const frameAxes = states.map((s) => s.axes);
     const scratch = createStates(bodies);
     const direction = rotate([0, 0, 0], ship.attitude, [0, 0, 1]);
+    // Bend: a drive throttles smoothly down to nothing; real engines have a floor of 10% or more (docs/physics.md,
+    // Propulsion). It matters only for long pushes under the floor, such as hovering on the drive over Ceres.
     const thrust = availableThrust(ship) * ship.throttle;
     // Everything but reaction mass stays aboard; fusion fuel is under 4% of it and is drawn down after the step.
     const dryMass = ship.dryMass + ship.fusionFuel + ship.rcsGas + ship.cargoMass + ship.towMass;
