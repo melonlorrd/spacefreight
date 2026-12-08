@@ -85,11 +85,16 @@ export function drawHud(ctx, hud, width, height) {
     if (hud.banner) {
         taken.push(drawBanner(ctx, hud.banner, width, height));
     }
+    // The corner hint is placed first, so a marker's label keeps clear of it as of every panel.
+    ctx.font = LABEL_FONT;
+    const hint = 'H  CONTROLS';
+    const hintWidth = ctx.measureText(hint).width;
+    taken.push({x: width - EDGE - hintWidth, y: height - EDGE - 14, w: hintWidth, h: 18});
     drawMarkers(ctx, hud.markers, taken, width);
     ctx.font = LABEL_FONT;
     ctx.fillStyle = FLIGHT.faint;
     ctx.textAlign = 'right';
-    ctx.fillText('H  CONTROLS', width - EDGE, height - EDGE);
+    ctx.fillText(hint, width - EDGE, height - EDGE);
     if (hud.alert) {
         ctx.strokeStyle = 'rgba(246, 98, 78, 0.55)';
         ctx.lineWidth = 2;
