@@ -373,6 +373,11 @@ function draftOffer(game, states, client, sites) {
         ? offer.deadline
         : game.time + Math.max((offer.rush ? RUSH_MIN_DAYS : MIN_DAYS) * SECONDS_PER_DAY, (offer.rush ? RUSH_SLACK : SLACK) * basis.time);
     const pay = Math.round(offer.pay + COST_MARGIN * basis.cost + 1.6 * value);
+    // Only work that pays this ship for running the voyage: a torch at Earth was offered surveys paying 1.2M cr that
+    // cost it 3M to 6M in helium-3.
+    if (pay < voyageCost(game.ship, trip, offer.client)) {
+        return null;
+    }
     return game.time + trip.time <= deadline ? {...offer, deadline, pay} : null;
 }
 

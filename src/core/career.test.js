@@ -21,9 +21,13 @@ import {makeWreck, wreckState} from './wrecks.js';
 
 const FRAME = 1 / 60;
 
-/** A career at Earth with its ship docked at Tsiolkovsky Yard. */
-function docked() {
+/**
+ * A career at Earth with its ship docked at Tsiolkovsky Yard: a torch, unless another class is given.
+ * @param {import('../types.js').ShipClassId} [shipClass]
+ */
+function docked(shipClass = 'torch') {
     const game = createGame();
+    game.shipClass = shipClass;
     stepGame(game, noControls({start: 'earth'}), FRAME);
     stepGame(game, noControls(), FRAME);
     return game;
@@ -39,8 +43,7 @@ function press(game, controls) {
 }
 
 test('offers arrive after light-time and can be accepted', () => {
-    const game = docked();
-    assert.ok(game.career.offers.length >= STATIONS.length, 'every station posts offers');
+    const game = docked('freighter');
     const far = game.career.offers.filter((o) => o.arrives > game.time);
     assert.ok(far.length > 0, 'offers from the outer stations are still on their way');
     const heard = game.career.offers.filter((o) => o.arrives <= game.time).length;

@@ -5,7 +5,7 @@ You are an independent pilot under contract to an original mining outfit, the Ke
 ## Money and the lease
 
 - Money is counted in integer credits (cr), never floats.
-- A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship.
+- A new pilot starts docked at the home station with 1,000,000 cr and a 25,000,000 cr lease debt on the company ship. The ship is the fusion freighter unless another class is chosen on the start screen (C): it is offered ordinary work it flies at a profit, where the torch's helium-3 costs more than most jobs pay.
 - A lease payment of 600,000 cr falls due every 30 days on the game calendar. A missed payment adds a 5% late fee to the debt and costs 20 points.
 - Any credits can go toward the debt from a station's market screen (6). When the debt is paid off, the ship is yours, and the shipyard at Tsiolkovsky Yard sells every class: tug 15,000,000 cr, fusion freighter 90,000,000 cr, torch 250,000,000 cr, thermal clipper 35,000,000 cr and pulse freighter 150,000,000 cr ([ships.md](ships.md)). Owned torches bought before the price rose keep their place in the fleet as they are.
 
@@ -40,7 +40,7 @@ Below the offers, WINDOWS lists for the ship flown now, from the body it is at, 
 - Fit to the ship: the board offers only what the ship flown now (or, for a fleet ship, the one it is offered to) can do.
     - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g, plus 1.5 days a leg for clearing and closing the no-burn zones at each end on RCS, and no surface job on a moon or where the ground pulls harder than its RCS can hold; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
     - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, its time, with the work at the site, at most 90% of the life support, and its load fits the hold.
-    - A ship is offered a job only if it fits (as below, and with the load in its hold) and its own voyage meets the deadline. A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
+    - A ship is offered a job only if it fits (as below, and with the load in its hold), its own voyage meets the deadline, and the pay covers its own running cost for the voyage (`voyageCost`). Pay is set on the cheapest class (the fastest for a rush), so a dearer ship is offered only what still pays it: the torch, whose helium-3 is five times dearer away from the gas giants, sees few ordinary jobs, and rush work. A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
     - An extraction is judged on the rock's own make-up ([Mining](#mining)): the regolith it needs is the load over the ore's share in that rock's class, at an average grade. It fits only if that is at most three quarters of the rig's life (about 2,000 t), and the digging time counts from it. Before, every rock was taken to hold 30% of whatever was wanted, and half the extractions needed more regolith than a rig lasts: four kilograms of PGM from rock with half a part per million of it is 8,000 t.
     - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
 

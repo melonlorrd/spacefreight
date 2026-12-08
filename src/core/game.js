@@ -85,7 +85,7 @@ export function createGame({time = secondsSinceJ2000(START_DATE), seed = 2210} =
         warpIndex: 0,
         paused: false,
         started: false,
-        shipClass: 'torch',
+        shipClass: 'freighter',
         ship,
         career: createCareer('earth', time),
         camera: createRig(),

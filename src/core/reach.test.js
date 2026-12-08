@@ -5,6 +5,7 @@ import {noControls} from '../testing.js';
 import {postOffers} from './contracts.js';
 import {createStates, updateStates} from './ephemeris.js';
 import {createGame, stepGame} from './game.js';
+import {voyageCost} from './market.js';
 import {voyage} from './reach.js';
 
 /**
@@ -52,9 +53,13 @@ test('every offer fits the ship flown: propellant, life support and a deadline i
     }
 });
 
-test('the torch is offered plenty at both homes; a tug at Mars gets local work on Phobos and Deimos', () => {
+test('the freighter is offered plenty at both homes, the torch only what pays its fuel; a tug at Mars gets local work', () => {
     for (const home of /** @type {const} */ (['earth', 'mars'])) {
-        assert.ok(boardFor(home, 'torch').career.offers.length >= 6, `torch at ${home}`);
+        assert.ok(boardFor(home, 'freighter').career.offers.length >= 4, `freighter at ${home}`);
+        const torch = boardFor(home, 'torch');
+        for (const o of torch.career.offers) {
+            assert.ok(o.pay >= voyageCost(torch.ship, voyage(torch, torch.ship, o), o.client), `torch at ${home}: ${o.kind} pays ${o.pay}`);
+        }
     }
     const tug = boardFor('mars', 'tug').career.offers;
     assert.ok(tug.length >= 1, 'tug at Mars');

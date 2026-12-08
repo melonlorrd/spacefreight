@@ -18,6 +18,7 @@ const FRAME = 1 / 60;
  */
 function withFleet(pick) {
     const game = createGame();
+    game.shipClass = 'torch';
     stepGame(game, noControls({start: 'earth'}), FRAME);
     game.career.debt = 0;
     game.career.credits = 400_000_000;

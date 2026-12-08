@@ -10,6 +10,7 @@ import {AU} from './units.js';
 /** A career with the ship out in the Belt, far from any station, coasting. */
 function outInTheBelt() {
     const game = createGame();
+    game.shipClass = 'torch';
     stepGame(game, noControls({start: 'earth'}), 1 / 60);
     game.overlay = null;
     game.ship.docked = null;
@@ -155,6 +156,7 @@ test('no raiders while exploring, or near a station', () => {
     }
     assert.equal(exploring.combat.raider, null);
     const docked = createGame();
+    docked.shipClass = 'torch';
     stepGame(docked, noControls({start: 'earth'}), 1 / 60);
     docked.ship.docked = null;
     for (let day = 0; day < 200; day++) {
