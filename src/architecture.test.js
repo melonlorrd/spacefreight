@@ -31,6 +31,17 @@ function stripComments(code) {
 }
 
 /**
+ * Code with the text of its string literals taken out, so words in messages (a launch "window") are not taken for
+ * globals; a template literal keeps its \${…} expressions, which are code.
+ * @param {string} code
+ */
+function stripStrings(code) {
+    return code
+        .replace(/`(?:\\.|\$\{[^}]*\}|[^`\\])*`/g, (t) => [...t.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]).join(';'))
+        .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, "''");
+}
+
+/**
  * @param {{path: string, code: string}[]} files
  * @param {RegExp} pattern
  * @param {string} rule
@@ -46,7 +57,7 @@ test('core imports nothing from ui or platform', () => {
 
 test('core uses no browser globals, clock or Math.random', () => {
     assertNone(
-        layer('core/'),
+        layer('core/').map((f) => ({...f, code: stripStrings(f.code)})),
         /(?<![.\w])(window|document|navigator|localStorage|sessionStorage|fetch|requestAnimationFrame|performance)\b(?!\s*:)|Date\.now|new Date\(|Math\.random/,
         'core must take time, randomness and the outside world as parameters',
     );
