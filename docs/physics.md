@@ -474,7 +474,7 @@ Near a small body this frame is relative to the body's centre, and its own gravi
     - Measured, every class against every named small body, a 1 km rubble pile and a tumbler, from a hover 5 km up (still against the body's centre) and from a circular orbit at 1.3 radii: of the pairs it may land on, all land but those below (88 of the landings, against 85 before these last changes). Tests fly ten of these.
     - Known limits:
         - from orbit over Hektor, a contact binary, the drive-flown ships end over its waist, where the height measured along the line from the centre reaches a lobe far off rather than the ground nearest; every rule judged on height misleads there, and they give up out of reach. From a hover they land, and the torch lands from both.
-        - the tug's 3 t of RCS, a hundredth of its mass, is spent over Eros's long tip, which slopes 50° against the line from its centre, before it nears the ground; its drive is far too strong to throttle down to Eros's pull. From orbit it lands.
+        - the tug's 3 t of RCS, a hundredth of its mass, is spent over Eros's long tip, which slopes 50° against the line from its centre, before it nears the ground: the gentle RCS law flies it there, and handing the landing to its drive instead toppled it on the steep ground. From orbit it lands.
         - long hulls topple on steep ground in two cases: the fusion freighter on Phobos from a hover (17°), and the pulse freighter on Psyche from a hover (18°); and the tug from orbit about Chiron touches down at 16°, past the 15° limit.
 - Micro-g: escape velocity from a 1 km rock is about half a metre per second, so a careless push leaves for good.
 
