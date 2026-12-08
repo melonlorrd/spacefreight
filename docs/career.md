@@ -41,6 +41,7 @@ Below the offers, WINDOWS lists for the ship flown now, from the body it is at, 
     - Each job's legs are estimated for the class (`core/reach.js`): the torch's flip-and-burn at 0.3 g, plus 1.5 days a leg for clearing and closing the no-burn zones at each end on RCS, and no surface job on a moon or where the ground pulls harder than its RCS can hold; the tug's Lambert arcs about the Sun, the quickest nearly as cheap as the cheapest, with the Oberth benefit from a planet's parking orbit, and Hohmann inside a planet's system; the freighter's timed plans at its own acceleration, with Edelbaum spirals deep in a well.
     - Propellant is tracked leg by leg, with the cargo aboard on the way home. A job fits when it uses at most 80% of the reaction mass, its time, with the work at the site, at most 90% of the life support, and its load fits the hold.
     - A ship is offered a job only if it fits (as below, and with the load in its hold) and its own voyage meets the deadline. A rescue's or tow's deadline is fixed; only a ship that makes it is asked.
+    - An extraction is judged on the rock's own make-up ([Mining](#mining)): the regolith it needs is the load over the ore's share in that rock's class, at an average grade. It fits only if that is at most three quarters of the rig's life (about 2,000 t), and the digging time counts from it. Before, every rock was taken to hold 30% of whatever was wanted, and half the extractions needed more regolith than a rig lasts: four kilograms of PGM from rock with half a part per million of it is 8,000 t.
     - A draft that does not fit is redrawn, up to 24 times a slot. A board with nothing says so: a tug at Earth reaches no rock in its 90 days.
 
 ## Economy
@@ -54,7 +55,7 @@ Below the offers, WINDOWS lists for the ship flown now, from the body it is at, 
 - Location factors: each station multiplies the base prices by its own factors ([world.md](world.md)). Water is worth 3x at Tsiolkovsky Yard (lifting it from Earth is costly) and 0.5x to 0.6x in the Belt and outer system. PGM is highest at Earth.
 - Market drift: each day every price takes a seeded random step of up to 2%, held between 0.7x and 1.4x.
 - Gluts: selling depresses the price as 1 / (1 + tonnes / 500), and the glut recovers 3% a day.
-- Refuelling (2) tops up everything, and rearms ([combat.md](combat.md)):
+- Refuelling (2) tops up everything, and rearms ([combat.md](combat.md)). If the credits fall short, it buys the same share of everything that they cover, and says how much; before, it bought nothing, and a pilot with 1,000,000 cr against a 3,000,000 cr bill was stranded at the dock.
     - reaction mass at 0.4 cr/kg (methalox), 1 cr/kg (liquid hydrogen), 0.12 cr/kg (water) or 1.2 cr/kg (pulse units), times the station's fuel factor
     - fusion fuel: helium-3 at 200 cr/kg, times its helium factor: 0.5 at the gas-giant stations, which skim it from the planet's air, and about five times that (2.4 to 2.8) everywhere else; deuterium at 20 cr/kg, times the fuel factor
     - RCS bipropellant at 10 cr/kg
@@ -93,9 +94,9 @@ Below the offers, WINDOWS lists for the ship flown now, from the body it is at, 
 
 4. Extraction (/ again starts and stops the drill).
     - The rig digs 60 t of regolith an hour, slowed by up to 60% in metal-rich rock and by wear.
-    - The processor keeps PGM, then nickel-iron, then water, up to the hold's free space, times the site's grade. Silicate waste is ejected as tailings.
+    - The processor keeps PGM, then nickel-iron, then water, up to the hold's free space, times the site's grade. While held extraction contracts still want ore, it keeps only that ore. Silicate waste and everything not kept are ejected as tailings. Before, a water job on a stony rock filled the hold with nickel-iron, which comes twenty times faster.
     - The rig adds 4 MW of waste heat and wears out after about 2,000 t (repairable).
-    - The drill stops when the hold is full, the rig is worn out, or the ship is no longer anchored.
+    - The drill stops when the hold is full, the rig is worn out (under 5% condition: it slows as it wears and would otherwise never quite stop), or the ship is no longer anchored.
 5. Leave. Cargo is mass: the hold's contents lower the Δv.
 
 ## Fleet

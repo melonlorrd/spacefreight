@@ -25,11 +25,16 @@ export const COMPOSITION = {
 };
 
 /** Raw regolith a standard rig excavates, kg/s (60 t/h), slowed by metal: Ni-Fe is far harder to cut than ice. */
-const DIG_RATE = 60_000 / 3600;
+export const DIG_RATE = 60_000 / 3600;
+/** The products by value per kilogram: the processor's order when no contract wants one. */
+export const BY_VALUE = /** @type {Ore[]} */ (['pgm', 'nickel-iron', 'water']);
+/** Below this condition the rig is worn out and the drill stops (it slows as it wears and never quite reaches 0). */
+export const RIG_WORN = 0.05;
 /** Waste heat of a working rig and processor, W. */
 export const RIG_HEAT = 4e6;
 /** Rig condition lost per kilogram of regolith dug: a rig lasts about 2,000 t between overhauls. */
 const RIG_WEAR = 1 / 2e6;
+export const RIG_LIFE = 1 / RIG_WEAR;
 /** Time a spectrometer pass takes in range, s, and its range in body radii. */
 export const SURVEY_TIME = 3600;
 export const SURVEY_RANGE = 30;
@@ -56,22 +61,23 @@ export function siteGrade(body, local) {
 }
 
 /**
- * Digs for dt seconds: excavates regolith, keeps the products up to the hold's free space, wears the rig.
- * Returns the kilograms of each product won.
+ * Digs for dt seconds: excavates regolith, keeps the products given, in that order, up to the hold's free space, and
+ * wears the rig. The rest go to tailings. Returns the kilograms of each product won.
  * @param {Ship} ship
  * @param {BodyDef} body
  * @param {number} grade
  * @param {number} dt
+ * @param {Ore[]} [order] which products to keep; by default all, by value
  * @returns {Record<Ore, number>}
  */
-export function dig(ship, body, grade, dt) {
+export function dig(ship, body, grade, dt, order = BY_VALUE) {
     const fractions = compositionOf(body);
     const rate = DIG_RATE * ship.kit.drill * (1 - 0.6 * fractions['nickel-iron']) * ship.condition.rig;
     const raw = rate * dt;
     /** @type {Record<Ore, number>} */
     const won = {water: 0, 'nickel-iron': 0, pgm: 0};
     let space = Math.max(0, ship.kit.cargoCapacity - ship.cargoMass);
-    for (const ore of /** @type {Ore[]} */ (['pgm', 'nickel-iron', 'water'])) {
+    for (const ore of order) {
         const amount = Math.min(space, raw * fractions[ore] * grade);
         won[ore] = amount;
         ship.cargo[ore] += amount;

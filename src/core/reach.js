@@ -5,6 +5,7 @@ import {chartedBody} from './asteroids.js';
 import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {lambert} from './lambert.js';
 import {cannotLand} from './landing.js';
+import {compositionOf, DIG_RATE, RIG_LIFE} from './mining.js';
 import {allCharted} from './populations.js';
 import {WEAK_PULL} from './spiral.js';
 import {STATIONS, stationState, stationTrack} from './stations.js';
@@ -33,9 +34,8 @@ const PROPELLANT_SHARE = 0.8;
 const LIFE_SHARE = 0.9;
 /** A survey's sample and a rescue's or tow's work at the site, s. */
 const SITE_WORK = SECONDS_PER_DAY / 4;
-/** The drill's raw rate, kg/s, and the share of it that ends up as ore. */
-const DIG_RATE = 60_000 / 3600;
-const ORE_SHARE = 0.3;
+/** An extraction may need at most this share of the rig's life in regolith. */
+const RIG_SHARE = 0.75;
 const MU_SUN = 1.32712440041e20;
 /** A weak drive holds this many Hill radii along a small moon's orbit (as core/arrival.js). */
 const ALONG_HILLS = 3;
@@ -76,7 +76,8 @@ export function voyage(game, ship, job) {
         time += seconds;
         legs.push(seconds);
     }
-    const work = job.kind === 'extract' && job.ore !== 'pgm' ? job.mass / (DIG_RATE * ship.kit.drill * ORE_SHARE) : SITE_WORK;
+    const dig = job.kind === 'extract' ? extraction(game, ship, job) : null;
+    const work = dig ? dig.seconds : SITE_WORK;
     time += work;
     const propellant = ship.kit.reactionCapacity - reaction;
     const fits =
@@ -84,6 +85,7 @@ export function voyage(game, ship, job) {
         time <= LIFE_SHARE * cls.lifeSupportDays * SECONDS_PER_DAY &&
         !tooFastMoon(game, ship, job.body) &&
         !tooStrongToLand(game, ship, job) &&
+        (!dig || dig.regolith <= RIG_SHARE * RIG_LIFE) &&
         (job.kind === 'tow' || job.ore === 'pgm' || cargo <= ship.kit.cargoCapacity);
     return {time, propellant, fits, legs, work};
 }
@@ -186,8 +188,7 @@ function tooStrongToLand(game, ship, job) {
     if ((job.kind !== 'survey' && job.kind !== 'extract') || !job.body) {
         return false;
     }
-    const named = game.bodies.find((b) => b.name === job.body);
-    const body = named ?? chartedBody(allCharted()[chartedIndex(job.body)]);
+    const body = jobBody(game, job.body);
     const cls = SHIP_CLASSES[ship.classId];
     const mass = ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas;
     // Judged full: tanks topped up for the RCS, a full hold for the lift-off after mining.
@@ -392,4 +393,28 @@ function placeAt(game, position, velocity, track) {
  */
 function planetTrack(game, index) {
     return targetTrack(game, {kind: 'body', index});
+}
+
+/**
+ * What an extraction takes, judged on the rock's own make-up (docs/career.md, Contracts): the regolith to dig for the
+ * load at an average grade, kg, and the time to dig it, s. Infinite regolith where the rock holds none of the ore.
+ * @param {Game} game
+ * @param {Ship} ship
+ * @param {Pick<Contract, 'body' | 'ore' | 'mass'>} job
+ */
+function extraction(game, ship, job) {
+    const fractions = compositionOf(jobBody(game, /** @type {string} */ (job.body)));
+    const share = fractions[/** @type {import('../types.js').Ore} */ (job.ore)];
+    const regolith = share > 0 ? job.mass / share : Infinity;
+    const rate = DIG_RATE * ship.kit.drill * (1 - 0.6 * fractions['nickel-iron']);
+    return {regolith, seconds: regolith / rate};
+}
+
+/**
+ * A job's body by name: one of the game's, or a charted one not yet loaded.
+ * @param {Game} game
+ * @param {string} name
+ */
+function jobBody(game, name) {
+    return game.bodies.find((b) => b.name === name) ?? chartedBody(allCharted()[chartedIndex(name)]);
 }

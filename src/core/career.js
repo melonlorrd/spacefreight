@@ -9,7 +9,7 @@ import {stepGuide} from './guide.js';
 import {buyUpgrade, createMarket, fullLoad, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
 import {between} from './math/quat.js';
-import {compositionOf, dig, RIG_HEAT, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
+import {BY_VALUE, compositionOf, dig, RIG_HEAT, RIG_WORN, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
 import {claimJumped, foulFuel, JUMPED_GRADE_SHARE, stepRivals} from './rivals.js';
 import {createShip} from './ship.js';
 import {DOCK_RANGE, DOCK_SPEED, homeStation, RING_RADIUS, STATIONS, stationState} from './stations.js';
@@ -275,10 +275,15 @@ export function screenChoice(game, digit) {
             return earned > 0 ? `Sold cargo for ${earned.toLocaleString('en-US')} cr` : 'Nothing to sell';
         }
         case 2: {
-            if (!refuel(game)) {
+            const share = refuel(game);
+            if (share <= 0) {
                 return 'Not enough credits to refuel';
             }
-            return foulFuel(game) ?? 'Refuelled and resupplied';
+            const done =
+                share < 1
+                    ? `Partly refuelled and resupplied: ${Math.floor(share * 100)}%, all the credits cover`
+                    : 'Refuelled and resupplied';
+            return foulFuel(game) ?? done;
         }
         case 3:
             return repair(game) ? 'All systems repaired' : 'Not enough credits for repairs';
@@ -447,10 +452,17 @@ function stepDrill(game, dt) {
         mining.drilling = false;
         return 0;
     }
-    dig(ship, game.bodies[ship.landed.body], mining.sample.grade, dt);
-    if (ship.cargoMass >= ship.kit.cargoCapacity - 1 || ship.condition.rig <= 0) {
+    // While held extraction contracts still want ore, only that is kept: a water job on a stony rock otherwise filled
+    // the hold with nickel-iron, which comes twenty times faster.
+    const wanted = game.career.contracts
+        .filter((c) => c.kind === 'extract' && c.ore && ship.cargo[c.ore] < c.mass)
+        .map((c) => /** @type {import('../types.js').Ore} */ (c.ore));
+    const keep = wanted.length > 0 ? BY_VALUE.filter((ore) => wanted.includes(ore)) : BY_VALUE;
+    dig(ship, game.bodies[ship.landed.body], mining.sample.grade, dt, keep);
+    const worn = ship.condition.rig < RIG_WORN;
+    if (ship.cargoMass >= ship.kit.cargoCapacity - 1 || worn) {
         mining.drilling = false;
-        game.events.push(ship.condition.rig <= 0 ? 'Drill worn out: repair at a station' : 'Hold full: drill stopped');
+        game.events.push(worn ? 'Drill worn out: repair at a station' : 'Hold full: drill stopped');
     }
     return RIG_HEAT;
 }

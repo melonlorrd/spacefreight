@@ -194,17 +194,35 @@ export function voyageCost(ship, trip, station) {
 }
 
 /**
- * Tops everything up if the credits allow. Returns whether it did.
+ * Tops everything up, or if the credits fall short, the same share of everything that they cover (docs/career.md,
+ * Economy). Returns the share bought, 0 to 1.
  * @param {Game} game
  */
 export function refuel(game) {
     const quote = refuelQuote(game);
-    if (quote.cost > game.career.credits) {
-        return false;
+    if (quote.cost <= game.career.credits) {
+        game.career.credits -= quote.cost;
+        topUp(game.ship, quote);
+        return 1;
     }
-    game.career.credits -= quote.cost;
-    topUp(game.ship, quote);
-    return true;
+    const share = Math.max(0, game.career.credits) / quote.cost;
+    // Whole credits and whole rounds; the share rounds down, so it never costs more than the credits.
+    const cost = Math.floor(quote.cost * share);
+    game.career.credits -= cost;
+    topUp(game.ship, {
+        ...quote,
+        cost,
+        reaction: quote.reaction * share,
+        fuel: quote.fuel * share,
+        rcs: quote.rcs * share,
+        life: quote.life * share,
+        arms: {
+            missiles: Math.floor(quote.arms.missiles * share),
+            slugs: Math.floor(quote.arms.slugs * share),
+            rounds: Math.floor(quote.arms.rounds * share),
+        },
+    });
+    return share;
 }
 
 /**
