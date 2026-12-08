@@ -147,8 +147,15 @@ function drawScreenRow(ctx, row, x, y, w, chip, keyWidth) {
         ctx.fillText(fit(ctx, row.text, w - keyWidth - detailWidth), x + keyWidth, y + 16);
     } else if ('text' in row) {
         ctx.font = VALUE_FONT;
+        let detailWidth = 0;
+        if (row.detail) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = FLIGHT.dim;
+            ctx.fillText(row.detail, x + w, y + 14);
+            detailWidth = ctx.measureText(row.detail).width + 16;
+        }
         ctx.textAlign = 'left';
         ctx.fillStyle = toneColour(FLIGHT, row.tone);
-        ctx.fillText(fit(ctx, row.text, w), x, y + 14);
+        ctx.fillText(fit(ctx, row.text, w - detailWidth), x, y + 14);
     }
 }

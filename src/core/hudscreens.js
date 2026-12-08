@@ -8,6 +8,8 @@ import {formatMass} from './hudformat.js';
 import {priceOf, refuelQuote, repairQuote, SHIP_PRICES, UPGRADES} from './market.js';
 import {STATIONS} from './stations.js';
 import {formatDate, formatDuration} from './time.js';
+import {SECONDS_PER_DAY} from './units.js';
+import {boardWindows} from './windows.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -189,6 +191,7 @@ export function screenOf(game) {
                       ? [{text: 'Nothing heard yet', tone: /** @type {Tone} */ ('dim')}]
                       : []),
                 ...(coming > 0 ? [{text: `${coming} more on their way at the speed of light`, tone: /** @type {Tone} */ ('dim')}] : []),
+                ...windowRows(game),
             ],
             footer: 'Number to accept · C or Enter close',
         };
@@ -322,4 +325,35 @@ function fleetShipScreen(game) {
         ],
         footer: '0 back',
     };
+}
+
+/**
+ * The comms board's WINDOWS rows: for the ship flown now, each station at another body and when its economy plan
+ * there fits (docs/career.md, Contracts).
+ * @param {Game} game
+ */
+function windowRows(game) {
+    const answers = boardWindows(game);
+    if (!answers || answers.size === 0) {
+        return [];
+    }
+    return [
+        {section: 'WINDOWS  ·  ECONOMY PLAN'},
+        ...[...answers].map(([i, when]) => {
+            if (when === undefined) {
+                return {text: STATIONS[i].name, detail: 'working out', tone: /** @type {Tone} */ ('dim')};
+            }
+            if (when === null) {
+                return {text: STATIONS[i].name, detail: 'none within 26 months', tone: /** @type {Tone} */ ('dim')};
+            }
+            const days = Math.round((when - game.time) / SECONDS_PER_DAY);
+            return days <= 0
+                ? {text: STATIONS[i].name, detail: 'open now', tone: /** @type {Tone} */ ('good')}
+                : {
+                      text: STATIONS[i].name,
+                      detail: `in ${days} days · ${formatDate(when).slice(0, 10)}`,
+                      tone: /** @type {Tone} */ ('normal'),
+                  };
+        }),
+    ];
 }

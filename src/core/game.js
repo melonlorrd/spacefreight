@@ -35,7 +35,7 @@ import {canonicalTarget, loadTarget, sameTarget, selectTarget, targetList, targe
 import {updateHeat} from './thermal.js';
 import {START_DATE, secondsSinceJ2000, WARP_LEVELS} from './time.js';
 import {G0} from './units.js';
-import {stepWindowSearch} from './windows.js';
+import {stepBoardWindows, stepWindowSearch} from './windows.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -400,6 +400,7 @@ function stepPilot(game, controls, dt) {
     }
     loadTarget(game);
     stepWindowSearch(game);
+    stepBoardWindows(game);
     if (!game.target && (ship.hold === 'target' || ship.hold === 'antitarget')) {
         ship.hold = 'kill';
     }

@@ -61,7 +61,7 @@ sequenceDiagram
 | `core/autopilot.js`                                        | Attitude hold directions; engaging the transfer autopilot and stepping it: spirals, descent, trim and the hold                                      |
 | `core/cruise.js`                                           | The cruise: flip-and-burn, ZEM/ZEV, Lambert arcs and the economy search spread over frames; departure; steering clear of bodies                     |
 | `core/flyby.js`                                            | Gravity assists: the flyby arithmetic, the one-flyby route search spread over frames, and flying its legs                                           |
-| `core/windows.js`                                          | Launch windows: when a refused economy plan next fits the Δv aboard, searched over frames                                                           |
+| `core/windows.js`                                          | Launch windows: when a refused plan next fits, and the comms board's windows, searched over frames                                                  |
 | `core/landing.js`, `core/pilot.js`                         | The autoland; pieces the flight computer shares: the plan, the miss, the arrival aim, pointing and frame limits                                     |
 | `core/arrival.js`                                          | How a transfer ends: hold or orbit, standoffs and L-points, the gate and descent ellipse, the trim, flying an acceleration on drive and RCS         |
 | `core/spiral.js`                                           | Low-thrust spirals inside a planet's system: the weak-drive test and the spiral and phasing command                                                 |

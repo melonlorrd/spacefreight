@@ -209,8 +209,8 @@
  * A titled block of rows.
  * @typedef {{title: string, rows: Row[], tone?: Tone}} Panel
  *
- * A modal screen's row: a choice with its key, a section heading, a line of text, or a gap.
- * @typedef {{key: string, text: string, detail?: string, tone?: Tone} | {section: string} | {text: string, tone?: Tone} |
+ * A modal screen's row: a choice with its key, a section heading, a line of text (with a detail on its right), or a gap.
+ * @typedef {{key: string, text: string, detail?: string, tone?: Tone} | {section: string} | {text: string, detail?: string, tone?: Tone} |
  *   {gap: true}} ScreenRow
  *
  * A modal screen over a dimmed view: the start menu, the comms board, a station's market, the controls card.
