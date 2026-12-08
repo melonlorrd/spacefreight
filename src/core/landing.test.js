@@ -69,6 +69,8 @@ test('the autoland sets every class down where it can land, and declines where i
         ['clipper on Eros from orbit', 'clipper', named('Eros'), 'orbit', 'landed'],
         ['fusion freighter on Chiron from orbit', 'freighter', named('Chiron'), 'orbit', 'landed'],
         ['tug on Deimos from orbit', 'tug', named('Deimos'), 'orbit', 'landed'],
+        ['tug on Psyche from orbit, by way of a flat site', 'tug', named('Psyche'), 'orbit', 'landed'],
+        ['torch on Chiron from orbit, on RCS alone', 'torch', named('Chiron'), 'orbit', 'landed'],
         ['fusion freighter on a 1 km rubble pile from orbit', 'freighter', rubble, 'orbit', 'landed'],
         ['torch on a 1 km rubble pile from orbit, on RCS', 'torch', rubble, 'orbit', 'landed'],
         [
