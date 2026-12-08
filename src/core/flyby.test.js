@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls} from '../testing.js';
+import {updateStates} from './ephemeris.js';
 import {flybyFloor, flybyTurn, poweredFlyby} from './flyby.js';
 import {createGame, stepGame} from './game.js';
 import {targetPanels} from './hudpanels.js';
 import {propagate} from './kepler.js';
 import {buildSave, restoreGame} from './save.js';
 import {deltaV} from './ship.js';
+import {STATIONS} from './stations.js';
 import {selectTarget} from './targets.js';
 
 /** Earth's GM, m³/s² (IAU 2015 nominal). */
@@ -189,4 +191,38 @@ test('a save keeps the flyby plan, and a malformed one is refused', () => {
         () => restoreGame({...save, autopilot: {...save.autopilot, flyby: {body: 0, time: 1, passed: false}}}),
         /malformed flyby/,
     );
+});
+
+test('a refused economy plan says when the next window opens, and on that date the plan is flown', () => {
+    const atYard = () => {
+        const game = createGame();
+        for (let i = 0; i < 5 && game.shipClass !== 'clipper'; i++) {
+            stepGame(game, noControls({cycleClass: true}), 1 / 60);
+        }
+        stepGame(game, noControls({start: 'earth'}), 1 / 60);
+        game.combat.next = Infinity;
+        stepGame(game, noControls({dock: true}), 1 / 60);
+        game.overlay = null;
+        selectTarget(game, {kind: 'station', index: STATIONS.findIndex((s) => s.name === 'Hall Dock')});
+        game.autopilot.stretch = 0;
+        return game;
+    };
+    const game = atYard();
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    for (let i = 0; i < 400 && !/opens in|no window/.test(game.autopilot.status); i++) {
+        stepGame(game, noControls(), 1 / 60);
+    }
+    const days = Number(game.autopilot.status.match(/opens in about (\d+) days/)?.[1]);
+    assert.ok(days > 0 && days < 780, game.autopilot.status);
+    // Waiting docked till then, the same plan is flown.
+    const later = atYard();
+    later.time += days * 86_400;
+    later.states = updateStates(later.bodies, later.time, later.states);
+    later.ship.docked = null;
+    stepGame(later, noControls({dock: true}), 1 / 60);
+    stepGame(later, noControls({autopilot: true}), 1 / 60);
+    for (let i = 0; i < 200 && later.autopilot.status.startsWith('Planning'); i++) {
+        stepGame(later, noControls(), 1 / 60);
+    }
+    assert.equal(later.autopilot.mode, 'transfer', later.autopilot.status);
 });

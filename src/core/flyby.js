@@ -33,7 +33,7 @@ const LIFE_SHARE = 0.9;
 const WORTH = 0.9;
 /** An economy plan is flown only if it needs at most this share of the Δv aboard: the rest covers what finite burns
  * and guidance lose against the impulsive plan. Flown with no margin, a pulse freighter ran dry over Mars. */
-const AFFORD = 0.9;
+export const AFFORD = 0.9;
 /** The search grid: flyby times by arrival times. */
 const GRID = 24;
 /** Lambert solutions per frame while searching: about 6 µs each. */

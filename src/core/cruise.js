@@ -29,6 +29,7 @@ import {targetName} from './targets.js';
 import {closestToSun} from './thermal.js';
 import {WARP_LEVELS} from './time.js';
 import {KM} from './units.js';
+import {startWindowSearch} from './windows.js';
 
 /**
  * @typedef {import('../types.js').Game} Game
@@ -140,6 +141,7 @@ export function cruise(game, arrival, accel, most) {
         ship.hold = 'kill';
         pilot.status = `Not enough Δv for the economy plan: it needs about ${(search / 1000).toFixed(1)} km/s and a tenth to spare, ${(deltaV(ship) / 1000).toFixed(1)} on board`;
         game.events.push(pilot.status);
+        startWindowSearch(game, plan);
         return true;
     }
     if (departing(game, plan)) {
