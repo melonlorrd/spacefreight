@@ -222,6 +222,21 @@ Slow ships go farther, or for less, by passing a planet on the way ([physics.md]
     - found on the way, and fixed: economy crossings flew into the Moon from Tsiolkovsky Yard (their arcs were solved about the Moon), ignored the life support, met orbits at full speed, dived close enough to the Sun to cook the hull, and were flown when unaffordable; the fusion freighter emptied its RCS settling at Ceres and Vesta
     - Safari shows a flight by a flyby with no errors (checked in WebKit through cmux's browser: the freighter from Earth to orbit about Ceres by Mercury, with the FLYBY marker and panel row)
 
+## M15: Autoland rework
+
+The autoland grew one fix at a time and now trades failures between bodies: its rules are tuned against each other, so a change aimed at one body shifts landings on others. This milestone rebuilds it around one model of a landing, judged by the landing matrix from the start ([physics.md](physics.md#small-bodies-contact-and-landing)).
+
+- The landing matrix becomes a test fixture: every class on every named small body, a 1 km rubble pile and a tumbler, from a hover 5 km up and from orbit at 1.3 radii (where an orbit is possible; not inside Phobos's Hill sphere). Its tally is the milestone's measure, and no change lands that lowers it.
+- Which way is up: the local effective gravity (the mascons' pull less the spin's centripetal), not the line from the centre, for steering, for judging slopes and for the drive's aim. On long or lumpy bodies (Eros, Psyche, Hektor) the two differ by tens of degrees.
+- Height to the nearest ground, not along the line from the centre: over a contact binary's waist (Hektor) the line meets the surface far off.
+- A site: the nearest ground flat enough to stand on, found before descending on every body, not only where gravity forces the drive.
+- An RCS budget for the whole landing, checked at the start, so a ship never empties its RCS halfway down; and attitude moved in steps rather than chasing a creeping aim.
+- Done when:
+    - tests: the landing matrix lands every pair the rules allow, from both starts, or declines it with the reason; no crashes
+    - tests: the known limits listed in physics.md (Hektor from orbit, the tug over Eros's tip, long hulls on Phobos and Psyche, the tug on Chiron from orbit) land
+    - Safari shows a landing on Ceres and on Eros with no errors
+- Out of scope: a throttle floor. It was built and measured (77 to 79 landings against 88 without it) and is kept in git stash; it may be retried on the rebuilt autoland.
+
 ## Open questions
 
 None.
