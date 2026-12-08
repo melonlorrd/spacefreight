@@ -15,6 +15,7 @@ import {surfaceVelocity} from './contact.js';
 import {cruise, inSystem, setArrivalTime, steerClear} from './cruise.js';
 import {flybyFrameLimit, startFlybySearch} from './flyby.js';
 import {dominantBody} from './gravity.js';
+import {landingFrameLimit} from './landing.js';
 import {
     APPROACH_SPEED,
     edgeDistance,
@@ -896,7 +897,7 @@ function trimStep(game, arrival, name) {
 export function autopilotFrameLimit(game) {
     const pilot = game.autopilot;
     if (pilot.mode === 'landing') {
-        return Math.max(0.05, pilot.tgo / 60);
+        return landingFrameLimit(game);
     }
     const rcsLeg = pilot.phase === 'clear' || pilot.phase === 'approach' || (pilot.phase === 'trim' && game.noBurn !== null);
     if (pilot.mode === 'transfer' && rcsLeg && game.target) {

@@ -213,6 +213,7 @@ Slow ships go farther, or for less, by passing a planet on the way ([physics.md]
     - a lunar flyby leaving Earth's system: at most about 1 km/s saved, against shortfalls of 20 to 50 km/s on crossings for the ships short of Δv.
     - Worth revisiting if those ships gain Δv (bigger tanks, new classes).
 - Also: the on-screen touch controls are removed. The game is played at a desk, with keyboard and mouse or a gamepad.
+- Also: the autoland lands on large asteroids, standing on the drive, and from orbit; a ship whose drive cannot hold it up is refused, and offered no surface work there ([physics.md](physics.md#small-bodies-contact-and-landing)).
 - Done when:
     - tests: the flyby turn and powered-flyby Δv match the closed forms, and the bisection finds the r_p that turns v∞,in onto v∞,out
     - tests: a pass propagated on the planet's hyperbola turns by the closed-form angle and conserves its energy about the planet

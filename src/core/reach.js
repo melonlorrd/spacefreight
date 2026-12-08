@@ -4,7 +4,7 @@
 import {chartedBody} from './asteroids.js';
 import {lethalExhaust, SHIP_CLASSES} from './drives.js';
 import {lambert} from './lambert.js';
-import {torchCannotLand} from './landing.js';
+import {cannotLand} from './landing.js';
 import {allCharted} from './populations.js';
 import {WEAK_PULL} from './spiral.js';
 import {STATIONS, stationState, stationTrack} from './stations.js';
@@ -176,21 +176,22 @@ function tooFastMoon(game, ship, name) {
 }
 
 /**
- * Whether a survey or extraction site pulls too hard for a torch to land on: its drive may not burn near the
- * surface, so RCS alone must hold it (docs/physics.md, The torch's no-burn zone).
+ * Whether a survey or extraction site is one the ship cannot land on: it pulls too hard for the drive, loaded, or for
+ * a torch's RCS (docs/physics.md, Autoland).
  * @param {Game} game
  * @param {Ship} ship
  * @param {Pick<Contract, 'kind' | 'body'>} job
  */
 function tooStrongToLand(game, ship, job) {
-    if (!lethalExhaust(ship.classId) || (job.kind !== 'survey' && job.kind !== 'extract') || !job.body) {
+    if ((job.kind !== 'survey' && job.kind !== 'extract') || !job.body) {
         return false;
     }
     const named = game.bodies.find((b) => b.name === job.body);
     const body = named ?? chartedBody(allCharted()[chartedIndex(job.body)]);
     const cls = SHIP_CLASSES[ship.classId];
-    const rcs = (2 * cls.rcsForce) / (ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas);
-    return torchCannotLand(body, rcs) !== null;
+    const mass = ship.dryMass + ship.kit.reactionCapacity + cls.fusionFuel + cls.rcsGas;
+    // Judged full: tanks topped up for the RCS, a full hold for the lift-off after mining.
+    return cannotLand(body, ship.classId, ship.thrust / (mass + ship.kit.cargoCapacity), (2 * cls.rcsForce) / mass) !== null;
 }
 
 /**
