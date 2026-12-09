@@ -103,7 +103,7 @@ export function postOffers(game, drafts = DRAFTS_PER_FRAME) {
             stationState(SOLAR_SYSTEM, batch.states, STATIONS[batch.client], game.time, from, [0, 0, 0]);
             batch.sites = nearestSites(from, batch.states, batch.charted);
         }
-        const offer = draftOffer(game, batch.states, batch.client, batch.sites);
+        const offer = draftOffer(game, batch.states, batch.client, batch.sites, batch.tries === 0);
         batch.tries++;
         if (offer) {
             career.offers.push(offer);
@@ -354,10 +354,16 @@ export function failContract(game, contract) {
  * @param {import('../types.js').BodyState[]} states
  * @param {number} client
  * @param {{name: string, distance: number}[]} sites the bodies nearest the client, nearest first
+ * @param {boolean} first whether this is the slot's first draft
  * @returns {Contract | null}
  */
-function draftOffer(game, states, client, sites) {
+function draftOffer(game, states, client, sites, first) {
     const {offer, value} = makeOffer(game, states, client, sites);
+    // Only a slot's first draft may be a haul: hauls nearly always fit, and as redraws they filled every slot the
+    // other jobs could not, two thirds of the board.
+    if (offer.kind === 'haul' && !first) {
+        return null;
+    }
     const fixed = offer.kind === 'rescue' || offer.kind === 'tow';
     // The ship's own estimate first: most drafts that fail, fail here, before every class is priced.
     const trip = voyage(game, game.ship, offer);
@@ -430,15 +436,22 @@ function makeOffer(game, states, client, sites) {
     let distance;
     let body = null;
     let destination = null;
+    let payer = client;
     /** @type {Ore | null} */
     let ore = null;
     let mass = 0;
     let value = 0;
     if (kind === 'haul') {
-        destination = (client + 1 + Math.floor(random(game) * (STATIONS.length - 1))) % STATIONS.length;
+        // A far station's haul is an order, delivered to it from the station nearest the ship (docs/career.md).
+        const near = nearestStation(game, states);
+        const other = (client + 1 + Math.floor(random(game) * (STATIONS.length - 1))) % STATIONS.length;
+        payer = near;
+        destination = near === client ? other : client;
+        const start = [0, 0, 0];
         const to = [0, 0, 0];
+        stationState(SOLAR_SYSTEM, states, STATIONS[payer], game.time, start, [0, 0, 0]);
         stationState(SOLAR_SYSTEM, states, STATIONS[destination], game.time, to, [0, 0, 0]);
-        distance = Math.hypot(...to.map((x, k) => x - from[k]));
+        distance = Math.hypot(...to.map((x, k) => x - start[k]));
         mass = (random(game) < BULK_HAUL_SHARE ? bulkTonnes(game) : 20 + Math.floor(random(game) * 60)) * 1000;
     } else {
         const site = sites[Math.floor(random(game) * sites.length)];
@@ -458,7 +471,7 @@ function makeOffer(game, states, client, sites) {
         id,
         kind,
         rush,
-        client,
+        client: payer,
         body,
         ore,
         mass,
@@ -548,4 +561,27 @@ function wantedOre(game, client) {
     ores.sort((a, b) => prices[b] - prices[a]);
     const u = random(game);
     return u < 0.15 ? 'pgm' : u < 0.7 ? (ores[0] === 'pgm' ? ores[1] : ores[0]) : ores[ores.length - 1];
+}
+
+/**
+ * The station nearest the ship flown now: where it docks, or the closest by distance.
+ * @param {Game} game
+ * @param {import('../types.js').BodyState[]} states
+ */
+function nearestStation(game, states) {
+    if (game.ship.docked !== null) {
+        return game.ship.docked;
+    }
+    const at = [0, 0, 0];
+    let best = 0;
+    let bestDistance = Infinity;
+    for (const [i, station] of STATIONS.entries()) {
+        stationState(SOLAR_SYSTEM, states, station, game.time, at, [0, 0, 0]);
+        const d = Math.hypot(...at.map((x, k) => x - game.ship.position[k]));
+        if (d < bestDistance) {
+            best = i;
+            bestDistance = d;
+        }
+    }
+    return best;
 }

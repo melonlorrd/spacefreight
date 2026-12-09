@@ -27,6 +27,35 @@ function boardFor(home, shipClass) {
     return game;
 }
 
+test('hauls are about their share of the board, every one loading where the ship is', async (t) => {
+    // [name, home, want home station index]
+    const rows = [
+        ['freighter at Earth', 'earth', 0],
+        ['freighter at Mars', 'mars', 1],
+    ];
+    for (const [name, home, station] of rows) {
+        await t.test(/** @type {string} */ (name), () => {
+            const game = boardFor(/** @type {'earth' | 'mars'} */ (home), 'freighter');
+            /** @type {import('../types.js').Contract[]} */
+            const seen = [];
+            for (let week = 0; week < 12; week++) {
+                seen.push(...game.career.offers);
+                game.career.offers = [];
+                game.career.nextOffers = 0;
+                game.time += 7 * 86_400;
+                postOffers(game, Infinity);
+            }
+            const hauls = seen.filter((o) => o.kind === 'haul');
+            // 17% of drafts are hauls (docs/career.md); they nearly always fit, so about that share of the board.
+            assert.ok(hauls.length > 0.08 * seen.length && hauls.length < 0.3 * seen.length, `${hauls.length} of ${seen.length}`);
+            for (const h of hauls) {
+                assert.equal(h.client, station, `${h.client} to ${h.destination}`);
+                assert.notEqual(h.destination, station);
+            }
+        });
+    }
+});
+
 test('every offer fits the ship flown: propellant, life support and a deadline it can make', async (t) => {
     const cases = [
         ['torch from Earth', 'earth', 'torch'],
