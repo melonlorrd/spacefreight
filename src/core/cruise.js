@@ -70,6 +70,9 @@ const CLEAR_GROWTH = 1.25;
 
 const CLEAR_STEPS = 16;
 
+/** A small body wider than this, m, is in the way for every ship (Ceres, Vesta, Pallas, Hygiea, Psyche): a loaded
+ * fusion freighter bound for Olbers Depot, which circles Vesta, flew into Vesta. Smaller rocks only for the torch. */
+const BIG_ROCK = 100 * KM;
 /** The Lambert cruise coasts while its velocity error asks for under this, m/s². */
 const LAMBERT_IDLE = 1e-3;
 /** A drive under this, m/s², is weak (as core/autopilot.js): its RCS turns the hull about once in a trip. */
@@ -296,7 +299,8 @@ export function steerClear(game, accel, most, holding = false) {
     let threat = null;
     for (const [i, body] of game.bodies.entries()) {
         // The flyby planet is passed by plan, at its own clearance.
-        if (i === 0 || i === target || i === pilot.flyby?.body || (!torch && body.kind !== 'planet' && body.kind !== 'moon')) {
+        const big = body.kind === 'planet' || body.kind === 'moon' || body.radius > BIG_ROCK;
+        if (i === 0 || i === target || i === pilot.flyby?.body || (!torch && !big)) {
             continue;
         }
         const s = game.states[i];

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {noControls, orbiting} from '../testing.js';
+import {steerClear} from './cruise.js';
 import {createGame, stepGame} from './game.js';
 import {command, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
@@ -282,6 +283,29 @@ test('the fusion freighter, handed over far out and fast on an economy arc, brak
     assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
     assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
     assert.ok(game.ship.rcsGas > 0.05 * gas, `${game.ship.rcsGas} kg of RCS gas left`);
+});
+
+test('big asteroids are in the way for every ship, small rocks only for the torch', async (t) => {
+    // [name, class, body in the way, want steered round]
+    const rows = [
+        ['a freighter bound for Olbers Depot is steered round Vesta', 'freighter', 'Vesta', true],
+        ['a freighter passes straight over Eros', 'freighter', 'Eros', false],
+        ['a torch is steered round Eros', 'torch', 'Eros', true],
+    ];
+    for (const [name, shipClass, rock, want] of rows) {
+        await t.test(/** @type {string} */ (name), () => {
+            const game = undocked('earth', /** @type {import('../types.js').ShipClassId} */ (shipClass));
+            selectTarget(game, {kind: 'station', index: STATIONS.findIndex((s) => s.name === 'Olbers Depot')});
+            const s = game.states[game.bodies.findIndex((b) => b.name === rock)];
+            // 3,000 km out, coasting at 300 m/s straight at its centre.
+            game.ship.position = s.position.map((x, k) => x + (k === 0 ? 3_000_000 : 0));
+            game.ship.velocity = s.velocity.map((x, k) => x - (k === 0 ? 300 : 0));
+            game.autopilot.tgo = 86_400;
+            game.autopilot.status = 'Transfer';
+            steerClear(game, 0.05, 0.05);
+            assert.equal(game.autopilot.status.startsWith('Steering clear'), want, game.autopilot.status);
+        });
+    }
 });
 
 test('a path through the Moon is bent round it: from beyond the Moon to Tsiolkovsky Yard', () => {

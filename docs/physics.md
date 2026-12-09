@@ -325,6 +325,7 @@ Weak drives:
 - If r_g would lie beyond half the sphere of influence, the drive is too weak to capture by gate and descent. The fusion freighter deep in a well is an example: at 0.005 g it pushes with under a tenth of the pull inside about 28,500 km of Earth and 9,400 km of Mars.
 - Such drives spiral instead (below).
 - A weak drive's RCS turns its hull about once in a trip, so its arrival at a rock or station spends turns sparingly. Coasting in on an economy arc, it turns to brake (against its motion relative to the goal) while it has hours to do it slowly. In the trim it never asks to close faster than it already does, holds the nose on the brake with the drive giving only the command along it, and below 5 m/s holds the nose still and finishes on RCS. Before, a freighter handed a 6 km/s arrival swung its hull three times, emptied its RCS and flew past the rock.
+- Known limit: a loaded fusion freighter on a timed plan to a station circling a big asteroid (Olbers Depot with 60 t aboard, on the 2x plan) can still empty its RCS in the trim and stop short, "Could not settle". The turn off the steer-clear heading onto the brake costs most of the gas, and the slow approach after it drifts. Empty, the same trip holds station.
 
 Before engaging:
 
@@ -333,7 +334,7 @@ Before engaging:
 
 Bodies in the way:
 
-- At each update of the cruise, every planet and moon but the target is checked against the ship's path relative to it, as a straight coast: when and how close it would pass.
+- At each update of the cruise, every planet and moon but the target, and every small body over 100 km in radius (Ceres, Vesta, Pallas, Hygiea, Psyche), is checked against the ship's path relative to it, as a straight coast: when and how close it would pass. Before the big asteroids were added, a loaded fusion freighter bound for Olbers Depot flew into Vesta. The torch checks every small body.
 - A pass closer than a clearance (1.5 radii plus any atmosphere, at least 200 km above the surface) within the time to go is a threat. The nearest threat in time is steered round: a push across the line of sight, away from the body, sized to move the closest approach out to the clearance in the time left, 2·(clearance − miss) / t², added to the cruise's command.
 - This bends the path round the body; it does not plan a new route. The Yard-to-rock trip that passed through the Moon now clears it.
 
