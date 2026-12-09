@@ -196,12 +196,7 @@ export function stepLanding(game) {
     if (pilot.mode !== 'landing' || ship.crashed) {
         return [0, 0, 0];
     }
-    if (ship.landed) {
-        pilot.mode = 'off';
-        pilot.status = `Down on ${game.bodies[ship.landed.body].name}`;
-        game.events.push(pilot.status);
-        ship.hold = 'kill';
-        ship.throttle = 0;
+    if (finishLanding(game)) {
         return [0, 0, 0];
     }
     const c = smallBodyNear(game.bodies, game.states, ship.position);
@@ -405,4 +400,23 @@ function flatSite(game, c) {
  */
 function cross(a, b) {
     return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+/**
+ * Ends an autoland that has touched down, and says so. Called before the frame's keys act too, so a key pressed
+ * straight after touchdown is logged after it. Returns whether it did.
+ * @param {Game} game
+ */
+export function finishLanding(game) {
+    const pilot = game.autopilot;
+    const ship = game.ship;
+    if (pilot.mode !== 'landing' || !ship.landed) {
+        return false;
+    }
+    pilot.mode = 'off';
+    pilot.status = `Down on ${game.bodies[ship.landed.body].name}`;
+    game.events.push(pilot.status);
+    ship.hold = 'kill';
+    ship.throttle = 0;
+    return true;
 }

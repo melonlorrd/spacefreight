@@ -6,7 +6,7 @@ import {acceptOffer, boardWreck, describe, dockedAt, expireContracts, postOffers
 import {CLASS_IDS, SHIP_CLASSES} from './drives.js';
 import {sendOnJob, stepFleet, takeOver} from './fleet.js';
 import {stepGuide} from './guide.js';
-import {buyUpgrade, createMarket, fullLoad, refuel, repair, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
+import {buyUpgrade, createMarket, fullLoad, refuel, repair, repairQuote, SHIP_PRICES, sellCargo, stepMarkets} from './market.js';
 import {mulVecTransposed} from './math/mat.js';
 import {between} from './math/quat.js';
 import {BY_VALUE, compositionOf, dig, RIG_HEAT, RIG_WORN, SURVEY_RANGE, SURVEY_TIME, siteGrade} from './mining.js';
@@ -212,10 +212,11 @@ export function mineAction(game) {
         for (const message of sampledBody(game, body.name)) {
             parts.push(message);
         }
-        for (const part of parts.slice(1)) {
+        // In the order they happened: the sample, then what it completes.
+        for (const part of parts.slice(0, -1)) {
             game.events.push(part);
         }
-        return parts[0];
+        return /** @type {string} */ (parts.at(-1));
     }
     mining.drilling = !mining.drilling;
     return mining.drilling ? 'Drill running' : 'Drill stopped';
@@ -286,6 +287,9 @@ export function screenChoice(game, digit) {
             return foulFuel(game) ?? done;
         }
         case 3:
+            if (repairQuote(game) === 0) {
+                return 'Nothing needs repair';
+            }
             return repair(game) ? 'All systems repaired' : 'Not enough credits for repairs';
         case 4:
             game.page = 'upgrades';

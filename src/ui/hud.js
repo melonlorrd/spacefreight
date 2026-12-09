@@ -104,7 +104,8 @@ export function drawHud(ctx, hud, width, height) {
 
 /**
  * The status strip: date and warp on the left, money, standing and camera on the right, each a small label over a
- * value. Items that do not fit are left out from the right.
+ * value. The right side's items come most important first; where they do not all fit, the last are left out, so a
+ * narrow window keeps the credits and loses the camera.
  * @param {CanvasRenderingContext2D} ctx
  * @param {Hud} hud
  * @param {number} width
@@ -128,15 +129,16 @@ function drawStatus(ctx, hud, width, top) {
         x += item(it) + 22;
     }
     const leftEnd = x - 22 + PAD;
+    const shown = [...hud.status.right];
+    const span = () => shown.reduce((sum, it) => sum + item(it) + 22, -22);
+    while (shown.length > 0 && width - EDGE - PAD - span() < leftEnd + 60) {
+        shown.pop();
+    }
     const right = [];
     let r = width - EDGE - PAD;
-    for (const it of [...hud.status.right].reverse()) {
-        const w = item(it);
-        if (r - w < leftEnd + 60) {
-            break;
-        }
+    for (const it of shown.reverse()) {
         right.push({it, x: r});
-        r -= w + 22;
+        r -= item(it) + 22;
     }
     const rightStart = r + 22 - PAD;
     if (left.length > 0) {

@@ -24,7 +24,7 @@ import {takeOverAnywhere} from './fleet.js';
 import {advanceShip} from './flight.js';
 import {dominantBody, effectiveMu} from './gravity.js';
 import {elementsFromState, timeToRadius} from './kepler.js';
-import {engageLanding, stepLanding} from './landing.js';
+import {engageLanding, finishLanding, stepLanding} from './landing.js';
 import {sunlight} from './light.js';
 import {rotate} from './math/quat.js';
 import {noBurnZone} from './noburn.js';
@@ -157,6 +157,7 @@ export function stepGame(game, controls, realDt) {
     }
     const dt = Math.min(Math.max(realDt, 0), MAX_FRAME);
     game.noBurn = noBurnZone(game);
+    finishLanding(game);
     stepPilot(game, controls, dt);
     const trim = stepAutopilot(game);
     const landing = stepLanding(game);

@@ -52,6 +52,15 @@ test('offers arrive after light-time and can be accepted', () => {
     assert.equal(game.career.offers.filter((o) => o.arrives <= game.time).length, heard - 1);
 });
 
+test('repairing a sound ship says there is nothing to repair, and charges nothing', () => {
+    const game = docked();
+    game.overlay = 'market';
+    const credits = game.career.credits;
+    press(game, {digit: 3});
+    assert.ok([...game.notices.map((n) => n.text), ...game.events].includes('Nothing needs repair'));
+    assert.equal(game.career.credits, credits);
+});
+
 test('the lease is paid monthly, and a missed payment costs a fee and points', () => {
     const game = docked();
     game.career.nextPayment = game.time;
@@ -120,6 +129,10 @@ test('the whole loop: contract, land, sample, drill, deliver, get paid, upgrade,
     const points0 = game.career.points;
     press(game, {mine: true});
     assert.ok(game.career.mining.sample, 'core sample taken');
+    const said = [...game.notices.map((n) => n.text), ...game.events];
+    const sampled = said.findIndex((t) => t.startsWith('Core sample'));
+    const completed = said.findIndex((t) => t.startsWith('Contract complete'));
+    assert.ok(sampled >= 0 && completed > sampled, `in the order they happened: ${said.join(' | ')}`);
     assert.equal(game.career.contracts.length, 1, 'the survey is done');
     assert.ok(game.career.points > points0);
     press(game, {mine: true});
