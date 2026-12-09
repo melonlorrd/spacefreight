@@ -16,6 +16,7 @@ import {cruise, inSystem, setArrivalTime, steerClear} from './cruise.js';
 import {flybyFrameLimit, startFlybySearch} from './flyby.js';
 import {dominantBody} from './gravity.js';
 import {landingFrameLimit} from './landing.js';
+import {rotateInverse} from './math/quat.js';
 import {
     APPROACH_SPEED,
     edgeDistance,
@@ -58,6 +59,8 @@ const WEAK_TRIM_LIMIT = 2 * 86_400;
 
 /** A weak drive's trim closes the distance over at least this, s. */
 const WEAK_TRIM_TIME = 3600;
+/** A weak drive's trim keeps its nose on the brake down to this speed, m/s, and finishes on RCS with the nose held. */
+const WEAK_RCS_SPEED = 5;
 
 const HOLD_FRAME = 100 / 60;
 
@@ -879,14 +882,37 @@ function trimStep(game, arrival, name) {
     // On RCS the trim closes gently, over at least ten minutes, since every metre per second of it is gas. A weak drive
     // closes over at least an hour: hurried, the fusion freighter fired drive and RCS flat out, overshot and emptied its
     // RCS in minutes.
-    const distance = missOf(game, plan.final).distance;
+    const final = missOf(game, plan.final);
+    const distance = final.distance;
+    const weak = maxAcceleration(game.ship) < WEAK_TRIM_ACCEL;
+    // Nor does a weak drive speed up an approach already under way: its RCS turns the hull about once, and handed a
+    // Lambert arrival far out, it burned toward the rock, then had no gas left to turn and brake.
     const limit =
         arrival.edge > 0
             ? Math.min(APPROACH_SPEED, distance / RCS_TRIM_TIME)
-            : maxAcceleration(game.ship) < WEAK_TRIM_ACCEL
-              ? distance / WEAK_TRIM_TIME
+            : weak
+              ? Math.min(distance / WEAK_TRIM_TIME, Math.max(final.speed, APPROACH_SPEED))
               : Infinity;
-    return flyAcceleration(game, toward(game, plan.final, false, limit).command);
+    const command = toward(game, plan.final, false, limit).command;
+    if (weak && final.speed > WEAK_RCS_SPEED) {
+        // The nose stays on the brake and the drive gives only the command along it: chasing the sideways rest swung
+        // the hull through ninety degrees and spent the RCS its brake needed.
+        const p = [0, 0, 0];
+        const v = [0, 0, 0];
+        plan.final(game.time, p, v);
+        const brake = v.map((x, k) => x - game.ship.velocity[k]);
+        return flyAcceleration(game, command, brake);
+    }
+    if (weak) {
+        // The last few metres a second on RCS, nose held: a few hundred kilograms of gas, where each turn of the hull
+        // after the wandering command cost tonnes and emptied the tanks short of the point.
+        const ship = game.ship;
+        const rcs = rcsAcceleration(ship);
+        ship.hold = 'kill';
+        ship.throttle = 0;
+        return rotateInverse([0, 0, 0], ship.attitude, command).map((x) => (rcs > 0 ? Math.max(-1, Math.min(1, x / rcs)) : 0));
+    }
+    return flyAcceleration(game, command);
 }
 
 /**

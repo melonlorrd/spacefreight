@@ -324,6 +324,7 @@ Weak drives:
 
 - If r_g would lie beyond half the sphere of influence, the drive is too weak to capture by gate and descent. The fusion freighter deep in a well is an example: at 0.005 g it pushes with under a tenth of the pull inside about 28,500 km of Earth and 9,400 km of Mars.
 - Such drives spiral instead (below).
+- A weak drive's RCS turns its hull about once in a trip, so its arrival at a rock or station spends turns sparingly. Coasting in on an economy arc, it turns to brake (against its motion relative to the goal) while it has hours to do it slowly. In the trim it never asks to close faster than it already does, holds the nose on the brake with the drive giving only the command along it, and below 5 m/s holds the nose still and finishes on RCS. Before, a freighter handed a 6 km/s arrival swung its hull three times, emptied its RCS and flew past the rock.
 
 Before engaging:
 

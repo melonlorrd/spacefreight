@@ -6,6 +6,7 @@ import {createGame, stepGame} from './game.js';
 import {command, fastestTgo} from './guidance.js';
 import {propagate} from './kepler.js';
 import {lambert} from './lambert.js';
+import {between} from './math/quat.js';
 import {deltaV} from './ship.js';
 import {STATIONS} from './stations.js';
 import {nearestCharted, selectTarget, targetRadius, targetTrack} from './targets.js';
@@ -258,6 +259,29 @@ test('engaged on a collision course with a rock, the autopilot brakes and holds 
     const result = arrive(game, target, 1, 1);
     assert.equal(result.crashed, null, result.crashed ?? '');
     assert.equal(result.mode, 'holding', result.status);
+});
+
+test('the fusion freighter, handed over far out and fast on an economy arc, brakes on its drive and holds with RCS to spare', () => {
+    const game = undocked('earth', 'freighter');
+    selectTarget(game, {kind: 'charted', index: nearestCharted(game, 1)[0]});
+    const target = /** @type {import('../types.js').TargetRef} */ (game.target);
+    const p = [0, 0, 0];
+    const v = [0, 0, 0];
+    targetTrack(game, target)(game.time, p, v);
+    // As an economy arc arrives: 470,000 km out, closing at 6.2 km/s, the nose already turned to brake.
+    game.ship.position = p.map((x, k) => x + (k === 0 ? 470_000_000 : 0));
+    game.ship.velocity = v.map((x, k) => x - (k === 0 ? 6_200 : 0));
+    game.ship.attitude = between([0, 0, 1], [1, 0, 0]);
+    const gas = game.ship.rcsGas;
+    game.autopilot.stretch = 0;
+    stepGame(game, noControls({autopilot: true}), 1 / 60);
+    // Braking takes about a day and a half: longer than arrive() waits.
+    for (let i = 0; i < 400_000 && game.autopilot.mode === 'transfer' && !game.ship.crashed; i++) {
+        stepGame(game, noControls({warpUp: i % 10 === 0}), 0.1);
+    }
+    assert.equal(game.ship.crashed, null, game.ship.crashed ?? '');
+    assert.equal(game.autopilot.mode, 'holding', game.autopilot.status);
+    assert.ok(game.ship.rcsGas > 0.05 * gas, `${game.ship.rcsGas} kg of RCS gas left`);
 });
 
 test('a path through the Moon is bent round it: from beyond the Moon to Tsiolkovsky Yard', () => {

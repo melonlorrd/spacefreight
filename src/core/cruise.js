@@ -72,6 +72,8 @@ const CLEAR_STEPS = 16;
 
 /** The Lambert cruise coasts while its velocity error asks for under this, m/s². */
 const LAMBERT_IDLE = 1e-3;
+/** A drive under this, m/s², is weak (as core/autopilot.js): its RCS turns the hull about once in a trip. */
+const WEAK_DRIVE = 0.2;
 
 /** An economy trip inside a planet's system looks this many Hohmann transfer times ahead. */
 const LOCAL_HOHMANNS = 2;
@@ -210,8 +212,19 @@ export function cruise(game, arrival, accel, most) {
         {
             const a = velocityCommand(game, wanted, frameStep(game));
             const size = Math.hypot(a[0], a[1], a[2]);
-            if (size > 0) {
+            if (size > LAMBERT_IDLE && size > 0) {
                 pilot.burn = a.map((x) => x / size);
+            } else if (arrival.kind === 'hold' && most < WEAK_DRIVE && game.time >= pilot.depart) {
+                // Coasting in to a rock or station, a weak drive turns to brake while it has hours to do it slowly:
+                // left until the hand-over, the turn took ten hours and the brake came too late.
+                const goal = [0, 0, 0];
+                const goalVelocity = [0, 0, 0];
+                plan.goal(game.time, goal, goalVelocity);
+                const relative = ship.velocity.map((x, k) => x - goalVelocity[k]);
+                const speed = Math.hypot(relative[0], relative[1], relative[2]);
+                if (speed > 0) {
+                    pilot.burn = relative.map((x) => -x / speed);
+                }
             }
             const needed = Math.hypot(...wanted.map((x, k) => x - ship.velocity[k]));
             ship.hold = 'burn';
